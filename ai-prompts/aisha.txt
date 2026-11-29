@@ -11734,3 +11734,129 @@ push it and open the PR and fill in the name and appropriate description
 How the output was used:
 Pushed feature/ACC-18-admin-seed and opened PR #220 "ACC-18: Admin seed" into develop with the template filled in (what and why, design decisions, testing technique, self-review, screenshots note); this log entry committed and pushed
 ================================================
+================================================
+Date: 2026-11-29
+Student: Aisha
+Tool: Claude Code
+Related Requirement: ACC-18
+
+Prompt:
+Implement **FLT-28: Seat selection (bonus)** (Issue/PR #97) on branch `feature/FLT-28-seat-selection`.
+
+### Context & Constraints
+- **Package / Module:** Package 3 · Flights (`flights` module)
+- **Dependency:** Builds on #41 (`FLT-11`). Inspect the existing `flights` module, data models, endpoints/services, and #41 implementation first so conventions, naming, error handling, and schemas match.
+- **TDD required:** No — implement the feature cleanly first, then add thorough **Integration** and **API** tests.
+- **Git & PR Gate:** Do **NOT** push the branch or open a PR until all tests pass **and** you have completed and verified the `self-review.md` check.
+- **PR title:** `FLT-28: Seat selection (bonus)`
+
+### Expected Deliverable
+Add end-to-end **seat selection** support for flights within the `flights` module, covering:
+1. **Domain & Data Layer:** Seat map / seat inventory / seat assignment representation (seat availability, cabin/class or seat attributes if applicable, and associating selected seats with a flight booking/passenger).
+2. **Service / Business Logic:** Listing available/taken seats for a flight, validating seat selection (rejecting non-existent seats, already-taken seats, or mismatched flight/booking states), assigning/updating/releasing seat selections, and handling double-booking/concurrency conflicts safely.
+3. **API Layer:** Expose the seat selection endpoints following the `flights` module's existing API conventions, DTO/schema validation, auth/guards, and HTTP status codes.
+4. **Tests (Integration & API):** Add integration tests (against the persistence/service layer) and API tests covering happy paths, conflict/already-taken seat errors, validation errors, and interactions with `FLT-11` (#41).
+5. **Self-Review (`self-review.md`):** Follow the repository's `self-review.md` guidelines/template (inspect existing `self-review.md` files in the repo for format and location) and verify every check passes before pushing.
+
+### Execution Steps
+1. Ensure you are on branch `feature/FLT-28-seat-selection` (branched cleanly from the base branch containing #41 / `FLT-11`).
+2. Explore the `flights` module, the changes introduced in #41 (`FLT-11`), and the repo's `self-review.md` conventions.
+3. Implement the seat selection models, business rules, and API handlers/routes strictly within the scope of `FLT-28`.
+4. Write and run all **Integration** and **API** tests (plus existing regression tests, linter, and build checks) until 100% pass.
+5. Complete `self-review.md` and verify every item against your diff, scope, test coverage, and acceptance criteria.
+6. **Only after all tests, build/lint checks, and `self-review.md` checks have passed:** commit cleanly, push `feature/FLT-28-seat-selection`, and open the PR titled `FLT-28: Seat selection (bonus)` referencing `#97` and `Depends on #41`.
+[Attached: SELF_REVIEW_PROMPT(1).md]
+Review my branch before I mark the PR ready. You are a strict reviewer, not the author: find real problems, don't praise. Don't change any code and don't push; only report.
+
+Project: Man2o4ah (repo Host173/Man2o4ah), NestJS 12 + Mongoose 9 backend (Vitest), Next.js 16 frontend. The rules are in `docs/ai/skills/travel-platform/` (start with `SKILL.md`), `docs/DECISIONS.md` and `docs/database/data-model.md`.
+
+1. Find the ticket: the key is in my branch name (e.g. `feature/FLT-22-…` → `FLT-22`). Read its GitHub issue (title starts with `<KEY>:`; `gh issue list --search "<KEY> in:title" --state all`), the requirement text for that ID in `docs/ai/skills/travel-platform/references/requirements.md`, and the reference files the ticket's area uses (`endpoints.md` for each route's role, `auth.md`, `api-contract.md`, `bookings-payments.md` or `domain-rules.md`, `testing.md`). Read `.github/copilot-instructions.md` (the review checklist).
+
+2. Check whether my branch is current: `git fetch origin`, then
+   `git rev-list --count HEAD..origin/develop` (how many develop commits I don't have).
+   Don't stop because of this. Only if `git merge-tree --write-tree origin/develop HEAD`
+   reports conflicts: tell me to merge develop into my branch first (merge, never
+   rebase) and stop. Otherwise continue, and mention the number on the
+   "Branch:" line of your answer.
+
+3. Run the checks once, in each app my branch changes (`git diff --name-only origin/develop...HEAD`): `npm ci`, then `npm run verify`. Report the result line (test count, coverage of my `*.service.ts` files).
+
+4. Read my whole diff (`git diff origin/develop...HEAD`) and check:
+   - every clause of the requirement and the ticket's "Expected output" is built, and each has a test that would fail without it (list any clause with no test);
+   - each route has the role `endpoints.md` gives it; another user's data answers 404; errors use the shape `{ code: ErrorCode.X, message, details? }`;
+   - status changes are conditional updates on the old status; inventory and multi-document writes use a transaction; events are emitted only after the commit;
+   - I only touch my own module (no other module's model, no `populate` across modules, no change to `common/` or someone else's contract without saying so in the PR);
+   - user text in a regex goes through `escapeRegex`/`keywordRegex`; dates travel as `YYYY-MM-DD`; IDs as `_id`; money in minor units;
+   - Swagger: `@ApiTags`, `@ApiOperation({ summary: '<KEY> …' })`, typed responses;
+   - if the ticket says "TDD: required", the test commit comes before the code commit (`git log --reverse --format='%h %s' origin/develop..HEAD`);
+   - my prompt log `ai-prompts/<my first name>.txt` has a new entry and no earlier line changed.
+
+5. Try to break it: write at most 8 throwaway test cases (`zz-probe-*.spec.ts` next to my code, run with `npx vitest run <file>`, delete them afterwards) for the riskiest spots: limits (min, max, max+1), invalid input (wrong types, `2026-02-30`, unknown fields), no login (401), wrong role (403), another user's data (404), and two requests at the same time where my code changes inventory or a status.
+
+6. Answer with exactly this, at most 15 lines, so I can paste it into the PR:
+
+```
+**Self-review** · <KEY>
+Checks: npm run verify passed (<N> tests, <X>% on <service file>) | failed: <one line>
+Branch: up to date with develop | <N> commits behind develop (merge develop before the PR is merged) | conflicts with develop
+Problems:
+1. <the problem in one sentence>, e.g. `<input>` → <wrong result>. Fix: <one sentence>.
+(or "none")
+Missing tests: <list or "none">
+Probes: <N> tried, <M> found problems
+Open questions: <a choice the docs don't settle, with your suggestion, or "none">
+```
+
+List only real problems (bugs, broken rules, missing required tests), most important first, at most 5. No style points that Prettier or the linter already enforce. If you are not sure whether something breaks a rule, say which rule and quote it instead of guessing.
+
+How the output was used:
+Answer only, no files changed (stopped before implementing FLT-28: flights is owned by Jana per DECISIONS §11, the FLT-28 route lives in flight-bookings per endpoints.md, and the data model has no seat map; asked to check with Kareem)
+================================================
+================================================
+Date: 2026-11-29
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FLT-28
+
+Prompt:
+Implement **FLT-28: Seat selection (bonus)** (Issue/PR #97) on its own completely separate branch `feature/FLT-28-seat-selection`.
+
+### Context & Constraints
+- **Package / Module:** Package 3 · Flights (`flights` module)
+- **Dependency:** Builds on #41 (`FLT-11`). Inspect the existing `flights` module, data models, endpoints/services, and #41 implementation first so conventions, naming, error handling, and schemas match.
+- **Branch Isolation:** Create a **completely separate, clean branch** named `feature/FLT-28-seat-selection` directly from the latest base branch containing #41 (`FLT-11`) — do **not** reuse an existing feature branch or mix commits from other tickets. Verify `git status` is clean before starting and that `git diff` contains only `FLT-28` changes.
+- **TDD required:** No — implement the feature cleanly first, then add thorough **Integration** and **API** tests.
+- **Git & PR Gate:** Do **NOT** push the branch or open a PR until all tests, build/lint checks, and `self-review.md` checks have passed.
+- **PR title:** `FLT-28: Seat selection (bonus)`
+
+### Expected Deliverable
+Add end-to-end **seat selection** support for flights within the `flights` module, covering:
+1. **Domain & Data Layer:** Seat map / seat inventory / seat assignment representation (seat availability, cabin/class or seat attributes if applicable, and associating selected seats with a flight booking/passenger).
+2. **Service / Business Logic:** Listing available/taken seats for a flight, validating seat selection (rejecting non-existent seats, already-taken seats, or mismatched flight/booking states), assigning/updating/releasing seat selections, and handling double-booking/concurrency conflicts safely.
+3. **API Layer:** Expose the seat selection endpoints following the `flights` module's existing API conventions, DTO/schema validation, auth/guards, and HTTP status codes.
+4. **Tests (Integration & API):** Add integration tests (against the persistence/service layer) and API tests covering happy paths, conflict/already-taken seat errors, validation errors, and interactions with `FLT-11` (#41).
+5. **Self-Review (`self-review.md`):** Follow the repository's `self-review.md` guidelines/template (inspect existing `self-review.md` files in the repo for exact format and location) and verify every check passes before pushing.
+
+### Execution Steps
+1. **Create a clean, isolated branch:** Checkout the latest base branch (with #41 / `FLT-11` merged), pull the latest changes, confirm a clean working tree, and create a brand-new branch: `git checkout -b feature/FLT-28-seat-selection`.
+2. Explore the `flights` module, the changes introduced in #41 (`FLT-11`), and the repo's `self-review.md` conventions.
+3. Implement the seat selection models, business rules, and API handlers/routes strictly within the scope of `FLT-28`.
+4. Write and run all **Integration** and **API** tests (plus existing regression tests, linter, and build checks) until 100% pass.
+5. Complete `self-review.md` and verify every item against your diff, branch isolation, scope, test coverage, and acceptance criteria.
+6. **Only after all tests, build/lint checks, and `self-review.md` checks have passed:** commit cleanly to `feature/FLT-28-seat-selection`, push the branch, and open the PR titled `FLT-28: Seat selection (bonus)` referencing `#97` and `Depends on #41`.
+
+How the output was used:
+Built locally on feature/FLT-28-seat-selection from develop c88e2be (user chose "build locally, no push"): commits ae74529 (feat), ce86746 (tests + blog.service.spec.ts model override, user approved), 0f21756 (test reproducing uppercase-ID bug), 60c3496 (fix); npm run verify passed (3536 tests + 48 e2e, 98.6% on seat-selection.service.ts); self-review done; not pushed, no PR opened
+================================================
+================================================
+Date: 2026-11-29
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FLT-28
+
+Prompt:
+make sure you pulled from develo pand that everything is up to date
+
+How the output was used:
+Answer only, no files changed (fetched origin; feature/FLT-28-seat-selection is 0 commits behind origin/develop c88e2be)
+================================================

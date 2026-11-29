@@ -31,8 +31,7 @@ export class AnalyticsController {
   })
   @ApiOkResponse({ type: PaginatedProviderAnalyticsResponseDto })
   @ApiBadRequestResponse({
-    description:
-      'Invalid date range, type, pagination query, or period exceeds 10,000 bookings per provider type',
+    description: 'Invalid date range, type, or pagination query',
   })
   @ApiUnauthorizedResponse({ description: 'Authentication required' })
   @ApiForbiddenResponse({ description: 'Admin role required' })

@@ -4,9 +4,7 @@ import { addDays, toDateOnly } from '../../common/dates/date-only.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { getPlatformCurrency } from '../../common/money/platform-currency.js';
 import { toPage } from '../../common/pagination/paginated.js';
-import type { Paginated } from '../../common/pagination/paginated.js';
 import { ProviderType } from '../accounts/schemas/user.schema.js';
-import { MAX_ADMIN_BOOKINGS_DEPTH } from '../admin/dto/list-admin-bookings-query.dto.js';
 import { FlightBookingsService } from '../flight-bookings/flight-bookings.service.js';
 import { HotelBookingsService } from '../hotel-bookings/hotel-bookings.service.js';
 import type {
@@ -15,18 +13,19 @@ import type {
 } from './analytics.types.js';
 import { ProviderAnalyticsQueryDto } from './dto/provider-analytics-query.dto.js';
 
-export const ANALYTICS_CONTRACT_PAGE_SIZE = 50;
+const ANALYTICS_STATUSES = ['confirmed', 'completed', 'cancelled'] as const;
 
-interface ContractBookingRow {
+interface SummaryRow {
   providerId: string;
-  status: string;
+  status: 'confirmed' | 'completed' | 'cancelled';
+  count: number;
   totalMinor: number;
 }
 
 /**
  * BON-01: read-only provider bookings and gross revenue analytics over a
- * UTC `createdAt` date range, aggregated solely through the CTR-04 booking
- * contracts.
+ * UTC `createdAt` date range, aggregated in one consistent query per provider
+ * type through the CTR-04 booking contracts.
  */
 @Injectable()
 export class AnalyticsService {
@@ -55,35 +54,30 @@ export class AnalyticsService {
     // End date covers the full UTC calendar day through 23:59:59.999Z.
     const toEnd = new Date(addDays(toStart, 1).getTime() - 1);
 
+    const [flightRows, hotelRows] = await Promise.all([
+      query.type === undefined || query.type === ProviderType.AIRLINE
+        ? this.flightBookingsService.summarizeByProvider({
+            statuses: ANALYTICS_STATUSES,
+            from: fromStart,
+            to: toEnd,
+          })
+        : Promise.resolve([]),
+      query.type === undefined || query.type === ProviderType.HOTEL
+        ? this.hotelBookingsService.summarizeByProvider({
+            statuses: ANALYTICS_STATUSES,
+            from: fromStart,
+            to: toEnd,
+          })
+        : Promise.resolve([]),
+    ]);
+
     const byProvider = new Map<string, AnalyticsProviderItem>();
-
-    if (query.type === undefined || query.type === ProviderType.AIRLINE) {
-      await this.scanProviderBookings(
-        ProviderType.AIRLINE,
-        (contractPage) =>
-          this.flightBookingsService.listForAdmin({
-            from: fromStart,
-            to: toEnd,
-            page: contractPage,
-            limit: ANALYTICS_CONTRACT_PAGE_SIZE,
-          }),
-        byProvider,
-      );
-    }
-
-    if (query.type === undefined || query.type === ProviderType.HOTEL) {
-      await this.scanProviderBookings(
-        ProviderType.HOTEL,
-        (contractPage) =>
-          this.hotelBookingsService.listForAdmin({
-            from: fromStart,
-            to: toEnd,
-            page: contractPage,
-            limit: ANALYTICS_CONTRACT_PAGE_SIZE,
-          }),
-        byProvider,
-      );
-    }
+    this.accumulate(
+      ProviderType.AIRLINE,
+      flightRows as SummaryRow[],
+      byProvider,
+    );
+    this.accumulate(ProviderType.HOTEL, hotelRows as SummaryRow[], byProvider);
 
     const sorted = [...byProvider.values()].sort((a, b) => {
       if (b.revenueMinor !== a.revenueMinor) {
@@ -129,46 +123,12 @@ export class AnalyticsService {
     };
   }
 
-  private async scanProviderBookings<T extends ContractBookingRow>(
-    providerType: ProviderType,
-    fetchPage: (page: number) => Promise<Paginated<T>>,
-    byProvider: Map<string, AnalyticsProviderItem>,
-  ): Promise<void> {
-    const firstPage = await fetchPage(1);
-    if (firstPage.total > MAX_ADMIN_BOOKINGS_DEPTH) {
-      throw this.periodTooLarge();
-    }
-
-    let scanned = firstPage.items.length;
-    if (scanned > MAX_ADMIN_BOOKINGS_DEPTH) {
-      throw this.periodTooLarge();
-    }
-    this.accumulate(providerType, firstPage.items, byProvider);
-
-    for (let current = 2; current <= firstPage.totalPages; current += 1) {
-      const nextPage = await fetchPage(current);
-      scanned += nextPage.items.length;
-      if (scanned > MAX_ADMIN_BOOKINGS_DEPTH) {
-        throw this.periodTooLarge();
-      }
-      this.accumulate(providerType, nextPage.items, byProvider);
-    }
-  }
-
   private accumulate(
     providerType: ProviderType,
-    rows: ContractBookingRow[],
+    rows: SummaryRow[],
     byProvider: Map<string, AnalyticsProviderItem>,
   ): void {
     for (const row of rows) {
-      if (
-        row.status !== 'confirmed' &&
-        row.status !== 'completed' &&
-        row.status !== 'cancelled'
-      ) {
-        continue;
-      }
-
       const key = `${providerType}:${row.providerId}`;
       let entry = byProvider.get(key);
       if (!entry) {
@@ -184,15 +144,15 @@ export class AnalyticsService {
         byProvider.set(key, entry);
       }
 
-      entry.bookings += 1;
+      entry.bookings += row.count;
       if (row.status === 'confirmed') {
-        entry.confirmed += 1;
+        entry.confirmed += row.count;
         entry.revenueMinor += row.totalMinor;
       } else if (row.status === 'completed') {
-        entry.completed += 1;
+        entry.completed += row.count;
         entry.revenueMinor += row.totalMinor;
       } else {
-        entry.cancelled += 1;
+        entry.cancelled += row.count;
       }
     }
   }
@@ -212,18 +172,5 @@ export class AnalyticsService {
         ],
       });
     }
-  }
-
-  private periodTooLarge(): BadRequestException {
-    return new BadRequestException({
-      code: ErrorCode.ValidationFailed,
-      message: 'Validation failed',
-      details: [
-        {
-          field: 'from',
-          message: `Selected period exceeds ${MAX_ADMIN_BOOKINGS_DEPTH} bookings per provider type; narrow the from/to period`,
-        },
-      ],
-    });
   }
 }

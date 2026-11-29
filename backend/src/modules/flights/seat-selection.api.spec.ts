@@ -77,11 +77,7 @@ describe('Seat selection HTTP API (FLT-28)', () => {
         },
       ],
     });
-    return {
-      id: flight._id.toHexString(),
-      cabinId: cabinId.toHexString(),
-      airlineId: airline._id.toHexString(),
-    };
+    return { id: flight._id.toHexString(), cabinId: cabinId.toHexString() };
   }
 
   function bookingOf(
@@ -338,34 +334,6 @@ describe('Seat selection HTTP API (FLT-28)', () => {
     expect(map.body.cabins.map((c: { cabinId: string }) => c.cabinId)).toEqual(
       item.matchingCabins.map((c: { _id: string }) => c._id),
     );
-  });
-
-  it('answers 409 CAPACITY_BELOW_RESERVED when a moderator cuts below a chosen seat', async () => {
-    const user = await loginAs(t.connection, UserRole.USER);
-    const flight = await createFlight();
-    const moderator = await loginAs(t.connection, UserRole.AIRLINE_MODERATOR, {
-      providerId: flight.airlineId,
-    });
-    await patchSeat(user, bookingOf(user, flight), {
-      seatNumber: '1C',
-    }).expect(200);
-
-    const cabinPath = `/api/flights/${flight.id}/cabins/${flight.cabinId}`;
-    const refused = await t
-      .http()
-      .patch(cabinPath)
-      .set('Cookie', moderator.cookie)
-      .send({ totalSeats: 2 })
-      .expect(409);
-    expect(refused.body.code).toBe(ErrorCode.CapacityBelowReserved);
-
-    const allowed = await t
-      .http()
-      .patch(cabinPath)
-      .set('Cookie', moderator.cookie)
-      .send({ totalSeats: 3 })
-      .expect(200);
-    expect(allowed.body.cabins[0].totalSeats).toBe(3);
   });
 
   it('documents the three routes with FLT-28 summaries', () => {

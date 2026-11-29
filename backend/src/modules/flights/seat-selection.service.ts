@@ -114,14 +114,15 @@ export class SeatSelectionService {
   ): Promise<BookingSeatView[]> {
     const booking = await this.registry.get().getSeatable(bookingId, userId);
     assertSeatable(booking);
-    const segment = booking.segments.find(
-      (item) => item.flightId === input.flightId,
-    );
+    // A hex ObjectId may arrive in uppercase; stored IDs are lowercase.
+    const flightId = input.flightId.toLowerCase();
+    const passengerId = input.passengerId.toLowerCase();
+    const segment = booking.segments.find((item) => item.flightId === flightId);
     if (!segment) {
       throw invalid('flightId', 'is not a flight of this booking');
     }
     const passenger = booking.passengers.find(
-      (item) => item.id === input.passengerId,
+      (item) => item.id === passengerId,
     );
     if (!passenger) {
       throw invalid('passengerId', 'is not a passenger of this booking');

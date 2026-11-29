@@ -190,6 +190,10 @@ Branch and PR title example:
 
 **AI review.** Copilot reviews every PR automatically against the project's rules (`.github/copilot-instructions.md`); read its comments and fix what's real. For an important PR (contracts, inventory, holds, payments), the team leader can ask for a deeper review by commenting `@claude review this` on it. Claude reads the project skill first and posts its review on the PR; it never pushes commits.
 
+**Copilot summary automation.** `.github/workflows/copilot-pr-review.yml` uses the shared skill in `.github/skills/man2o4ah-pr-review/` when a same-repository PR is opened, its title/description/base is edited, or new commits are pushed. It updates one bot-owned summary, without executing PR code, approving or merging. Fork PRs are excluded. The existing Copilot ruleset and manual Claude review are unchanged.
+
+To enable it, the paying user creates a fine-grained personal access token with **Copilot Requests** permission and adds it as the Actions repository secret **`COPILOT_REVIEW_TOKEN`** (Settings → Secrets and variables → Actions). Its owner's Copilot allowance pays for reviews; the workflow never falls back to the repository owner's token or the Claude credential. Do not paste the token into prompts or files. The workflow must be merged into the base branch before it can run there. CI/approval in the comment are a snapshot, not a merge authorization.
+
 **A PR merges only when CI is green and the team leader approves.**
 
 ## Team rules

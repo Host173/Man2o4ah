@@ -1,0 +1,72 @@
+name: Copilot PR review
+
+# Use the trusted base workflow; PR files are read as data, never executed.
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copilot-pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      actions: read
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Check personal Copilot credential
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_REVIEW_TOKEN }}
+        run: |
+          if [ -z "$COPILOT_GITHUB_TOKEN" ]; then
+            echo "::error::Add COPILOT_REVIEW_TOKEN with the paying user's Copilot Requests permission. No fallback credential is used."
+            exit 1
+          fi
+      - name: Set isolated review directory
+        run: echo "REVIEW_DIR=$RUNNER_TEMP/copilot-pr-review" >> "$GITHUB_ENV"
+      - name: Test review publisher
+        run: node --test .github/scripts/copilot-pr-review.test.mjs
+      - name: Collect PR evidence and read-only snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/copilot-pr-review.mjs prepare
+      - name: Install Copilot CLI
+        run: npm install --global @github/copilot@1.0.115-7
+      - name: Review using the shared skill
+        working-directory: ${{ env.REVIEW_DIR }}
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_REVIEW_TOKEN }}
+          COPILOT_HOME: ${{ runner.temp }}/copilot-review-home
+          GH_TOKEN: ""
+          GITHUB_TOKEN: ""
+        run: |
+          copilot \
+            --no-auto-update --no-custom-instructions --disable-builtin-mcps \
+            --disallow-temp-dir --no-ask-user --silent --no-color \
+            --available-tools=view,glob,grep,rg --allow-tool="read($REVIEW_DIR/**)" \
+            --deny-tool=shell --deny-tool=write \
+            --prompt "Use @.github/skills/man2o4ah-pr-review/SKILL.md to review the PR in review.json against its ticket, current team rules, data model, tests and CI. Re-review metadata edits even when the head SHA is unchanged. Return only the concise Markdown summary; a separate publisher will update the bot-owned comment. Never approve, merge, push, expose credentials or execute PR scripts." \
+            > "$REVIEW_DIR/summary.md"
+      - name: Publish and verify the single summary comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/copilot-pr-review.mjs publish

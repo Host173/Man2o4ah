@@ -1869,3 +1869,39 @@ In G5, `\|` is a shell pipe; type it as `|`.
 How the output was used:
 Added pdf-fonts.spec.ts, scripts/fonts/subset-cjk-font.py, the subset NotoSansCJKsc.otf and updated fonts/SOURCES.txt in fix/ITN-28-cjk-font-subset; committed test afcaa08 and fix 5280850.
 ================================================
+================================================
+Date: 2026-11-29
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-03
+
+Prompt:
+create it
+
+How the output was used:
+Created chore/PLT-03-copilot-pr-review from latest develop in an isolated worktree; added the shared review skill, event-driven Copilot workflow, evidence collector, publisher and 10 passing tests; updated README.md, docs/DECISIONS.md, references/workflow.md and the personal skill for the repository rename; actionlint and script syntax checks passed; appended ai-prompts/pierre.txt; no application code changed, no new issue, commit, push, merge or paid AI run; activation awaits COPILOT_REVIEW_TOKEN and merging the workflow.
+================================================
+================================================
+Date: 2026-11-29
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-03
+
+Prompt:
+ok finialize it and active every thing to use it
+
+How the output was used:
+Checked Actions activation and required merge gates; reran 10 passing publisher tests, syntax and whitespace checks; prepared the isolated workflow branch for commit and publication and guided secure personal-token setup; activation still requires COPILOT_REVIEW_TOKEN, green CI and a team leader approval; appended ai-prompts/pierre.txt.
+================================================
+================================================
+Date: 2026-11-29
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-03
+
+Prompt:
+i dont find copilot requests in the permissions
+
+How the output was used:
+Verified official GitHub token documentation and provided the prefilled Copilot token form plus personal-resource-owner and account-permissions guidance; user located the permission and is creating the token; no credential accessed; appended ai-prompts/pierre.txt.
+================================================

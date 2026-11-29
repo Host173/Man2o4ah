@@ -39,6 +39,7 @@ Types: `feat fix test refactor docs style chore ci perf build`. Never write `upd
 - Only related changes. Call out any change to a shared contract at the top (data model, ports, events, error codes, auth, `common/`, `DESIGN.md`).
 - A PR merges when **CI is green and the team leader approves**. He merges with a **merge commit** (not squash: it keeps the test-first order and authorship in history).
 - Agents never push, open PRs, force-push, or touch `develop`/`main` unless the member explicitly asks.
+- Automatic summary review: `.github/workflows/copilot-pr-review.yml` runs on same-repository PR creation, metadata edits and new commits, using `.github/skills/man2o4ah-pr-review/SKILL.md`. It updates one bot-owned advisory comment and checks that the reviewed SHA and metadata are still current before publication. It reads snapshots, never executes PR code or approves/merges. `COPILOT_REVIEW_TOKEN` must be the paying user's fine-grained PAT with Copilot Requests permission; missing credentials fail explicitly, with no fallback. Forks are excluded. CI/approval are recorded at review time, not refreshed when CI finishes. Existing manual Claude reviews remain available.
 
 ## 4. CI gates (every PR into `develop`/`main`)
 

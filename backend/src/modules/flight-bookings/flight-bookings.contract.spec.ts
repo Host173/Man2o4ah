@@ -252,4 +252,215 @@ describe('FlightBookingsService.listForAdmin (integration, ACC-11/ACC-17)', () =
       pricing: { totalMinor: 25_000, currency: 'USD' },
     });
   });
+
+  describe('summarizeByProvider (integration, BON-01)', () => {
+    it('groups by provider and status, respects requested statuses and date bounds, and matches listForAdmin', async () => {
+      const airlineA = new Types.ObjectId('6736f0b2c5a1b2c3d4e5aa01');
+      const airlineB = new Types.ObjectId('6736f0b2c5a1b2c3d4e5aa02');
+      const withAirlineAndTotal = (
+        id: string,
+        createdAt: string,
+        status: FlightBookingStatus,
+        airlineId: Types.ObjectId,
+        totalMinor: number,
+      ) => {
+        const doc = rawBooking(id, createdAt, status);
+        doc.segments[0].airlineId = airlineId;
+        doc.pricing.totalMinor = totalMinor;
+        return doc;
+      };
+
+      await seed(
+        // Exact start boundary
+        withAirlineAndTotal(
+          '6736f0b2c5a1b2c3d4e51001',
+          '2026-11-01T00:00:00.000Z',
+          'confirmed',
+          airlineA,
+          10_050,
+        ),
+        // Exact end boundary
+        withAirlineAndTotal(
+          '6736f0b2c5a1b2c3d4e51002',
+          '2026-11-02T23:59:59.999Z',
+          'completed',
+          airlineA,
+          20_025,
+        ),
+        // Cancelled-only provider
+        withAirlineAndTotal(
+          '6736f0b2c5a1b2c3d4e51003',
+          '2026-11-01T12:00:00.000Z',
+          'cancelled',
+          airlineB,
+          30_000,
+        ),
+        // Unrequested status inside range
+        withAirlineAndTotal(
+          '6736f0b2c5a1b2c3d4e51004',
+          '2026-11-01T15:00:00.000Z',
+          'pending_payment',
+          airlineA,
+          50_000,
+        ),
+        // 1ms before start and 1ms after end
+        withAirlineAndTotal(
+          '6736f0b2c5a1b2c3d4e51005',
+          '2026-10-31T23:59:59.999Z',
+          'confirmed',
+          airlineA,
+          77_777,
+        ),
+        withAirlineAndTotal(
+          '6736f0b2c5a1b2c3d4e51006',
+          '2026-11-03T00:00:00.000Z',
+          'confirmed',
+          airlineA,
+          77_777,
+        ),
+      );
+
+      const from = new Date('2026-11-01T00:00:00.000Z');
+      const to = new Date('2026-11-02T23:59:59.999Z');
+      const statuses = ['confirmed', 'completed', 'cancelled'] as const;
+
+      const summary = await service.summarizeByProvider({
+        statuses,
+        from,
+        to,
+      });
+
+      expect(summary).toEqual([
+        {
+          providerId: airlineA.toHexString(),
+          status: 'completed',
+          count: 1,
+          totalMinor: 20_025,
+        },
+        {
+          providerId: airlineA.toHexString(),
+          status: 'confirmed',
+          count: 1,
+          totalMinor: 10_050,
+        },
+        {
+          providerId: airlineB.toHexString(),
+          status: 'cancelled',
+          count: 1,
+          totalMinor: 30_000,
+        },
+      ]);
+
+      // Parity against walking listForAdmin with the same bounds
+      const listPage = await service.listForAdmin({
+        from,
+        to,
+        page: 1,
+        limit: 50,
+      });
+      const expectedByKey = new Map<
+        string,
+        { providerId: string; status: string; count: number; totalMinor: number }
+      >();
+      for (const item of listPage.items) {
+        if (!statuses.includes(item.status as (typeof statuses)[number])) {
+          continue;
+        }
+        const key = `${item.providerId}:${item.status}`;
+        const cur = expectedByKey.get(key) ?? {
+          providerId: item.providerId,
+          status: item.status,
+          count: 0,
+          totalMinor: 0,
+        };
+        cur.count += 1;
+        cur.totalMinor += item.totalMinor;
+        expectedByKey.set(key, cur);
+      }
+      expect(summary).toEqual(
+        [...expectedByKey.values()].sort((a, b) =>
+          a.providerId < b.providerId
+            ? -1
+            : a.providerId > b.providerId
+              ? 1
+              : a.status < b.status
+                ? -1
+                : a.status > b.status
+                  ? 1
+                  : 0,
+        ),
+      );
+
+      // Empty period and empty statuses
+      await expect(
+        service.summarizeByProvider({
+          statuses,
+          from: new Date('2026-12-01T00:00:00.000Z'),
+          to: new Date('2026-12-02T00:00:00.000Z'),
+        }),
+      ).resolves.toEqual([]);
+      await expect(
+        service.summarizeByProvider({ statuses: [] }),
+      ).resolves.toEqual([]);
+    });
+
+    it('keeps confirmed and completed rows invariant while pending holds are inserted concurrently', async () => {
+      await seed(
+        rawBooking(
+          '6736f0b2c5a1b2c3d4e52001',
+          '2026-11-10T10:00:00.000Z',
+          'confirmed',
+        ),
+        rawBooking(
+          '6736f0b2c5a1b2c3d4e52002',
+          '2026-11-10T11:00:00.000Z',
+          'completed',
+        ),
+      );
+
+      const query = {
+        statuses: ['confirmed', 'completed'] as const,
+        from: new Date('2026-11-10T00:00:00.000Z'),
+        to: new Date('2026-11-10T23:59:59.999Z'),
+      };
+
+      const settled = await Promise.allSettled([
+        service.summarizeByProvider(query),
+        bookings.collection.insertOne(
+          rawBooking(
+            '6736f0b2c5a1b2c3d4e52003',
+            '2026-11-10T12:00:00.000Z',
+            'pending_payment',
+          ),
+        ),
+        bookings.collection.insertOne(
+          rawBooking(
+            '6736f0b2c5a1b2c3d4e52004',
+            '2026-11-10T12:01:00.000Z',
+            'pending_payment',
+          ),
+        ),
+        service.summarizeByProvider(query),
+      ]);
+
+      expect(settled.every((r) => r.status === 'fulfilled')).toBe(true);
+      const first = (settled[0] as PromiseFulfilledResult<unknown>).value;
+      const second = (settled[3] as PromiseFulfilledResult<unknown>).value;
+      expect(first).toEqual([
+        {
+          providerId: AIRLINE_ID.toHexString(),
+          status: 'completed',
+          count: 1,
+          totalMinor: 25_000,
+        },
+        {
+          providerId: AIRLINE_ID.toHexString(),
+          status: 'confirmed',
+          count: 1,
+          totalMinor: 25_000,
+        },
+      ]);
+      expect(second).toEqual(first);
+    });
+  });
 });

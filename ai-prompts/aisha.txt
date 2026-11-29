@@ -11860,3 +11860,49 @@ make sure you pulled from develo pand that everything is up to date
 How the output was used:
 Answer only, no files changed (fetched origin; feature/FLT-28-seat-selection is 0 commits behind origin/develop c88e2be)
 ================================================
+================================================
+Date: 2026-11-29
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FLT-28
+
+Prompt:
+please resolve the issues so that the self review returns 100% passed without violating prwevious prompt
+
+How the output was used:
+Commit c2f182f (failing tests requiring capacity cuts to keep chosen seats); the implementation edit was interrupted by the user before it was written; c2f182f was later reverted in 851e64a
+================================================
+================================================
+Date: 2026-11-29
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FLT-28
+
+Prompt:
+Implement **FLT-28: Seat selection (bonus)** (Issue/PR #97) on its own completely separate branch `feature/FLT-28-seat-selection`.
+
+### Context & Constraints
+- **Package / Module:** Package 3 · Flights (`flights` module)
+- **Dependency:** Builds on #41 (`FLT-11`). Inspect the existing `flights` module, data models, endpoints/services, and #41 implementation first so conventions, naming, error handling, and schemas match.
+- **Branch Isolation:** Create a **completely separate, clean branch** named `feature/FLT-28-seat-selection` directly from the latest base branch containing #41 (`FLT-11`) — do **not** reuse an existing feature branch or mix commits from other tickets. Verify `git status` is clean before starting and that `git diff` contains only `FLT-28` changes.
+- **TDD required:** No — implement the feature cleanly first, then add thorough **Integration** and **API** tests.
+- **Git & PR Gate:** Do **NOT** push the branch or open a PR until all tests and build/lint checks have passed.
+- **PR title:** `FLT-28: Seat selection (bonus)`
+
+### Expected Deliverable
+Add end-to-end **seat selection** support for flights within the `flights` module, covering:
+1. **Domain & Data Layer:** Seat map / seat inventory / seat assignment representation (seat availability, cabin/class or seat attributes if applicable, and associating selected seats with a flight booking/passenger).
+2. **Service / Business Logic:** Listing available/taken seats for a flight, validating seat selection (rejecting non-existent seats, already-taken seats, or mismatched flight/booking states), assigning/updating/releasing seat selections, and handling double-booking/concurrency conflicts safely.
+3. **API Layer:** Expose the seat selection endpoints following the `flights` module's existing API conventions, DTO/schema validation, auth/guards, and HTTP status codes.
+4. **Tests (Integration & API):** Add integration tests (against the persistence/service layer) and API tests covering happy paths, conflict/already-taken seat errors, validation errors, and interactions with `FLT-11` (#41).
+
+### Execution Steps
+1. **Create a clean, isolated branch:** Checkout the latest base branch (with #41 / `FLT-11` merged), pull the latest changes, confirm a clean working tree, and create a brand-new branch: `git checkout -b feature/FLT-28-seat-selection`.
+2. Explore the `flights` module and the changes introduced in #41 (`FLT-11`) to align with existing architecture, types, validation, and test setup.
+3. Implement the seat selection models, business rules, and API handlers/routes strictly within the scope of `FLT-28`.
+4. Write and run all **Integration** and **API** tests (plus existing regression tests, linter, and build checks) until 100% pass.
+5. **Only after all tests and build/lint checks have passed:** commit cleanly to `feature/FLT-28-seat-selection`, push the branch, and open the PR titled `FLT-28: Seat selection (bonus)` referencing `#97` and `Depends on #41`.
+
+How the output was used:
+Restored the seat-selection files deleted from the working tree, reverted c2f182f (851e64a, user's choice); checks passed on 851e64a (format, lint, typecheck, 3536 tests with 98.6% on seat-selection.service.ts, 48 e2e, build; e2e needed a rerun of one suite after MongoDB startup timeouts from low disk/RAM); this log entry committed, branch pushed and PR opened into develop (user chose to push without self-review)
+================================================

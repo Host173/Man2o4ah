@@ -237,4 +237,208 @@ describe('HotelBookingsService.listForAdmin (integration, ACC-11/ACC-17)', () =>
       policySnapshot: { checkInTime: '14:00', checkOutTime: '11:00' },
     });
   });
+
+  describe('summarizeByProvider (integration, BON-01)', () => {
+    it('groups by provider and status, respects requested statuses and date bounds, and matches listForAdmin', async () => {
+      const hotelA = new Types.ObjectId('6736f0b2c5a1b2c3d4e6aa01');
+      const hotelB = new Types.ObjectId('6736f0b2c5a1b2c3d4e6aa02');
+      const withHotelAndTotal = (
+        id: string,
+        createdAt: string,
+        status: HotelReservationStatus,
+        hotelId: Types.ObjectId,
+        totalMinor: number,
+      ) => {
+        const doc = rawReservation(id, createdAt, status);
+        doc.hotelId = hotelId;
+        doc.totalMinor = totalMinor;
+        return doc;
+      };
+
+      await seed(
+        withHotelAndTotal(
+          '6736f0b2c5a1b2c3d4e61001',
+          '2026-11-01T00:00:00.000Z',
+          'confirmed',
+          hotelA,
+          10_050,
+        ),
+        withHotelAndTotal(
+          '6736f0b2c5a1b2c3d4e61002',
+          '2026-11-02T23:59:59.999Z',
+          'completed',
+          hotelA,
+          20_025,
+        ),
+        withHotelAndTotal(
+          '6736f0b2c5a1b2c3d4e61003',
+          '2026-11-01T12:00:00.000Z',
+          'cancelled',
+          hotelB,
+          30_000,
+        ),
+        withHotelAndTotal(
+          '6736f0b2c5a1b2c3d4e61004',
+          '2026-11-01T15:00:00.000Z',
+          'pending_payment',
+          hotelA,
+          50_000,
+        ),
+        withHotelAndTotal(
+          '6736f0b2c5a1b2c3d4e61005',
+          '2026-10-31T23:59:59.999Z',
+          'confirmed',
+          hotelA,
+          77_777,
+        ),
+        withHotelAndTotal(
+          '6736f0b2c5a1b2c3d4e61006',
+          '2026-11-03T00:00:00.000Z',
+          'confirmed',
+          hotelA,
+          77_777,
+        ),
+      );
+
+      const from = new Date('2026-11-01T00:00:00.000Z');
+      const to = new Date('2026-11-02T23:59:59.999Z');
+      const statuses = ['confirmed', 'completed', 'cancelled'] as const;
+
+      const summary = await service.summarizeByProvider({
+        statuses,
+        from,
+        to,
+      });
+
+      expect(summary).toEqual([
+        {
+          providerId: hotelA.toHexString(),
+          status: 'completed',
+          count: 1,
+          totalMinor: 20_025,
+        },
+        {
+          providerId: hotelA.toHexString(),
+          status: 'confirmed',
+          count: 1,
+          totalMinor: 10_050,
+        },
+        {
+          providerId: hotelB.toHexString(),
+          status: 'cancelled',
+          count: 1,
+          totalMinor: 30_000,
+        },
+      ]);
+
+      const listPage = await service.listForAdmin({
+        from,
+        to,
+        page: 1,
+        limit: 50,
+      });
+      const expectedByKey = new Map<
+        string,
+        { providerId: string; status: string; count: number; totalMinor: number }
+      >();
+      for (const item of listPage.items) {
+        if (!statuses.includes(item.status as (typeof statuses)[number])) {
+          continue;
+        }
+        const key = `${item.providerId}:${item.status}`;
+        const cur = expectedByKey.get(key) ?? {
+          providerId: item.providerId,
+          status: item.status,
+          count: 0,
+          totalMinor: 0,
+        };
+        cur.count += 1;
+        cur.totalMinor += item.totalMinor;
+        expectedByKey.set(key, cur);
+      }
+      expect(summary).toEqual(
+        [...expectedByKey.values()].sort((a, b) =>
+          a.providerId < b.providerId
+            ? -1
+            : a.providerId > b.providerId
+              ? 1
+              : a.status < b.status
+                ? -1
+                : a.status > b.status
+                  ? 1
+                  : 0,
+        ),
+      );
+
+      await expect(
+        service.summarizeByProvider({
+          statuses,
+          from: new Date('2026-12-01T00:00:00.000Z'),
+          to: new Date('2026-12-02T00:00:00.000Z'),
+        }),
+      ).resolves.toEqual([]);
+      await expect(
+        service.summarizeByProvider({ statuses: [] }),
+      ).resolves.toEqual([]);
+    });
+
+    it('keeps confirmed and completed rows invariant while pending holds are inserted concurrently', async () => {
+      await seed(
+        rawReservation(
+          '6736f0b2c5a1b2c3d4e62001',
+          '2026-11-10T10:00:00.000Z',
+          'confirmed',
+        ),
+        rawReservation(
+          '6736f0b2c5a1b2c3d4e62002',
+          '2026-11-10T11:00:00.000Z',
+          'completed',
+        ),
+      );
+
+      const query = {
+        statuses: ['confirmed', 'completed'] as const,
+        from: new Date('2026-11-10T00:00:00.000Z'),
+        to: new Date('2026-11-10T23:59:59.999Z'),
+      };
+
+      const settled = await Promise.allSettled([
+        service.summarizeByProvider(query),
+        reservations.collection.insertOne(
+          rawReservation(
+            '6736f0b2c5a1b2c3d4e62003',
+            '2026-11-10T12:00:00.000Z',
+            'pending_payment',
+          ),
+        ),
+        reservations.collection.insertOne(
+          rawReservation(
+            '6736f0b2c5a1b2c3d4e62004',
+            '2026-11-10T12:01:00.000Z',
+            'pending_payment',
+          ),
+        ),
+        service.summarizeByProvider(query),
+      ]);
+
+      expect(settled.every((r) => r.status === 'fulfilled')).toBe(true);
+      const first = (settled[0] as PromiseFulfilledResult<unknown>).value;
+      const second = (settled[3] as PromiseFulfilledResult<unknown>).value;
+      expect(first).toEqual([
+        {
+          providerId: HOTEL_ID.toHexString(),
+          status: 'completed',
+          count: 1,
+          totalMinor: 24_000,
+        },
+        {
+          providerId: HOTEL_ID.toHexString(),
+          status: 'confirmed',
+          count: 1,
+          totalMinor: 24_000,
+        },
+      ]);
+      expect(second).toEqual(first);
+    });
+  });
 });

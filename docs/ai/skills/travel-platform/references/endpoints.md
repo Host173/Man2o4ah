@@ -35,6 +35,7 @@ Auth & accounts · Admin · Reference & supporting · Airlines & flights · Flig
 | POST | /api/admin/users/:id/reset-password | ACC-07a | admin |
 | PATCH | /api/admin/providers/:type/:id/deactivate · /reactivate **added** (type = airline\|hotel) | ACC-15 | admin |
 | GET | /api/admin/bookings | ACC-17 | admin |
+| GET | /api/admin/analytics/providers **added** | BON-01 (B) | analytics |
 | GET | /api/admin/reports | GEN-10 | admin |
 | PATCH | /api/admin/reports/:id | GEN-10 | admin |
 | DELETE | /api/admin/content/:type/:id | GEN-10 | admin |

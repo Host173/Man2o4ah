@@ -1,18 +1,12 @@
-import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { FakeFlightBookingsService } from '../../../test/fakes/flight-bookings.fake.js';
 import { FakeHotelBookingsService } from '../../../test/fakes/hotel-bookings.fake.js';
 import { BookingType } from '../../common/database/booking-type.js';
-import { ErrorCode } from '../../common/errors/error-codes.js';
 import { ProviderType } from '../accounts/schemas/user.schema.js';
-import { MAX_ADMIN_BOOKINGS_DEPTH } from '../admin/dto/list-admin-bookings-query.dto.js';
 import type { FlightBookingAdminView } from '../flight-bookings/flight-bookings.types.js';
 import type { HotelReservationAdminView } from '../hotel-bookings/hotel-bookings.types.js';
-import {
-  ANALYTICS_CONTRACT_PAGE_SIZE,
-  AnalyticsService,
-} from './analytics.service.js';
+import { AnalyticsService } from './analytics.service.js';
 import type { ProviderAnalyticsQueryDto } from './dto/provider-analytics-query.dto.js';
 
 function makeId(prefix: string, index: number): string {
@@ -269,7 +263,7 @@ describe('AnalyticsService (BON-01)', () => {
     });
   });
 
-  it('walks multiple contract pages (> 50 bookings) without duplicates or gaps', async () => {
+  it('aggregates datasets larger than 50 bookings in one call without duplicates or gaps', async () => {
     const p1 = makeId('a', 1);
     const p2 = makeId('a', 2);
     const flightsSeed: FlightBookingAdminView[] = Array.from(
@@ -285,25 +279,13 @@ describe('AnalyticsService (BON-01)', () => {
     );
 
     const { service, flights } = createService(flightsSeed, []);
-    const spy = vi.spyOn(flights, 'listForAdmin');
+    const listSpy = vi.spyOn(flights, 'listForAdmin');
+    const summarySpy = vi.spyOn(flights, 'summarizeByProvider');
 
     const res = await service.getProviderAnalytics(makeQuery());
 
-    expect(spy).toHaveBeenCalledTimes(3);
-    expect(spy).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        page: 1,
-        limit: ANALYTICS_CONTRACT_PAGE_SIZE,
-      }),
-    );
-    expect(spy).toHaveBeenNthCalledWith(
-      3,
-      expect.objectContaining({
-        page: 3,
-        limit: ANALYTICS_CONTRACT_PAGE_SIZE,
-      }),
-    );
+    expect(listSpy).not.toHaveBeenCalled();
+    expect(summarySpy).toHaveBeenCalledTimes(1);
     expect(res.summary).toEqual({
       from: '2026-11-10',
       to: '2026-11-15',
@@ -322,6 +304,53 @@ describe('AnalyticsService (BON-01)', () => {
       bookings: 60,
       revenueMinor: 60000,
     });
+  });
+
+  it('does not double-count confirmed bookings when a pending hold arrives during aggregation', async () => {
+    const p1 = makeId('a', 1);
+    const flightsSeed: FlightBookingAdminView[] = Array.from(
+      { length: 120 },
+      (_, idx) =>
+        makeFlightBooking(
+          idx + 1,
+          p1,
+          'confirmed',
+          1000,
+          new Date(Date.UTC(2026, 10, 11, 0, idx, 0)),
+        ),
+    );
+
+    const { service, flights, hotels } = createService(flightsSeed, []);
+    const originalList = flights.listForAdmin.bind(flights);
+    let injected = false;
+    const flightListSpy = vi
+      .spyOn(flights, 'listForAdmin')
+      .mockImplementation(async (query) => {
+        const result = await originalList(query);
+        if (!injected && query.page === 1) {
+          injected = true;
+          flights.bookings.push(
+            makeFlightBooking(
+              999,
+              p1,
+              'pending_payment',
+              9999,
+              new Date('2026-11-15T12:00:00.000Z'),
+            ),
+          );
+        }
+        return result;
+      });
+    const hotelListSpy = vi.spyOn(hotels, 'listForAdmin');
+    const summarySpy = vi.spyOn(flights, 'summarizeByProvider');
+
+    const res = await service.getProviderAnalytics(makeQuery());
+
+    expect(flightListSpy).not.toHaveBeenCalled();
+    expect(hotelListSpy).not.toHaveBeenCalled();
+    expect(summarySpy).toHaveBeenCalledTimes(1);
+    expect(res.summary.bookings).toBe(120);
+    expect(res.summary.revenueMinor).toBe(120000);
   });
 
   it('calls only the requested type service and keeps summary period-wide across pages', async () => {
@@ -355,8 +384,8 @@ describe('AnalyticsService (BON-01)', () => {
         ),
       ],
     );
-    const flightSpy = vi.spyOn(flights, 'listForAdmin');
-    const hotelSpy = vi.spyOn(hotels, 'listForAdmin');
+    const flightSpy = vi.spyOn(flights, 'summarizeByProvider');
+    const hotelSpy = vi.spyOn(hotels, 'summarizeByProvider');
 
     const airlinePage2 = await service.getProviderAnalytics(
       makeQuery({ type: ProviderType.AIRLINE, page: 2, limit: 1 }),
@@ -389,29 +418,5 @@ describe('AnalyticsService (BON-01)', () => {
     expect(flightSpy).not.toHaveBeenCalled();
     expect(hotelSpy).toHaveBeenCalledTimes(1);
     expect(hotelOnly.summary.revenueMinor).toBe(7000);
-  });
-
-  it('rejects periods exceeding 10,000 bookings per type with 400 VALIDATION_FAILED and no partial totals', async () => {
-    const { service, flights } = createService([], []);
-    vi.spyOn(flights, 'listForAdmin').mockResolvedValue({
-      items: [],
-      page: 1,
-      limit: ANALYTICS_CONTRACT_PAGE_SIZE,
-      total: MAX_ADMIN_BOOKINGS_DEPTH + 1,
-      totalPages: 201,
-    });
-
-    await expect(
-      service.getProviderAnalytics(makeQuery({ type: ProviderType.AIRLINE })),
-    ).rejects.toMatchObject({
-      status: 400,
-      response: {
-        code: ErrorCode.ValidationFailed,
-        details: expect.arrayContaining([
-          expect.objectContaining({ field: 'from' }),
-        ]),
-      },
-    });
-    expect(BadRequestException).toBeDefined();
   });
 });

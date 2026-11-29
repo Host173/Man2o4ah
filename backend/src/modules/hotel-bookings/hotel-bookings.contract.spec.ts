@@ -339,7 +339,12 @@ describe('HotelBookingsService.listForAdmin (integration, ACC-11/ACC-17)', () =>
       });
       const expectedByKey = new Map<
         string,
-        { providerId: string; status: string; count: number; totalMinor: number }
+        {
+          providerId: string;
+          status: string;
+          count: number;
+          totalMinor: number;
+        }
       >();
       for (const item of listPage.items) {
         if (!statuses.includes(item.status as (typeof statuses)[number])) {

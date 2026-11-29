@@ -3,12 +3,15 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { Model } from 'mongoose';
+import { FakeReferenceDataService } from '../../../test/fakes/reference-data.fake.js';
 import { FakeSeatableBooking } from '../../../test/fakes/seatable-booking.fake.js';
 import { clearCollections } from '../../../test/support/clear-collections.js';
 import { HOOK_TIMEOUT } from '../../../test/support/mongo-memory.js';
 import { createTestApp, type TestApp } from '../../../test/support/test-app.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { Events } from '../../common/events/events.js';
+import { ReferenceDataService } from '../reference-data/reference-data.service.js';
+import { FlightsService } from './flights.service.js';
 import { FlightsModule } from './flights.module.js';
 import type { SeatableBooking } from './ports/seatable-booking.port.js';
 import { SeatableBookingRegistry } from './ports/seatable-booking.registry.js';
@@ -26,7 +29,13 @@ describe('SeatSelectionService integration (FLT-28)', () => {
   const userId = new Types.ObjectId().toHexString();
 
   beforeAll(async () => {
-    t = await createTestApp({ imports: [FlightsModule] });
+    t = await createTestApp({
+      imports: [FlightsModule],
+      override: (builder) =>
+        builder
+          .overrideProvider(ReferenceDataService)
+          .useValue(new FakeReferenceDataService()),
+    });
     t.moduleRef.get(SeatableBookingRegistry).register(bookings);
     service = t.moduleRef.get(SeatSelectionService);
     flights = t.moduleRef.get<Model<Flight>>(getModelToken(Flight.name));
@@ -43,6 +52,7 @@ describe('SeatSelectionService integration (FLT-28)', () => {
 
   interface FlightSeed {
     id: string;
+    airlineId: string;
     economyId: string;
     businessId: string;
   }
@@ -55,6 +65,7 @@ describe('SeatSelectionService integration (FLT-28)', () => {
     } = {},
   ): Promise<FlightSeed> {
     const id = new Types.ObjectId();
+    const airlineId = new Types.ObjectId();
     const economyId = new Types.ObjectId();
     const businessId = new Types.ObjectId();
     const departureAt =
@@ -62,7 +73,7 @@ describe('SeatSelectionService integration (FLT-28)', () => {
     const economySeats = options.economySeats ?? 8;
     await flights.create({
       _id: id,
-      airlineId: new Types.ObjectId(),
+      airlineId,
       flightNumber: `MS-${id.toHexString()}`,
       departureAirportId: 'CAI',
       arrivalAirportId: 'DXB',
@@ -99,6 +110,7 @@ describe('SeatSelectionService integration (FLT-28)', () => {
     });
     return {
       id: id.toHexString(),
+      airlineId: airlineId.toHexString(),
       economyId: economyId.toHexString(),
       businessId: businessId.toHexString(),
     };
@@ -474,6 +486,71 @@ describe('SeatSelectionService integration (FLT-28)', () => {
     expect(map.cabins[0]).toMatchObject({ seatSelection: false, seats: [] });
     await expect(select(booking(flight), '1A')).rejects.toMatchObject({
       response: { details: [expect.objectContaining({ field: 'seatNumber' })] },
+    });
+  });
+
+  describe('capacity changes keep every chosen seat inside its cabin', () => {
+    function cutEconomy(flight: FlightSeed, totalSeats: number) {
+      return t.moduleRef
+        .get(FlightsService)
+        .updateCabin(
+          flight.id,
+          flight.economyId,
+          { totalSeats },
+          flight.airlineId,
+        );
+    }
+
+    it('refuses to cut a cabin below a chosen seat (409 CAPACITY_BELOW_RESERVED)', async () => {
+      const flight = await createFlight();
+      await select(booking(flight), '2A'); // the 7th of 8 seats
+
+      await expect(cutEconomy(flight, 6)).rejects.toMatchObject({
+        response: { code: ErrorCode.CapacityBelowReserved },
+      });
+      const stored = await flights.findById(flight.id).lean().exec();
+      expect(stored?.cabins[0].totalSeats).toBe(8);
+    });
+
+    it('allows a cut that still contains the last chosen seat', async () => {
+      const flight = await createFlight();
+      await select(booking(flight), '2A');
+      const updated = await cutEconomy(flight, 7);
+      expect(updated.cabins[0].totalSeats).toBe(7);
+      expect((await availability(flight.id))['2A']).toBe(false);
+    });
+
+    it('ignores chosen seats of other cabins and flights', async () => {
+      const flight = await createFlight();
+      const other = await createFlight();
+      await select(booking(other), '2B');
+      await select(
+        booking(flight, {
+          segments: [{ flightId: flight.id, cabinId: flight.businessId }],
+        }),
+        '1D',
+      );
+      expect((await cutEconomy(flight, 6)).cabins[0].totalSeats).toBe(6);
+    });
+
+    it('lets exactly one of a racing cut and seat choice win, never leaving a seat outside the cabin', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        const flight = await createFlight();
+        const results = await Promise.allSettled([
+          select(booking(flight), '2B'), // the 8th of 8 seats
+          cutEconomy(flight, 7),
+        ]);
+
+        expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+        const stored = await flights.findById(flight.id).lean().exec();
+        const chosen = await assignments.countDocuments({
+          flightId: new Types.ObjectId(flight.id),
+        });
+        expect(
+          (stored?.cabins[0].totalSeats === 8 && chosen === 1) ||
+            (stored?.cabins[0].totalSeats === 7 && chosen === 0),
+        ).toBe(true);
+      }
     });
   });
 

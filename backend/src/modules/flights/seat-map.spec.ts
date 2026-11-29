@@ -3,6 +3,7 @@ import {
   MAX_SELECTABLE_SEATS,
   hasSeatMap,
   isSeatOfCabin,
+  seatIndex,
   seatNumbers,
 } from './seat-map.js';
 
@@ -63,5 +64,13 @@ describe('seat map (FLT-28)', () => {
     expect(
       isSeatOfCabin('1A', CabinClass.ECONOMY, MAX_SELECTABLE_SEATS + 1),
     ).toBe(false);
+  });
+
+  it('gives the 0-based position of a seat, or null for a malformed one', () => {
+    expect(seatIndex('1A', CabinClass.ECONOMY)).toBe(0);
+    expect(seatIndex('2B', CabinClass.ECONOMY)).toBe(7);
+    expect(seatIndex('2A', CabinClass.BUSINESS)).toBe(4);
+    expect(seatIndex('1E', CabinClass.BUSINESS)).toBeNull();
+    expect(seatIndex('0A', CabinClass.ECONOMY)).toBeNull();
   });
 });

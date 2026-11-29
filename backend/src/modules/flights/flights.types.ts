@@ -203,3 +203,42 @@ export interface SeatItem {
 export interface InventoryOptions {
   session: ClientSession;
 }
+
+// --------------------------------------------------- seat selection
+
+/** One seat of a cabin's seat map (FLT-28). */
+export interface SeatView {
+  /** Row and letter, e.g. `12C`; unique within the cabin. */
+  seatNumber: string;
+  available: boolean;
+}
+
+/** A cabin's seat map. `seatSelection` is false for a cabin larger than `MAX_SELECTABLE_SEATS`. */
+export interface CabinSeatMapView {
+  cabinId: string;
+  cabinClass: CabinClass;
+  seatsPerRow: number;
+  seatSelection: boolean;
+  seats: SeatView[];
+}
+
+/** Every cabin's seat map of one flight. */
+export interface FlightSeatMapView {
+  flightId: string;
+  cabins: CabinSeatMapView[];
+}
+
+/** One passenger's chosen seat on one flight of a booking. */
+export interface BookingSeatView {
+  flightId: string;
+  cabinId: string;
+  passengerId: string;
+  seatNumber: string;
+}
+
+/** Choose (`seatNumber`) or release (`null`) one passenger's seat on one flight of the booking. */
+export interface SelectSeatInput {
+  flightId: string;
+  passengerId: string;
+  seatNumber: string | null;
+}

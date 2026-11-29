@@ -24,6 +24,7 @@ export type { ReferenceDataset } from './reference-data.fake.js';
 export { FakeReportableContent } from './reportable-content.fake.js';
 export type { FakeReportableEntry } from './reportable-content.fake.js';
 export { FakeSeatInventory } from './seat-inventory.fake.js';
+export { FakeSeatableBooking } from './seatable-booking.fake.js';
 export type { SeatCounters } from './seat-inventory.fake.js';
 export { FakeRoomNightInventory } from './room-night-inventory.fake.js';
 export { FakeStorageService } from './storage.fake.js';

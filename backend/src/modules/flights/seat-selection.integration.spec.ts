@@ -371,6 +371,23 @@ describe('SeatSelectionService integration (FLT-28)', () => {
     });
   });
 
+  it('accepts flight and passenger IDs written in uppercase hex', async () => {
+    const flight = await createFlight();
+    const value = booking(flight);
+    const seats = await service.selectSeat(value.id, userId, {
+      flightId: flight.id.toUpperCase(),
+      passengerId: value.passengers[0].id.toUpperCase(),
+      seatNumber: '1A',
+    });
+    expect(seats).toEqual([
+      expect.objectContaining({
+        flightId: flight.id,
+        passengerId: value.passengers[0].id,
+        seatNumber: '1A',
+      }),
+    ]);
+  });
+
   it('refuses a flight or a passenger that is not part of the booking (400)', async () => {
     const flight = await createFlight();
     const other = await createFlight();

@@ -316,6 +316,61 @@ describe('a flight change after it is requested (FLT-27)', () => {
       },
     );
 
+    it('does not refund a change applied before expiry when a late duplicate loses the race', async () => {
+      const { bookingId, changeId } = await withPendingChange();
+      const deadline = NOW.getTime() + 10 * 60_000;
+      vi.setSystemTime(new Date(deadline - 1));
+      let entered!: () => void;
+      let proceed!: () => void;
+      let dropping!: () => void;
+      const confirming = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const continueConfirmation = new Promise<void>((resolve) => {
+        proceed = resolve;
+      });
+      const dropAttempted = new Promise<void>((resolve) => {
+        dropping = resolve;
+      });
+      const confirm = seats.confirm.bind(seats);
+      const updateOne = bookings.updateOne.bind(bookings);
+      const confirmSpy = vi
+        .spyOn(seats, 'confirm')
+        .mockImplementation(async (items) => {
+          entered();
+          await continueConfirmation;
+          await confirm(items);
+        });
+      const updateSpy = vi
+        .spyOn(bookings, 'updateOne')
+        .mockImplementation((filter, update, options) => {
+          if (update?.$unset?.pendingChange) dropping();
+          return updateOne(filter, update, options);
+        });
+      try {
+        const timely = pay(bookingId, changeId);
+        await confirming;
+        vi.setSystemTime(new Date(deadline));
+        const late = pay(bookingId, changeId);
+        await dropAttempted;
+        proceed();
+        const results = await Promise.allSettled([timely, late]);
+
+        expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+        const booking = await stored(bookingId);
+        expect(booking?.changes).toHaveLength(1);
+        expect(booking?.segments[0]?.flightId.toString()).toBe(LATER);
+        expect(seats.counters(FLIGHT, CABIN)?.bookedSeats).toBe(0);
+        expect(seats.counters(LATER, LATER_CABIN)?.bookedSeats).toBe(2);
+        expect(seats.counters(LATER, LATER_CABIN)?.heldSeats).toBe(0);
+        expect(changeExpired()).toEqual([]);
+      } finally {
+        proceed();
+        confirmSpy.mockRestore();
+        updateSpy.mockRestore();
+      }
+    });
+
     it('releases expired change seats once when payment and expiry race', async () => {
       const { bookingId, changeId } = await withPendingChange();
       const deadline = new Date(NOW.getTime() + 10 * 60_000);

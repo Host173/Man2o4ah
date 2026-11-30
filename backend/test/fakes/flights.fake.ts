@@ -5,12 +5,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ErrorCode } from '../../src/common/errors/error-codes.js';
+import { Events } from '../../src/common/events/events.js';
 import { toPage } from '../../src/common/pagination/paginated.js';
 import type { Paginated } from '../../src/common/pagination/paginated.js';
-import { convertFlightTimes } from '../../src/modules/flights/flight-time.js';
+import {
+  convertFlightTimes,
+  formatLocalDateTime,
+} from '../../src/modules/flights/flight-time.js';
+import { validateCabinInput } from '../../src/modules/flights/cabin-input.js';
 import type { FlightsService } from '../../src/modules/flights/flights.service.js';
 import type { ReferenceDataService } from '../../src/modules/reference-data/reference-data.service.js';
 import type {
+  AddCabinInput,
   AirlineView,
   BookabilityResult,
   CabinView,
@@ -25,9 +31,13 @@ import type {
   RoundTripSearchResult,
   SearchFlightsBase,
   SearchFlightsQuery,
+  UpdateCabinInput,
+  UpdateFlightInput,
 } from '../../src/modules/flights/flights.types.js';
 import { FakeFlightsData } from './flights-data.fake.js';
 import { FakeReferenceDataService } from './reference-data.fake.js';
+import { FakeEvents } from '../support/fake-events.js';
+import { FakeSeatInventory } from './seat-inventory.fake.js';
 import type { PublicApi } from './public-api.js';
 
 /**
@@ -37,6 +47,7 @@ import type { PublicApi } from './public-api.js';
  */
 export class FakeFlightsService implements PublicApi<FlightsService> {
   private nextFlightId = 1;
+  private readonly seatInventory: FakeSeatInventory;
 
   constructor(
     readonly data: FakeFlightsData = new FakeFlightsData(),
@@ -44,7 +55,25 @@ export class FakeFlightsService implements PublicApi<FlightsService> {
       ReferenceDataService,
       'getAirports'
     > = new FakeReferenceDataService(),
-  ) {}
+    readonly events: FakeEvents = new FakeEvents(),
+  ) {
+    this.seatInventory = new FakeSeatInventory(data);
+  }
+
+  /** Marks scheduled flights departed once their UTC departure time passes (FLT-30). */
+  markFlightsDeparted(now = new Date()): Promise<number> {
+    let modified = 0;
+    for (const flight of this.data.flights()) {
+      if (
+        flight.status === 'scheduled' &&
+        flight.departureAt.getTime() <= now.getTime()
+      ) {
+        flight.status = 'departed';
+        modified++;
+      }
+    }
+    return Promise.resolve(modified);
+  }
 
   async createFlight(
     input: CreateFlightInput,
@@ -174,6 +203,255 @@ export class FakeFlightsService implements PublicApi<FlightsService> {
         };
       });
     return toPage(items, flights.length, query.page, query.limit);
+  }
+
+  async cancelFlight(
+    flightId: string,
+    moderatorAirlineId: string | undefined,
+  ): Promise<void> {
+    const flight = this.data.flight(flightId);
+    if (
+      !flight ||
+      !moderatorAirlineId ||
+      flight.airlineId !== moderatorAirlineId
+    ) {
+      throw new NotFoundException({
+        code: ErrorCode.NotFound,
+        message: 'Flight not found',
+      });
+    }
+    if (flight.status !== 'scheduled') {
+      throw new ConflictException({
+        code: ErrorCode.InvalidStatusTransition,
+        message: 'Only scheduled flights can be cancelled',
+      });
+    }
+
+    flight.status = 'cancelled';
+    this.events.emit(Events.FlightCancelled, { flightId });
+  }
+
+  async addCabin(
+    flightId: string,
+    input: AddCabinInput,
+    moderatorAirlineId: string | undefined,
+  ): Promise<FlightManagementView> {
+    validateCabinInput(input);
+    const flight = this.data.flight(flightId);
+    if (
+      !flight ||
+      !moderatorAirlineId ||
+      flight.airlineId !== moderatorAirlineId
+    ) {
+      throw new NotFoundException({
+        code: ErrorCode.NotFound,
+        message: 'Flight not found',
+      });
+    }
+    if (flight.status !== 'scheduled') {
+      throw new ConflictException({
+        code: ErrorCode.InvalidStatusTransition,
+        message: 'Only scheduled flights can be edited',
+      });
+    }
+    if (flight.cabins.some((cabin) => cabin.cabinClass === input.cabinClass)) {
+      throw new ConflictException({
+        code: ErrorCode.Conflict,
+        message: 'This flight already has that cabin class',
+      });
+    }
+
+    const airports = await this.referenceData.getAirports([
+      flight.departureAirportId,
+      flight.arrivalAirportId,
+    ]);
+    const departureAirport = airports.get(flight.departureAirportId);
+    const arrivalAirport = airports.get(flight.arrivalAirportId);
+    if (!departureAirport || !arrivalAirport) {
+      throw new InternalServerErrorException({
+        code: ErrorCode.InternalError,
+        message: 'A flight references an unknown airport',
+      });
+    }
+    await this.seatInventory.addCabin(flightId, input, moderatorAirlineId);
+    return {
+      ...structuredClone(flight),
+      departureTimeZone: departureAirport.timeZone,
+      arrivalTimeZone: arrivalAirport.timeZone,
+    };
+  }
+
+  async updateFlight(
+    flightId: string,
+    input: UpdateFlightInput,
+    moderatorAirlineId: string | undefined,
+  ): Promise<FlightManagementView> {
+    const flight = this.data.flight(flightId);
+    if (
+      !flight ||
+      !moderatorAirlineId ||
+      flight.airlineId !== moderatorAirlineId
+    ) {
+      throw new NotFoundException({
+        code: ErrorCode.NotFound,
+        message: 'Flight not found',
+      });
+    }
+    if (flight.status !== 'scheduled') {
+      throw new ConflictException({
+        code: ErrorCode.InvalidStatusTransition,
+        message: 'Only scheduled flights can be edited',
+      });
+    }
+    const departureAirportId =
+      input.departureAirportId?.trim().toUpperCase() ??
+      flight.departureAirportId;
+    const arrivalAirportId =
+      input.arrivalAirportId?.trim().toUpperCase() ?? flight.arrivalAirportId;
+    if (departureAirportId === arrivalAirportId) {
+      throw invalid('arrivalAirportId', 'must differ from departureAirportId');
+    }
+    if (
+      flight.hasBookings &&
+      (departureAirportId !== flight.departureAirportId ||
+        arrivalAirportId !== flight.arrivalAirportId)
+    ) {
+      throw new ConflictException({
+        code: ErrorCode.Conflict,
+        message: 'Airports cannot be changed after a booking or seat hold',
+      });
+    }
+
+    const airportCodes = [departureAirportId, arrivalAirportId];
+    const airports = await this.referenceData.getAirports(airportCodes);
+    const departureAirport = airports.get(departureAirportId);
+    const arrivalAirport = airports.get(arrivalAirportId);
+    if (!departureAirport || !arrivalAirport) {
+      throw invalid(
+        !departureAirport ? 'departureAirportId' : 'arrivalAirportId',
+        'is not a known airport',
+      );
+    }
+    const departureLocal =
+      input.departureLocal ??
+      formatLocalDateTime(flight.departureAt, departureAirport.timeZone);
+    const arrivalLocal =
+      input.arrivalLocal ??
+      formatLocalDateTime(flight.arrivalAt, arrivalAirport.timeZone);
+    const times = convertFlightTimes(
+      departureLocal,
+      departureAirport.timeZone,
+      arrivalLocal,
+      arrivalAirport.timeZone,
+    );
+    flight.departureAirportId = departureAirportId;
+    flight.arrivalAirportId = arrivalAirportId;
+    flight.departureAt = times.departureAt;
+    flight.arrivalAt = times.arrivalAt;
+    flight.departureLocalDate = times.departureLocalDate;
+    flight.durationMinutes = times.durationMinutes;
+    return {
+      ...structuredClone(flight),
+      departureTimeZone: departureAirport.timeZone,
+      arrivalTimeZone: arrivalAirport.timeZone,
+    };
+  }
+
+  async updateCabin(
+    flightId: string,
+    cabinId: string,
+    input: UpdateCabinInput,
+    moderatorAirlineId: string | undefined,
+  ): Promise<FlightManagementView> {
+    const flight = this.data.flight(flightId);
+    if (
+      !flight ||
+      !moderatorAirlineId ||
+      flight.airlineId !== moderatorAirlineId
+    ) {
+      throw new NotFoundException({
+        code: ErrorCode.NotFound,
+        message: 'Flight not found',
+      });
+    }
+    if (flight.status !== 'scheduled') {
+      throw new ConflictException({
+        code: ErrorCode.InvalidStatusTransition,
+        message: 'Only scheduled flights can be edited',
+      });
+    }
+    const cabin = flight.cabins.find((item) => item.id === cabinId);
+    if (!cabin) {
+      throw new NotFoundException({
+        code: ErrorCode.NotFound,
+        message: 'Flight or cabin not found',
+      });
+    }
+    if (input.priceMinor === undefined && input.totalSeats === undefined) {
+      throw invalid('input', 'at least one field must be provided');
+    }
+    if (
+      (input.priceMinor !== undefined &&
+        (!Number.isSafeInteger(input.priceMinor) || input.priceMinor < 1)) ||
+      (input.totalSeats !== undefined &&
+        (!Number.isSafeInteger(input.totalSeats) || input.totalSeats < 1))
+    ) {
+      throw invalid(
+        input.priceMinor !== undefined ? 'priceMinor' : 'totalSeats',
+        'must be a positive safe integer',
+      );
+    }
+    if (input.totalSeats !== undefined) {
+      await this.seatInventory.changeCapacity(
+        flightId,
+        cabinId,
+        input.totalSeats,
+        cabin.totalSeats,
+      );
+    }
+    if (input.priceMinor !== undefined) {
+      cabin.priceMinor = input.priceMinor;
+    }
+    const airports = await this.referenceData.getAirports([
+      flight.departureAirportId,
+      flight.arrivalAirportId,
+    ]);
+    const departureAirport = airports.get(flight.departureAirportId);
+    const arrivalAirport = airports.get(flight.arrivalAirportId);
+    if (!departureAirport || !arrivalAirport) {
+      throw new InternalServerErrorException({
+        code: ErrorCode.InternalError,
+        message: 'A flight references an unknown airport',
+      });
+    }
+    return {
+      ...structuredClone(flight),
+      departureTimeZone: departureAirport.timeZone,
+      arrivalTimeZone: arrivalAirport.timeZone,
+    };
+  }
+
+  async getFlightDetails(
+    flightId: string,
+  ): Promise<{ flight: FlightManagementView; airline: AirlineView }> {
+    const flight = this.data.flight(flightId);
+    if (!flight) {
+      throw new NotFoundException({
+        code: ErrorCode.NotFound,
+        message: 'Flight not found',
+      });
+    }
+    const airline = this.data.airline(flight.airlineId);
+    if (!airline) {
+      throw new NotFoundException({
+        code: ErrorCode.NotFound,
+        message: 'Airline not found',
+      });
+    }
+    return {
+      flight: structuredClone(flight),
+      airline: structuredClone(airline),
+    };
   }
 
   getFlightsForBooking(

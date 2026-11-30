@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Injectable,
@@ -21,11 +22,16 @@ import {
   UserRole,
   UserStatus,
 } from '../accounts/schemas/user.schema.js';
-import { AuditAction } from '../audit/schemas/audit-log.schema.js';
+import { AuditAction } from '../audit/audit.types.js';
 import { FlightBookingsService } from '../flight-bookings/flight-bookings.service.js';
 import { FlightsService } from '../flights/flights.service.js';
 import { HotelBookingsService } from '../hotel-bookings/hotel-bookings.service.js';
 import { HotelsService } from '../hotels/hotels.service.js';
+import { ListReportsQueryDto } from '../moderation/dto/list-reports-query.dto.js';
+import type { ResolveReportDto } from '../moderation/dto/resolve-report.dto.js';
+import { ModerationService } from '../moderation/moderation.service.js';
+import type { ReportView } from '../moderation/moderation.types.js';
+import type { ReportTargetType } from '../moderation/schemas/report.schema.js';
 import type { AdminBookingView } from './admin.types.js';
 import type { CreateModeratorDto } from './dto/create-moderator.dto.js';
 import { ListAdminAccountsQueryDto } from './dto/list-admin-accounts-query.dto.js';
@@ -38,10 +44,12 @@ import type { ResetUserPasswordDto } from './dto/reset-user-password.dto.js';
 const OBJECT_ID_HEX_RE = /^[0-9a-fA-F]{24}$/;
 const VALID_ROLES = new Set<string>(Object.values(UserRole));
 const VALID_STATUSES = new Set<string>(Object.values(UserStatus));
+const VALID_PROVIDER_TYPES = new Set<string>(Object.values(ProviderType));
 
 /**
- * Admin read-only booking list, account management, and moderation delegation
- * (`ACC-07a`, `ACC-13`, `ACC-14`, `ACC-16`, `ACC-17`).
+ * Admin read-only booking list, account management, provider moderation, and
+ * moderation delegation (`ACC-07a`, `ACC-13`, `ACC-14`, `ACC-15`, `ACC-16`,
+ * `ACC-17`, `GEN-10`).
  * Reads and mutates external data solely through exported module contracts (`CTR-01`..`CTR-04`).
  */
 @Injectable()
@@ -49,6 +57,7 @@ export class AdminService {
   constructor(
     private readonly flightBookingsService: FlightBookingsService,
     private readonly hotelBookingsService: HotelBookingsService,
+    private readonly moderationService: ModerationService,
     private readonly accountsService: AccountsService,
     private readonly flightsService: FlightsService,
     private readonly hotelsService: HotelsService,
@@ -167,6 +176,40 @@ export class AdminService {
     };
   }
 
+  /** GEN-10: delegates paginated report listing to `ModerationService`. */
+  listReports(
+    query: ListReportsQueryDto = new ListReportsQueryDto(),
+  ): Promise<Paginated<ReportView>> {
+    return this.moderationService.listReports(query);
+  }
+
+  /** GEN-10: delegates report resolution to `ModerationService`. */
+  resolveReport(
+    reportId: string,
+    dto: ResolveReportDto,
+    adminId: string,
+  ): Promise<ReportView> {
+    return this.moderationService.resolveReport(reportId, dto, adminId);
+  }
+
+  /** GEN-10: delegates direct content hiding to `ModerationService`. */
+  hideContent(
+    targetType: ReportTargetType,
+    targetId: string,
+    adminId: string,
+  ): Promise<void> {
+    return this.moderationService.hideContent(targetType, targetId, adminId);
+  }
+
+  /** GEN-10: delegates direct content deletion to `ModerationService`. */
+  deleteContent(
+    targetType: ReportTargetType,
+    targetId: string,
+    adminId: string,
+  ): Promise<void> {
+    return this.moderationService.deleteContent(targetType, targetId, adminId);
+  }
+
   /**
    * ACC-14: delegates paginated, searchable, filterable account listing to
    * `AccountsService.listAccounts` (`CTR-01`).
@@ -264,6 +307,7 @@ export class AdminService {
         : ProviderType.HOTEL);
 
     this.events.emit(Events.AdminAction, {
+      eventId: randomUUID(),
       actorId: adminId,
       action: AuditAction.MODERATOR_CREATED,
       target: { type: 'user', id: created.id },
@@ -292,6 +336,7 @@ export class AdminService {
     await this.accountsService.resetPassword(userId, dto.temporaryPassword);
 
     this.events.emit(Events.AdminAction, {
+      eventId: randomUUID(),
       actorId: adminId,
       action: AuditAction.PASSWORD_RESET,
       target: { type: 'user', id: userId },
@@ -307,6 +352,7 @@ export class AdminService {
     await this.accountsService.suspend(userId);
 
     this.events.emit(Events.AdminAction, {
+      eventId: randomUUID(),
       actorId: adminId,
       action: AuditAction.ACCOUNT_SUSPENDED,
       target: { type: 'user', id: userId },
@@ -322,9 +368,83 @@ export class AdminService {
     await this.accountsService.reactivate(userId);
 
     this.events.emit(Events.AdminAction, {
+      eventId: randomUUID(),
       actorId: adminId,
       action: AuditAction.ACCOUNT_REACTIVATED,
       target: { type: 'user', id: userId },
+    });
+  }
+
+  /**
+   * ACC-15: deactivates an airline or hotel via its owning service, resolves
+   * its moderators through `AccountsService.getModeratorIds`, and emits
+   * `provider.deactivated` and `admin.action` (`PROVIDER_DEACTIVATED`).
+   */
+  async deactivateProvider(
+    type: ProviderType,
+    providerId: string,
+    adminId: string,
+  ): Promise<void> {
+    await this.setProviderActive(type, providerId, false, adminId);
+  }
+
+  /**
+   * ACC-15: reactivates an airline or hotel via its owning service, resolves
+   * its moderators through `AccountsService.getModeratorIds`, and emits
+   * `provider.reactivated` and `admin.action` (`PROVIDER_REACTIVATED`).
+   */
+  async reactivateProvider(
+    type: ProviderType,
+    providerId: string,
+    adminId: string,
+  ): Promise<void> {
+    await this.setProviderActive(type, providerId, true, adminId);
+  }
+
+  private async setProviderActive(
+    type: ProviderType,
+    providerId: string,
+    isActive: boolean,
+    adminId: string,
+  ): Promise<void> {
+    if (!VALID_PROVIDER_TYPES.has(type)) {
+      throw new BadRequestException({
+        code: ErrorCode.ValidationFailed,
+        message: 'Validation failed',
+        details: [{ field: 'type', message: 'type must be airline or hotel' }],
+      });
+    }
+    this.assertObjectId(providerId, 'id');
+
+    // Look up recipients before mutating so lookup failures leave provider state untouched.
+    const moderatorIds = await this.accountsService.getModeratorIds(
+      type,
+      providerId,
+    );
+
+    if (type === ProviderType.AIRLINE) {
+      await this.flightsService.setAirlineActive(providerId, isActive);
+    } else {
+      await this.hotelsService.setActive(providerId, isActive);
+    }
+
+    this.events.emit(
+      isActive ? Events.ProviderReactivated : Events.ProviderDeactivated,
+      {
+        eventId: randomUUID(),
+        providerType: type,
+        providerId,
+        moderatorIds,
+      },
+    );
+
+    this.events.emit(Events.AdminAction, {
+      eventId: randomUUID(),
+      actorId: adminId,
+      action: isActive
+        ? AuditAction.PROVIDER_REACTIVATED
+        : AuditAction.PROVIDER_DEACTIVATED,
+      target: { type, id: providerId },
     });
   }
 

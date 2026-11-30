@@ -66,7 +66,7 @@ Always confirm with the exact requirement text (`grep -n "<ID>" references/requi
 ## 5. Itineraries, module itineraries
 
 - **Days** are an embedded array: day number = index + 1; date = `startDate + index` days. Never store either. Max 60 days; each day needs a `cityId` (ITN-05/09).
-- **Add a day:** append. **Delete a day (ITN-07):** remove it, its activities (and their image files), its budget entries, and the transport costs whose `dayId` is that day. **Reorder (ITN-08):** `PATCH /api/itineraries/:id/days/reorder { dayIds }` must be a permutation of the current IDs; replace the array in one update.
+- **Add a day:** append. **Delete a day (ITN-07):** remove it, its activities (and their image files), its budget entries, and the transport costs whose `dayId` is that day. **Reorder (ITN-08):** `PATCH /api/itineraries/:id/days/reorder { dayIds }` must list every current ID once (a trailing run of days added by an overlapping request may be omitted and stays at the end); replace the array in one update.
 - Every write that changes `days` also recomputes `dayCount` and `cityIds` in the same update.
 - **City groups (ITN-09)** are computed on read: consecutive days with the same city become `{ cityId, fromDay, toDay, dayCount, checkIn, checkOut (last date + 1), subtotal }`. ITN-25 reuses these dates for the hotel search.
 - **Budget summary (ITN-14/18):** categories `food, accommodation, in_city_transport, activities` (activity costs count under activities), plus `intercity_transport` from transport costs. Totals per category, per day, per city group and overall, each amount converted to the viewer's `preferredCurrency` (§2) before summing. Return `{ displayCurrency, rateDate, total, byCategory, byDay, byCityGroup }`.
@@ -91,11 +91,12 @@ Always confirm with the exact requirement text (`grep -n "<ID>" references/requi
 - **Report (GEN-09), moderation:** `POST /api/reports { targetType, targetId, reason }`. The target must exist (`ReportableContent.exists`). A second report by the same user → `409 ALREADY_REPORTED`.
 - **Resolve (GEN-10), admin → moderation:** `GET /api/admin/reports?status=open`; `PATCH /api/admin/reports/:id { action: dismiss|hide|delete }` applies the action once through `ReportableContent` and closes **all** open reports on that target (`dismissed`, `content_hidden` or `content_deleted`). `DELETE /api/admin/content/:type/:id` and `PATCH …/hide` act directly.
 - Hidden content (`isHidden: true`) is visible only to its author and admins.
-- **Audit (GEN-07):** admin and moderation emit `admin.action { actorId, action, target, details }` after each suspend, reactivate, moderator creation, password reset, provider (de)activation, report resolution, hide or delete. The audit module stores it (append-only). `GET /api/admin/audit-logs` is paginated and filterable by action and date.
+- **Audit (GEN-07):** admin and moderation emit `admin.action { eventId, actorId, action, target, details }` after each suspend, reactivate, moderator creation, password reset, provider (de)activation, report resolution, hide or delete. Each committed action gets a new non-empty `eventId`, retained on redelivery. Audit stores one append-only entry per event identity, deriving `_id` from that identity so replays do not create duplicates. `GET /api/admin/audit-logs` is paginated and filterable by action and date.
 
 ## 8. Notifications (GEN-01)
 
 The notifications module **listens to events** (`modules.md` §6); no module calls it to notify. Types: `booking_confirmed`, `booking_cancelled`, `refund_updated`, `flight_schedule_changed`, `flight_cancelled`, `account_suspended`, `account_reactivated`, `provider_deactivated`, `provider_reactivated`.
+Repeatable changes use the stable `eventId` in data-model §6.3. Retries never create another alert or make a read alert unread; each distinct reschedule or account/provider change notifies, even while an earlier alert is unread.
 Endpoints: `GET /api/notifications` (paginated), `GET /api/notifications/unread-count`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`.
 
 ## 9. Accounts and providers, admin side

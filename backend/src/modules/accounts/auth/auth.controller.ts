@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Req,
   Res,
@@ -22,6 +23,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { ChangePasswordDto } from '../dto/change-password.dto.js';
 import { LoginDto } from '../dto/login.dto.js';
 import { AuthUserResponseDto, MeDto } from '../dto/me.response.dto.js';
 import { RegisterDto } from '../dto/register.dto.js';
@@ -44,7 +46,11 @@ export class AuthController {
   @Public()
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'ACC-01 Register a guest account' })
+  @ApiOperation({
+    summary: 'ACC-01 Register a guest account',
+    description:
+      'Always creates a registered user: admins are seeded and moderators are created by an admin, never self-registered (ACC-18). The backend validates every field and answers 400 VALIDATION_FAILED with one message per invalid field in details (GEN-02, GEN-13). Passwords are stored only as salted hashes (GEN-13).',
+  })
   @ApiCreatedResponse({
     type: AuthUserResponseDto,
     description: 'Account created. The user is not logged in.',
@@ -64,7 +70,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'ACC-04, ACC-05 Log in',
     description:
-      'Sets the httpOnly access_token and refresh_token cookies (ACC-19); tokens are never in the body. Swagger UI keeps the cookie for later calls. Five wrong passwords in a row lock the account for 15 minutes (ACC-05); a successful login resets the count.',
+      'Sets the httpOnly access_token and refresh_token cookies (ACC-19); tokens are never in the body. Swagger UI keeps the cookie for later calls. Five wrong passwords in a row lock the account for 15 minutes (ACC-05); a successful login resets the count. Admin accounts are seeded, not self-registered (ACC-18).',
   })
   @ApiOkResponse({ type: AuthUserResponseDto })
   @ApiBadRequestResponse({
@@ -134,5 +140,31 @@ export class AuthController {
   })
   me(@CurrentUser() user: AuthUser): Promise<MeDto> {
     return this.auth.me(user.id);
+  }
+
+  @Patch('change-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'ACC-08 Change password',
+    description:
+      'Also the forced change after a temporary password (ACC-07a): clears mustChangePassword. Revokes every session and clears both authentication cookies; log in again with the new password.',
+  })
+  @ApiNoContentResponse({ description: 'Password changed.' })
+  @ApiBadRequestResponse({
+    description:
+      'VALIDATION_FAILED: current password wrong or missing, or the new password breaks the rule',
+  })
+  @ApiUnauthorizedResponse({
+    description:
+      'NOT_AUTHENTICATED, TOKEN_EXPIRED (refresh, then retry) or SESSION_EXPIRED',
+  })
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.auth.changePassword(user.id, dto);
+    clearAuthCookies(res);
   }
 }

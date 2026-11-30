@@ -39,6 +39,9 @@ Infrastructure (not domain modules):
 
 ## 3. Module rules
 
+- **Account deactivation and payment confirmation (ACC-12, 20 Nov):** the requester confirmed Aisha, Aya and Kareem's approval of the shared changes. Confirmation calls `AccountsService.tryLockForBookingConfirmation(userId, { session })` in its transaction; accounts increments the user's existing Mongoose `__v` to fence writes. Self-deactivation changes the user's status before checking both booking ports on that same transaction snapshot. If deactivation wins, paid pending hotel reservations expire and release inventory transactionally, then request a full `late_payment` refund after commit. This is an approved additional hold-expiry trigger, not a new lifecycle state. Suspension leaves existing bookings valid. Future flight confirmation must use the same fence and inventory/session protocol.
+
+- **Passwords are 8 to 72 characters, with at least one letter and one digit.** One shared rule in `accounts/auth/password-rule.ts` (`/^(?=.*[A-Za-z])(?=.*\d).{8,72}$/`), applied in the DTOs to every new password: registration, password change, the forced change and admin resets. Login and the current password on change-password accept any non-empty string, so temporary passwords and passwords stored before the cap still work. Why: bcrypt ignores everything after 72 bytes, so without a cap two long passwords sharing their first 72 bytes would both work. The cap counts characters (JS string length), not UTF-8 bytes; whether to count bytes is open item 1. Decided 17 Nov (raised in PR #126, built in ACC-08).
 - **One owner per collection.** Each collection belongs to exactly one module.
 - **Cross-module access goes through the owning module's exported service.** A module never queries another module's collections directly.
 - **No populate across modules.** Mongoose populate only within a module.
@@ -47,8 +50,10 @@ Infrastructure (not domain modules):
 - **Blog image cleanup (BLG-10, 20 Nov):** post deletion transactionally retains image keys in blog-owned `post_image_cleanups`. Files are deleted after commit; failures are logged and retried every 30 seconds, including after restarts, while the committed deletion returns 204. Kareem and Mostafa's approval of this model/job change and its inclusion in PR #173 was confirmed by the requester.
 - **A hold is a pending booking.** There is no separate holds collection; the inventory counters/nights live in the provider modules.
 - **Modules talk through services, ports and events.** Lower modules never import higher ones; when they must, the lower module owns an interface (port) or emits an event. The allowed imports, ports and events are listed in `data-model.md` §6.
+- **Notification change identity (GEN-01, 20 Nov):** with Kareem/affected owners' approval, reschedule and account/provider notification events require a stable `eventId`, reused on redelivery. Different committed changes have different IDs. Read state and intervening opposite changes never identify an event; distinct reschedules notify even when earlier alerts are unread. No collection schema or index changes.
 - **Booking rules are implemented in each booking module.** The GEN-11 lifecycle (allowed status moves) and the FLT-09/HTL-10 refund tiers are needed by both flight-bookings and hotel-bookings. Each module has its own copy, with its own tests; neither imports the other, and they don't go in `common/` (no business logic there). The two copies must follow the same rule (HTL-10 uses FLT-09's selection rule); only the start date differs (flight: outbound departure; hotel: check-in at 00:00 UTC). Why: each module owns all of its logic, there's no coupling between the booking modules, and one owner (Bookings) keeps both copies in step. Decided 17 Nov (PR #130).
 - **Endpoints that combine provider and booking data live in the booking module** (FLT-29 in flight-bookings; HTL-08 and HTL-22 in hotel-bookings), whatever their URL.
+- **"My flight bookings" groups (FLT-25, 20 Nov):** Kareem approved this rule, confirmed by the requester. `GET /api/flight-bookings?group=upcoming|past|cancelled` lists the user's own bookings, one group per request, in the standard paged list. **Upcoming** = `confirmed` with `firstDepartureAt > now`, soonest first (the same rule as `ActiveBookingsCheck`). **Past** = `completed`, or `confirmed` whose first departure has passed (a round trip in progress, or a trip the completion job hasn't reached yet), most recent first. **Cancelled** = `cancelled`, most recent departure first. `pending_payment` and `expired` bookings are in no group; the owner can still open them with `GET /api/flight-bookings/:id`. The 15-minute completion job moves `confirmed` bookings to `completed` once `lastDepartureAt` has passed.
 - **New features:** if a feature fits an existing module's data and rules, it extends that module. A new module is created only for a feature totally different from all current modules (new data no existing module owns).
 - Bonus features that would likely become new modules: favourites, admin analytics. Email notifications would be a channel inside notifications.
 
@@ -89,6 +94,7 @@ Infrastructure (not domain modules):
 ## 9. Data conventions (from the data model)
 
 - **Money:** integers in minor units (`priceMinor`). **Platform currency: USD** (PAY-04; to be confirmed in the team review).
+- **Money limits (stress finding S-04):** one priced unit (cabin seat, room night, extra bag) is at most 10,000,000 minor units ($100,000.00); one booking total is at most 99,999,999 (Stripe's per-charge maximum); a booking has at most 9 passengers (infants included) or 9 rooms; one itinerary amount is at most 1,000,000,000,000 in its own currency's minor units. Over a limit is a 400; a sum or product that is not a safe integer is a 400 too (`AmountOverflowError`). Existing data over a cap is not migrated; quoting it answers 400.
 - **Times:** instants in UTC; calendar dates stored as midnight UTC (`DateOnly`); "today" for date-only rules is the UTC date. Flight times are entered and shown in the airport's local time.
 - **Snapshots:** bookings copy prices and provider policies at hold time; refunds use the snapshot.
 - **Concurrency:** seats are held with one atomic conditional update on the cabin; rooms are held with one `room_nights` document per room per night (unique index). Status changes are conditional updates (`{ _id, status: from }`).
@@ -215,11 +221,18 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 - Tickets say **what** to build, the test levels, TDD, branch, PR title and dependencies; **how** is up to the owner. Dates are set by Kareem.
 - Frontend tickets (M2) come later, once `DESIGN.md` is decided.
 
+## 20. Audit event identity (GEN-07)
+
+- `admin.action` requires a non-empty `eventId`, generated once per committed action and retained on delivery retries. Separate actions always receive new IDs.
+- Audit derives its ObjectId `_id` from the first 12 bytes of SHA-256 of the event ID. The existing unique `_id` index deduplicates concurrent inserts without changing the frozen schema or indexes; an existing entry is never updated or deleted.
+- Audit details retain only plain objects, arrays and primitive JSON values, with secret-looking keys stripped recursively. Unsupported nested objects are omitted rather than handed to BSON serialization with potentially secret-bearing fields or serialization hooks.
+- This deduplication does not make in-process event delivery durable; an outbox or delivery retry mechanism is not introduced by GEN-07.
+
 ## Open items to discuss
 
 **Priority: answer these first** (raised in Aisha's ACC-01 PR #126, merged as is on 15 Nov):
 
-1. **Password maximum length.** bcrypt ignores everything after 72 bytes, so two long passwords that share their first 72 bytes both work. Proposal: add `@MaxLength(72)` to the shared password rule (`accounts/auth/password-rule.ts`), so registration, password change and admin resets all get it.
+1. **Password cap: characters or bytes?** (raised in ACC-08 PR #139). The 17 Nov cap (§3) counts characters, but bcrypt counts UTF-8 bytes, so non-ASCII passwords can still collide: `"a1" + "é"×70` and `"a1" + "é"×35 + "x"×35` are both 72 characters and pass the rule, and a hash of the first accepts the second. Options: also require `Buffer.byteLength(password, 'utf8') <= 72`, or keep the character cap and document it.
 2. **Registration response.** `POST /api/auth/register` returns `201 { user: MeDto }`, the same shape as login. Proposal: keep it.
 3. **Auto-login after registering.** Currently no (the `auth.md` default); the frontend sends the user to the login page. Proposal: keep it.
 4. **PLT-04 design calls** (`data-model.md` §8). PLT-04 is closed and its schemas are on develop. Proposal: record them as confirmed.

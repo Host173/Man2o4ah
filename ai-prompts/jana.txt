@@ -289,3 +289,492 @@ Open questions: Kareem should decide how to disambiguate the repeated DST fall-b
 How the output was used:
 Mapped flight and cabin IDs to `_id`, moved list ownership validation into the flights service and fake, and added API and unit regression tests; no commit.
 ================================================
+
+================================================
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-08
+**Expected output**
+Moderator sets extra-bag price and maximum, and cancellation tiers with unique days-before values.
+
+**Requirements:** FLT-08, FLT-09
+**Package:** 3 · Flights
+**Module(s):** flights
+
+**Tests:** Unit (tier and baggage validation boundaries); API
+**TDD required:** No
+
+**Branch:** `feature/FLT-08-airline-baggage-cancellation-policies`
+**PR title:** `FLT-08: Airline baggage and cancellation policies`
+
+**Depends on:** [#33](https://github.com/Host173/Man2o4ah/issues/33) (FLT-01)
+**Blocks:** [#42](https://github.com/Host173/Man2o4ah/issues/42) (FLT-17)
+**Needed end to end by:** [#22](https://github.com/Host173/Man2o4ah/issues/22) (PAY-02), [#52](https://github.com/Host173/Man2o4ah/issues/52) (FLT-19), [#53](https://github.com/Host173/Man2o4ah/issues/53) (FLT-22)
+
+*How to build it is up to the owner; see the project skill (`docs/ai/skills/travel-platform/`).* implement this ticket make sure your tests cover all edge cases andthe implementation matchs the contract and the fake
+
+How the output was used:
+Added airline-moderator-only baggage and cancellation policy replacement endpoints with boundary validation, persistence, API and unit tests, plus a contract-shaped fake assertion and typed Swagger response tiers.
+================================================
+
+
+================================================
+Date: 2026-11-19
+Student: Jana
+Tool: Copilot
+Related Requirement: FLT-08, FLT-09
+
+Prompt:
+Can you explain this ticket and break down exactly what needs to be implemented, what validations are required, which endpoints are likely affected, and what unit and API tests I should write?
+
+Expected output:
+Moderator sets extra-bag price and maximum, and cancellation tiers with unique days-before values.
+
+Requirements: FLT-08, FLT-09
+Package: 3 · Flights
+Module(s): flights
+
+Tests: Unit (tier and baggage validation boundaries); API
+TDD required: No
+
+How the output was used:
+Used the explanation to understand the baggage policy and cancellation-tier requirements, implement validation rules, and verify the required unit and API tests.
+================================================
+
+Append-only metadata correction recorded by Pierre on 2026-11-20.
+This supplements Jana's existing FLT-08 entry committed in af0ea8e.
+The date comes from that implementation commit; the prompt and output-use
+text below are copied from the existing entry. This is not a new Jana prompt.
+
+================================================
+Date: 2026-11-19
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-08
+
+Prompt:
+**Expected output**
+Moderator sets extra-bag price and maximum, and cancellation tiers with unique days-before values.
+
+**Requirements:** FLT-08, FLT-09
+**Package:** 3 · Flights
+**Module(s):** flights
+
+**Tests:** Unit (tier and baggage validation boundaries); API
+**TDD required:** No
+
+**Branch:** `feature/FLT-08-airline-baggage-cancellation-policies`
+**PR title:** `FLT-08: Airline baggage and cancellation policies`
+
+**Depends on:** [#33](https://github.com/Host173/Man2o4ah/issues/33) (FLT-01)
+**Blocks:** [#42](https://github.com/Host173/Man2o4ah/issues/42) (FLT-17)
+**Needed end to end by:** [#22](https://github.com/Host173/Man2o4ah/issues/22) (PAY-02), [#52](https://github.com/Host173/Man2o4ah/issues/52) (FLT-19), [#53](https://github.com/Host173/Man2o4ah/issues/53) (FLT-22)
+
+*How to build it is up to the owner; see the project skill (`docs/ai/skills/travel-platform/`).* implement this ticket make sure your tests cover all edge cases andthe implementation matchs the contract and the fake
+
+How the output was used:
+Added airline-moderator-only baggage and cancellation policy replacement endpoints with boundary validation, persistence, API and unit tests, plus a contract-shaped fake assertion and typed Swagger response tiers.
+================================================
+
+
+
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-04
+
+Prompt:
+**Expected output**
+Moderator adds cabins from the fixed set, at most once each, with seats, price and free baggage.
+
+**Requirements:** FLT-04
+**Package:** 3 · Flights
+**Module(s):** flights
+
+**Tests:** Unit; API
+**TDD required:** No
+
+**Branch:** `feature/FLT-04-cabins`
+**PR title:** `FLT-04: Cabins`
+
+**Depends on:** [#35](https://github.com/Host173/Man2o4ah/issues/35) (FLT-03)
+**Blocks:** [#38](https://github.com/Host173/Man2o4ah/issues/38) (FLT-05), [#41](https://github.com/Host173/Man2o4ah/issues/41) (FLT-11), [#42](https://github.com/Host173/Man2o4ah/issues/42) (FLT-17), [#89](https://github.com/Host173/Man2o4ah/issues/89) (PLT-08)
+
+*How to build it is up to the owner; see the project skill (`docs/ai/skills/travel-platform/`).* implement this ticket make sure to cover all test cases and implement according to contracts and fakes
+
+How the output was used:
+Added the FLT-04 cabin endpoint, validation, service implementation and fake parity, with DTO unit, API and fake tests; no commit.
+================================================
+
+
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-04
+
+Prompt:
+its now merged on flt-04 do it
+
+How the output was used:
+Continued the FLT-04 implementation on its feature branch; no separate changes.
+================================================
+
+
+
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-06
+
+Prompt:
+# FLT-06: Cancel flights #39
+
+Open
+
+## Description
+[![@Host173](https://avatars.githubusercontent.com/u/191864423?u=c0922e57ce09c1690245e1808a603333f742e2fe&v=4&size=48)](https://github.com/Host173)
+[Host173](https://github.com/Host173)
+opened [1w ago](https://github.com/Host173/Man2o4ah/issues/39#issue-6313316251)
+
+Owner
+
+**Expected output**
+Moderator cancels a scheduled flight after confirmation; it disappears from search; emits flight.cancelled.
+
+**Requirements:** FLT-06 (flight side)
+**Package:** 3 · Flights
+**Module(s):** flights
+
+**Tests:** Integration; API
+**TDD required:** No
+
+**Branch:** `feature/FLT-06-cancel-flights`
+**PR title:** `FLT-06: Cancel flights`
+
+**Depends on:** [#35](https://github.com/Host173/Man2o4ah/issues/35) (FLT-03), [#8](https://github.com/Host173/Man2o4ah/issues/8) (PLT-06)
+**Blocks:** —
+**Works end to end once these merge:** [#56](https://github.com/Host173/Man2o4ah/issues/56) (FLT-26)
+
+*How to build it is up to the owner; see the project skill (`docs/ai/skills/travel-platform/`).* implement this ticket make sure to include all test cases and follow the contract and fakes
+
+[Attached: main.ts]
+import { readFileSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { AppModule } from './app.module.js';
+import { configureApp, setupSwagger } from './app.setup.js';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
+  const config = app.get(ConfigService);
+
+  configureApp(app, {
+    uploadDir: config.get<string>('UPLOAD_DIR', 'uploads'),
+    frontendUrl: config.get<string>('FRONTEND_URL', 'http://localhost:3000'),
+  });
+
+  const { version } = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf-8'),
+  ) as { version: string };
+  setupSwagger(app, version);
+
+  await app.listen(config.get<number>('PORT', 4000));
+}
+await bootstrap();
+
+How the output was used:
+Created the FLT-06 branch from develop; no source changes because the FLT-03 code dependency is not merged into develop.
+================================================
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-17
+
+Prompt:
+# FLT-17: Flight details #42
+
+Open
+
+## Description
+[![@Host173](https://avatars.githubusercontent.com/u/191864423?u=c0922e57ce09c1690245e1808a603333f742e2fe&v=4&size=48)](https://github.com/Host173)
+[Host173](https://github.com/Host173)
+opened [1w ago](https://github.com/Host173/Man2o4ah/issues/42#issue-6313318479)
+
+Owner
+
+**Expected output**
+Flight details with local times, duration, cabins with price, seats left and baggage allowance.
+
+**Requirements:** FLT-17
+**Package:** 3 · Flights
+**Module(s):** flights
+
+**Tests:** API
+**TDD required:** No
+
+**Branch:** `feature/FLT-17-flight-details`
+**PR title:** `FLT-17: Flight details`
+
+**Depends on:** [#36](https://github.com/Host173/Man2o4ah/issues/36) (FLT-04), [#34](https://github.com/Host173/Man2o4ah/issues/34) (FLT-08)
+**Blocks:** —
+**Needed end to end by:** [#52](https://github.com/Host173/Man2o4ah/issues/52) (FLT-19), [#53](https://github.com/Host173/Man2o4ah/issues/53) (FLT-22), [#57](https://github.com/Host173/Man2o4ah/issues/57) (FLT-29)
+
+*How to build it is up to the owner; see the project skill (`docs/ai/skills/travel-platform/`).* implement this ticket flt-04 is merged now so you should do the branch from develop and IMPORTANT FOR FLT-17
+
+Read and use the existing flights contract types before making changes.
+
+This ticket implements flight details and getFlightsForBooking().
+
+Downstream consumers (including e-ticket generation) need airport-local time information. The current FlightManagementView exposes:
+
+- departureTimeZone
+- arrivalTimeZone
+
+but FlightWithAirline currently only exposes:
+
+{
+  flight: FlightView;
+  airline: AirlineView;
+}
+
+When implementing FLT-17, ensure the booking-facing contract returned by getFlightsForBooking() exposes enough timezone information for consumers to display departure and arrival times in airport local time.
+
+Do not leave timezone information only in FlightManagementView if getFlightsForBooking() is expected to support local-time display.
+
+Verify the final contract, implementation, fake, API tests, Swagger docs, and all dependent types remain consistent.
+
+How the output was used:
+Implemented FLT-17 public details and booking-facing flight lookup, promoted airport IANA zones into FlightView/getFlightsForBooking, updated the fake and e-ticket consumer, added API/integration coverage, and passed full backend verification before commit 626af97.
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-17
+
+Prompt:
+now fix those issues and rereview do not delete and reinstall any dependencies
+
+How the output was used:
+Updated the flight-details airline response mapping and malformed-ID API error-code assertion; reran formatting, lint, typecheck and focused tests.
+================================================
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-17
+
+Prompt:
+if the package your talking about belongs to me jana change it if not DONT
+
+How the output was used:
+Confirmed package 5 is owned by Aya; left its files unchanged and retained the ownership note for the PR.
+================================================
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-30
+
+Prompt:
+# FLT-30: Flight status job #40
+
+Open
+
+## Description
+[![@Host173](https://avatars.githubusercontent.com/u/191864423?u=c0922e57ce09c1690245e1808a603333f742e2fe&v=4&size=48)](https://github.com/Host173)
+[Host173](https://github.com/Host173)
+opened [1w ago](https://github.com/Host173/Man2o4ah/issues/40#issue-6313317041)
+
+Owner
+
+**Expected output**
+Scheduled flights become departed once departure passes; only scheduled flights are searchable, editable or bookable.
+
+**Requirements:** FLT-30
+**Package:** 3 · Flights
+**Module(s):** flights
+
+**Tests:** Unit (boundary); integration (job idempotent)
+**TDD required:** Yes
+
+**Branch:** `feature/FLT-30-flight-status-job`
+**PR title:** `FLT-30: Flight status job`
+
+**Depends on:** [#35](https://github.com/Host173/Man2o4ah/issues/35) (FLT-03)
+**Blocks:** —
+
+*How to build it is up to the owner; see the project skill (`docs/ai/skills/travel-platform/`).* implement this ticket make sure to test all cases and implement according to fakes and contracts
+
+How the output was used:
+Added the FLT-30 scheduled departure job, boundary and idempotency tests, and the matching fake contract; verified the backend with 2453 passing tests and committed the implementation in c778f06.
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-05
+
+Prompt:
+**Expected output**
+Moderator edits times, prices and seat counts of scheduled flights; airports locked once booked; capacity never below held + booked; time changes emit flight.rescheduled.
+
+**Requirements:** FLT-05
+**Package:** 3 · Flights
+**Module(s):** flights
+
+**Tests:** Unit; integration; API
+**TDD required:** No
+
+**Branch:** `feature/FLT-05-edit-flights`
+**PR title:** `FLT-05: Edit flights`
+
+**Depends on:** [#36](https://github.com/Host173/Man2o4ah/issues/36) (FLT-04), [#37](https://github.com/Host173/Man2o4ah/issues/37) (INV-01), [#8](https://github.com/Host173/Man2o4ah/issues/8) (PLT-06)
+**Blocks:** —
+**Works end to end once these merge:** [#56](https://github.com/Host173/Man2o4ah/issues/56) (FLT-26)
+
+*How to build it is up to the owner; see the project skill (`docs/ai/skills/travel-platform/`).* implement this ticket since flt-04 isnt merged yet do a stacked pr from feature/FLT-04-cabins make sure to include all tests possible
+
+How the output was used:
+Implemented FLT-05 flight and cabin edit DTOs and service rules, added ownership/status/airport-lock/capacity/event tests and the matching fake contract, ran full backend verification with 2467 passing tests, and committed the implementation in 24c4d34.
+================================================
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-11
+
+Prompt:
+**Expected output**
+Search by airports, local date and passengers; round trip returns outbound and return; price filter and sorting; only bookable flights with enough seats.
+
+**Requirements:** FLT-11, FLT-12 (round-trip search), FLT-15
+**Package:** 3 · Flights
+**Module(s):** flights
+
+**Tests:** Integration (filters, edge cases); API
+**Test rule (dependency circle 2):** test held and booked seats by setting the inventory directly (seed the cabin's seat counters, or call `SeatInventory.hold()` from INV-01), never through the hold endpoint (`POST /api/flight-bookings/hold`, FLT-22). Search only reads the counters, so it must be testable without FLT-22.
+**TDD required:** No
+
+**Branch:** `feature/FLT-11-flight-search`
+**PR title:** `FLT-11: Flight search`
+
+**Depends on:** [#36](https://github.com/Host173/Man2o4ah/issues/36) (FLT-04)
+**Blocks:** [#97](https://github.com/Host173/Man2o4ah/issues/97) (FLT-28)
+**Works end to end once these merge:** [#16](https://github.com/Host173/Man2o4ah/issues/16) (GEN-12)
+**Needed end to end by:** [#75](https://github.com/Host173/Man2o4ah/issues/75) (ITN-26)
+
+*How to build it is up to the owner; see the project skill (`docs/ai/skills/travel-platform/`).* implement this ticket this should also be a stacvked pr from flt-04 branch
+
+How the output was used:
+Implemented public FLT-11/12/15 flight search with DTO validation, active-airline/route/date/status filtering, direct inventory-seat checks, price/cabin/sort/pagination and round trips; added integration/API coverage and full backend verification, committed in 368e17d.
+================================================
+Date: 2026-11-20
+Student: Jana
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-11
+
+Prompt:
+### [flights](http://localhost:4000/api/docs#/flights)
+GET[/api/flights/search](http://localhost:4000/api/docs#/flights/FlightsController_search)FLT-11, FLT-12, FLT-15 Search bookable flights
+
+#### Parameters
+
+Cancel
+
+NameDescriptionfrom *
+string
+
+(query)
+to *
+string
+
+(query)
+date *
+string
+
+(query)
+adults *
+number
+
+(query)
+children *
+number
+
+(query)
+infants *
+number
+
+(query)
+cabinClass
+string
+
+(query)
+--economypremium_economybusinessfirstminPriceMinor
+integer
+
+(query)
+maxPriceMinor
+integer
+
+(query)
+sortBy *
+string
+
+(query)
+pricedurationdeparturereturnDate
+string
+
+(query)
+page
+number
+
+(query)
+limit
+number
+
+(query)
+
+Please correct the following validation errors and try again.
+- For 'date': Value must follow pattern YYYY-MM-DD.
+- For 'returnDate': Value must follow pattern YYYY-MM-DD. i entered correct values in the date and it still failed can you chekc the problem
+
+[Attached: main.ts]
+import { readFileSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { AppModule } from './app.module.js';
+import { configureApp, setupSwagger } from './app.setup.js';
+import * as dns from 'node:dns';
+
+dns.setServers(['8.8.8.8', '8.8.4.4']);
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
+  const config = app.get(ConfigService);
+
+  configureApp(app, {
+    uploadDir: config.get<string>('UPLOAD_DIR', 'uploads'),
+    frontendUrl: config.get<string>('FRONTEND_URL', 'http://localhost:3000'),
+  });
+
+  const { version } = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf-8'),
+  ) as { version: string };
+  setupSwagger(app, version);
+
+  await app.listen(config.get<number>('PORT', 4000));
+}
+await bootstrap();
+
+How the output was used:
+Corrected the FLT-11 Swagger date patterns from the literal YYYY-MM-DD to the executable ^\d{4}-\d{2}-\d{2}$ regex for date and returnDate, added an OpenAPI regression assertion, and committed the fix in 0e26b22.
+================================================
+================================================

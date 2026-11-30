@@ -1,4 +1,28 @@
+import type { CancelledBy } from '../../common/database/cancellation.schema.js';
 import type { HotelReservationStatus } from './schemas/hotel-reservation.schema.js';
+import type { RefundView } from '../payments/payments.types.js';
+
+/** HTL-21: the snapshot tiers applied to the whole reservation total. */
+export interface HotelRefundPreview {
+  percent: number;
+  amountMinor: number;
+  currency: string;
+}
+
+/** HTL-21: a whole-reservation cancellation; PAY-03 supplies the refund status. */
+export interface CancelledHotelReservation {
+  _id: string;
+  reference: string;
+  status: 'cancelled';
+  cancellation: {
+    cancelledAt: Date;
+    cancelledBy: 'user';
+    refundPercent: number;
+    refundAmountMinor: number;
+  };
+  /** Null when no positive refund is due. A recorded gateway failure is `failed`. */
+  refund: RefundView | null;
+}
 
 /**
  * Internal service input for the admin booking list (ACC-17), not an HTTP DTO.
@@ -65,4 +89,96 @@ export interface HotelHold {
   };
   /** When the hold ends if unpaid: 10 minutes after the reservation was created. */
   holdExpiresAt: Date;
+}
+
+export const HotelReservationGroup = {
+  UPCOMING: 'upcoming',
+  PAST: 'past',
+  CANCELLED: 'cancelled',
+} as const;
+export type HotelReservationGroup =
+  (typeof HotelReservationGroup)[keyof typeof HotelReservationGroup];
+
+export interface ListMyHotelReservationsQuery {
+  group?: HotelReservationGroup;
+  page?: number;
+  limit?: number;
+}
+
+export interface HotelReservationPolicyView {
+  cancellationTiers: { daysBefore: number; refundPercent: number }[];
+  checkInTime: string;
+  checkOutTime: string;
+}
+
+export interface HotelReservationCancellationView {
+  cancelledAt: Date;
+  cancelledBy: CancelledBy;
+  refundPercent: number;
+  refundAmountMinor: number;
+}
+
+/** One item in the owner's paginated reservation list (HTL-20). */
+export interface HotelReservationSummaryView {
+  _id: string;
+  /** Set only on confirmation (HTL-17); never generated on read. */
+  reference?: string;
+  status: HotelReservationStatus;
+  hotelId: string;
+  hotelName: string;
+  /** `YYYY-MM-DD`. */
+  checkInDate: string;
+  /** `YYYY-MM-DD`. */
+  checkOutDate: string;
+  nights: number;
+  rooms: HeldRoom[];
+  totalMinor: number;
+  currency: string;
+}
+
+/** Full customer-facing details for a single reservation (HTL-20). */
+export interface HotelReservationDetailView extends HotelReservationSummaryView {
+  policy: HotelReservationPolicyView;
+  holdExpiresAt: Date;
+  confirmedAt?: Date;
+  expiredAt?: Date;
+  completedAt?: Date;
+  cancellation?: HotelReservationCancellationView;
+  /** PAY-03: the reservation's refund and its status; null when none was issued. */
+  refund: RefundView | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CreateHotelReviewInput {
+  rating: number;
+  text?: string;
+}
+
+export interface UpdateHotelReviewInput {
+  rating?: number;
+  text?: string | null;
+}
+
+export interface ListHotelReviewsQuery {
+  page?: number;
+  limit?: number;
+}
+
+export interface HotelRatingSummary {
+  average: number | null;
+  count: number;
+}
+
+export interface HotelReviewView {
+  _id: string;
+  rating: number;
+  text?: string;
+  isHidden: boolean;
+  createdAt: Date;
+}
+
+/** A review in the public list (HTL-24); `authorName` is "Deleted user" for a deactivated author (ACC-12). */
+export interface HotelReviewListItemView extends HotelReviewView {
+  authorName: string | null;
 }

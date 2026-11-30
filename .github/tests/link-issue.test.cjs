@@ -11,7 +11,7 @@ const script = workflow.match(
   /^ {10}script: \|\r?\n((?: {12}[^\r\n]*(?:\r?\n|$)|\r?\n)*)/m,
 )?.[1];
 assert.ok(script, 'The issue-linking script must be tested directly');
-const runScript = new (async function () {}.constructor)(
+const runScript = new async function () {}.constructor(
   'github',
   'context',
   'core',
@@ -155,7 +155,9 @@ test('does nothing when neither branch nor title has a ticket', async () => {
 
 test('comments once when no issue matches, ignoring matching PR titles', async () => {
   const { updates, comments } = await link('', {
-    issues: [{ number: 200, title: 'HTL-26: A pull request', pull_request: {} }],
+    issues: [
+      { number: 200, title: 'HTL-26: A pull request', pull_request: {} },
+    ],
   });
   assert.deepEqual(updates, []);
   assert.equal(comments.length, 1);

@@ -1,9 +1,11 @@
 name: Link issue
 
 # Links each PR to its ticket's issue: reads the ticket key from the branch
-# name (or the PR title) and adds "Closes #<issue>" to the PR description.
-# GitHub then shows the PR on the issue and closes the issue when the PR is
-# merged into the default branch (develop).
+# name (or the PR title) and adds "Closes #<issue>" to the PR description,
+# unless it already has a closing link or an explicit "Refs"/"References" link.
+# Prerequisites use the latter to leave the full feature's issue open.
+# For closing links, GitHub closes the issue when the PR is merged into the
+# default branch (develop).
 
 on:
   pull_request:
@@ -28,7 +30,13 @@ jobs:
       issues: read
       pull-requests: write
     steps:
-      - name: Add "Closes #<issue>" to the PR description
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Test issue-linking behavior
+        run: node --test .github/tests/link-issue.test.cjs
+      - name: Link the issue unless explicitly referenced without closing
         uses: actions/github-script@v9
         with:
           script: |
@@ -65,8 +73,19 @@ jobs:
             }
 
             const body = pr.body ?? '';
+            const repoPath = `${owner}/${repo}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const issueRef = `(?:#${issue.number}|${repoPath}#${issue.number}|https://github\\.com/${repoPath}/issues/${issue.number})\\b`;
+            const referenced = new RegExp(
+              `\\b(?:refs?|references):?\\s+${issueRef}`, 'i',
+            ).test(body);
+            if (referenced) {
+              // Never remove closing text: legacy generated lines and manual links are indistinguishable.
+              core.info(`Explicit non-closing reference to #${issue.number}; leaving the description unchanged.`);
+              return;
+            }
+
             const alreadyLinked = new RegExp(
-              `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#${issue.number}\\b`, 'i',
+              `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+${issueRef}`, 'i',
             ).test(body);
             if (alreadyLinked) {
               core.info(`Already linked to #${issue.number}.`);

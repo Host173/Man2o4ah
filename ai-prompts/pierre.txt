@@ -2014,3 +2014,29 @@ Adapted only Blog's skeleton module-wiring test fixture to the newly imported No
 ================================================
 
 GEN-01-B validation follow-up (2026-11-21): backend npm run verify passed all 3403 tests in 210 files plus format, lint, typecheck, per-service coverage and build; npm audit --omit=dev --audit-level=high reported zero production vulnerabilities. Prepared the working-feature update for existing draft PR #225, with relayed owner authorizations, final-review gates and private SMTP setup documented.
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-01
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Added exact-workflow regression tests in .github/tests/link-issue.test.cjs (test-first commit e96e089), fixed .github/workflows/link-issue.yml to respect explicit non-closing issue references, and prepared the isolated platform bugfix PR without changing other PRs or merging anything.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-01
+
+Prompt:
+true
+
+How the output was used:
+Used the explicit approval for a separate shared issue-linking workflow bugfix PR; preserved existing closing directives, added focused Node.js regression execution, and recorded the workflow-merge dependency for model-only prerequisites.
+================================================

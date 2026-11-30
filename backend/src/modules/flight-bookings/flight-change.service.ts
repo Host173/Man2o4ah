@@ -8,6 +8,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { Connection, Model } from 'mongoose';
 import { BookingType } from '../../common/database/booking-type.js';
+import { toDateOnly } from '../../common/dates/date-only.js';
 import type { ErrorDetail } from '../../common/errors/error-body.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { MAX_BOOKING_TOTAL_MINOR } from '../../common/money/money.js';
@@ -291,9 +292,13 @@ export class FlightChangeService {
       now,
     );
 
-    const entry = (
-      await this.flights.getFlightsForBooking([query.flightId])
-    ).get(query.flightId);
+    const outboundId = booking.segments[0].flightId.toString();
+    const found = await this.flights.getFlightsForBooking(
+      query.direction === 'return'
+        ? [query.flightId, outboundId]
+        : [query.flightId],
+    );
+    const entry = found.get(query.flightId);
     if (!entry) {
       throw invalid([
         { field: 'flightId', message: 'This flight does not exist' },
@@ -321,6 +326,19 @@ export class FlightChangeService {
     const cabin = flight.cabins.find(
       (c) => c.cabinClass === current.cabinClass,
     )!;
+    let passengerTravelDate: Date | undefined;
+    if (query.direction === 'return') {
+      const outbound = found.get(outboundId);
+      if (!outbound) {
+        throw invalid([
+          {
+            field: 'flightId',
+            message: 'The booked outbound flight does not exist',
+          },
+        ]);
+      }
+      passengerTravelDate = toDateOnly(outbound.flight.departureLocalDate);
+    }
 
     let quoted;
     try {
@@ -338,6 +356,7 @@ export class FlightChangeService {
           })),
         },
         now,
+        passengerTravelDate,
       );
     } catch (error) {
       throw renameQuoteErrors(error);

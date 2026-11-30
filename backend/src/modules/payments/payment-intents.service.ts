@@ -8,7 +8,7 @@ import {
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { Connection, Model } from 'mongoose';
-import type { BookingType } from '../../common/database/booking-type.js';
+import { BookingType } from '../../common/database/booking-type.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { AppEvents } from '../../common/events/app-events.service.js';
 import { Events } from '../../common/events/events.js';
@@ -55,6 +55,21 @@ function isDuplicateKey(error: unknown): boolean {
     'code' in error &&
     error.code === DUPLICATE_KEY
   );
+}
+
+function assertFlightChange(
+  bookingType: BookingType,
+  changeId: string | undefined,
+): void {
+  if (changeId != null && bookingType !== BookingType.FLIGHT) {
+    throw new BadRequestException({
+      code: ErrorCode.ValidationFailed,
+      message: 'Only flight bookings have payable changes',
+      details: [
+        { field: 'changeId', message: 'Only valid for a flight booking' },
+      ],
+    });
+  }
 }
 
 /**
@@ -106,6 +121,7 @@ export class PaymentIntentsService {
     bookingId: string,
     changeId?: string,
   ): Promise<PaymentSession> {
+    assertFlightChange(bookingType, changeId);
     // 404 NOT_FOUND passes through: the booking (or change) doesn't exist or isn't the user's.
     const payable = await this.registry
       .get(bookingType)
@@ -178,6 +194,7 @@ export class PaymentIntentsService {
     const payment = await this.findOwn(userId, paymentId);
     const bookingId = payment.bookingId.toString();
     const changeId = payment.changeId?.toString();
+    assertFlightChange(payment.bookingType, changeId);
     const payable = await this.registry
       .get(payment.bookingType)
       .getPayable(bookingId, userId, changeId);

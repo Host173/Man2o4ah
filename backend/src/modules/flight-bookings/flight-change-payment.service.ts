@@ -26,7 +26,7 @@ class LostRace extends Error {}
  * flight become booked, the old flight's are returned. The booking stays
  * `confirmed` and keeps its reference. Idempotent: a repeated event applies once.
  * If the change is no longer waiting (dropped as unpaid, or by a cancellation),
- * or the new flight left the schedule, payments is told to refund the payment.
+ * its hold expired, or the new flight left the schedule, payments is told to refund the payment.
  */
 @Injectable()
 export class FlightChangePaymentService {
@@ -47,7 +47,7 @@ export class FlightChangePaymentService {
     // Only a flight change's payment; FlightConfirmationService handles the rest.
     if (payload.bookingType !== BookingType.FLIGHT || !payload.changeId) return;
     try {
-      await this.apply(payload.bookingId, payload.changeId, new Date());
+      await this.apply(payload.bookingId, payload.changeId);
     } catch (error) {
       // A listener must not throw: log it so the payment can be followed up.
       this.logger.error(
@@ -61,7 +61,6 @@ export class FlightChangePaymentService {
   private async apply(
     bookingId: string,
     changeId: string,
-    now: Date,
     retried = false,
   ): Promise<void> {
     if (
@@ -81,6 +80,10 @@ export class FlightChangePaymentService {
       this.tellPayments(bookingId, booking.userId, changeId);
       return;
     }
+    if (pending.holdExpiresAt <= new Date()) {
+      await this.dropUnapplicable(booking, changeId);
+      return;
+    }
 
     const index = booking.segments.findIndex(
       (s) => s.direction === pending.direction,
@@ -94,11 +97,13 @@ export class FlightChangePaymentService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const now = new Date();
         const result = await this.bookings.updateOne(
           {
             _id: booking._id,
             status: FlightBookingStatus.CONFIRMED,
             'pendingChange._id': pending._id,
+            'pendingChange.holdExpiresAt': { $gt: now },
           },
           {
             $set: {
@@ -152,7 +157,7 @@ export class FlightChangePaymentService {
       // Something else changed the booking first (a cancellation, the expiry
       // job, a parallel delivery): look once more to see what is left to do.
       if (error instanceof LostRace && !retried) {
-        return this.apply(bookingId, changeId, now, true);
+        return this.apply(bookingId, changeId, true);
       }
       if (isSeatsUnavailable(error)) {
         return this.dropUnapplicable(booking, changeId);
@@ -163,18 +168,29 @@ export class FlightChangePaymentService {
     }
   }
 
-  /** The new flight can't take the passengers any more: drop the change, then refund. */
+  /** The hold expired or the new flight can't take the passengers: drop the change, then refund. */
   private async dropUnapplicable(
     booking: FlightBooking & { _id: Types.ObjectId },
     changeId: string,
   ): Promise<void> {
     const session = await this.connection.startSession();
+    let dropped: boolean;
     try {
-      await session.withTransaction(() =>
+      dropped = await session.withTransaction(() =>
         dropPendingChange(this.bookings, this.seatInventory, booking, session),
       );
     } finally {
       await session.endSession();
+    }
+    // A timely delivery may have applied the change while this one waited.
+    if (
+      !dropped &&
+      (await this.bookings.exists({
+        _id: booking._id,
+        'changes._id': new Types.ObjectId(changeId),
+      }))
+    ) {
+      return;
     }
     this.tellPayments(booking._id.toString(), booking.userId, changeId);
   }

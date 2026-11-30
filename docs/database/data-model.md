@@ -528,6 +528,8 @@ Indexes: `{ stripePaymentIntentId: 1 }` unique · `{ bookingType: 1, bookingId: 
 
 A refund comes from the change's own payment when it has one, otherwise from the booking's first payment (FLT-27).
 
+**Existing database upgrade (FLT-27):** before enabling flight changes, take a database backup and stop all application instances and other payment/refund writers. From `backend`, run `npm run migrate:flight-change-indexes` with the operator's configured `MONGODB_URI` (environment or local `.env`; never commit it). The explicit migration builds both unique `{ bookingType, bookingId, changeId }` indexes before dropping only the two legacy unique `{ bookingType, bookingId }` indexes; it does not change documents or unrelated indexes and is safe to rerun. Verify the replacement unique index exists and the legacy index is absent on both `payments` and `refunds` before restarting only the FLT-27-compatible app. If it fails, keep writers stopped, inspect the indexes and retry after correcting the cause; do not roll back to an older app once change payments exist. Schema auto-index creation alone does not remove legacy indexes.
+
 #### `refunds`
 | Field | Type | Req | Rules |
 |---|---|---|---|

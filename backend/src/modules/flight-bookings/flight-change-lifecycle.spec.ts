@@ -344,7 +344,13 @@ describe('a flight change after it is requested (FLT-27)', () => {
       const updateSpy = vi
         .spyOn(bookings, 'updateOne')
         .mockImplementation((filter, update, options) => {
-          if (update?.$unset?.pendingChange) dropping();
+          if (
+            update &&
+            !Array.isArray(update) &&
+            update.$unset?.pendingChange
+          ) {
+            dropping();
+          }
           return updateOne(filter, update, options);
         });
       try {

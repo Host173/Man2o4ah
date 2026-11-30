@@ -5,10 +5,10 @@ description: "Warm cream surfaces, deep navy frames, and dusk photography with o
 
 # Voyara Design System
 
-The single source of truth for how Voyara looks, behaves and is built on the frontend. It is taken
-from the approved Voyara mockups (six screens: Home, Search results, Destination details, Plan your
-trip, Booking summary, My trips). Tokens live in `frontend/src/shared/styles/tokens.css`
-(Appendix A). If a rule you need is missing, ask the team lead, then add it here in the same PR.
+Proposed visual rules for how Voyara looks, behaves and is built on the frontend, based on the
+Voyara mockups (six screens: Home, Search results, Destination details, Plan your trip, Booking
+summary, My trips). Appendix A proposes the CSS tokens; no token stylesheet is implemented in
+this PR. If a rule you need is missing, ask the team lead, then add it here in the same PR.
 
 Companion documents: _Frontend pages and flows_ (pages P01 to P52, features X01 to X10, flows) and
 _Frontend diagrams_. This file says how pages look. It never changes what they contain.
@@ -18,8 +18,9 @@ every page needs, drawn from the same tokens. Anything the pages document asks f
 do not show is listed in section 17 as _not yet designed_. It gets a design first, then a section
 here. Nobody invents a component in the meantime.
 
-**Status:** palette, type, spacing, components and the six screen recipes are defined. Nothing is
-built yet. Items marked _Proposed_ wait for the team lead's confirmation.
+**Status:** design proposal; team lead approval must be recorded before this becomes the shared
+visual contract. Nothing is built yet. Mobile display and page-title typography are unresolved
+(section 17). Items marked _Proposed_ also wait for the team lead's confirmation.
 
 ---
 
@@ -220,7 +221,8 @@ sentence case.
 | `.type-price-lg`      | sans   | 36 / 40            | 700    | Price on the details price card                    |
 | `.type-price`         | sans   | 24 / 28            | 700    | Total on the booking summary                       |
 
-- Below 1000px: `.type-display` 64/62, below 640px 52/52; `.type-page-title` 34/38 below 640px.
+- Below 1000px: `.type-display` 64/62. Below 640px, display and page-title sizes await the team
+  lead's decision (section 17); neither conflicting mobile value is an implementation instruction.
 - **Numbers:** every price, date, rating and count uses `.num` (`font-variant-numeric:
   tabular-nums`). Check that Plus Jakarta Sans renders tabular figures through the font loader
   before merging; if not, ask before changing the family.
@@ -237,22 +239,11 @@ typography:
     fontWeight: 500
     lineHeight: 88px
     letterSpacing: -0.01em
-  display-mobile:
-    fontFamily: "Cormorant Garamond"
-    fontSize: 32px
-    fontWeight: 500
-    lineHeight: 36px
-    letterSpacing: -0.01em
   page-title:
     fontFamily: "Cormorant Garamond"
     fontSize: 44px
     fontWeight: 600
     lineHeight: 48px
-  page-title-mobile:
-    fontFamily: "Cormorant Garamond"
-    fontSize: 32px
-    fontWeight: 600
-    lineHeight: 36px
   place:
     fontFamily: "Cormorant Garamond"
     fontSize: 48px
@@ -591,7 +582,7 @@ Spec: `surface` card, `18px` radius, `1px line` border, overflow hidden. 16:9 co
 
 ## CommentThread
 
-Spec: `page` or `surface` inset container (`12px` radius, `16px` padding) with author `Avatar` (`32px`), date (`.type-caption`), comment text (`.type-body-sm`, max `68ch`), and nested replies indented by `24px` with a `1px line` left border.
+Spec: `page` or `surface` inset container (`12px` radius, `16px` padding) with author `Avatar` (`32px`), date (`.type-caption`), and comment text (`.type-body-sm`, max `68ch`). Render a flat list in chronological order (BLG-05); `docs/database/data-model.md` §3.10 defines comments without a parent/reply field.
 
 ## NotificationPanel
 
@@ -719,7 +710,21 @@ Included Services checklist, "Proceed to Payment". My trips: trip card with the 
 
 ## 17. Pending implementation details
 
-All core shared controls, consumer flows (auth, checkout, confirmation, blog, public itineraries), moderator/admin data tables, and system pages are now specified in Sections 15 and 16 using Section 3 tokens. Only API-supplied business data (Section 14) and role-specific operational rules remain external to this design system.
+Sections 15 and 16 propose shared controls and page recipes using section 3 tokens; they are not
+implemented components. API-supplied business data (section 14) and role-specific operational rules
+remain governed by the requirements, decisions and data model.
+
+**Mobile typography decision required (below 640px):** the original prose and YAML disagreed.
+Neither option below is approved by this correction. Kareem must confirm one set (or supply the
+approved values), then update section 4 with a single authoritative specification.
+
+| Class | Original prose: size / line height | Original YAML: size / line height |
+| --- | --- | --- |
+| `.type-display` | 52 / 52 | 32 / 36 |
+| `.type-page-title` | 34 / 38 | 32 / 36 |
+
+Do not implement these mobile variants until that decision and the shared design approval are
+recorded. Styling, fonts and the icon dependency in Appendix B also remain proposed.
 
 ## 18. Governance
 
@@ -842,16 +847,12 @@ html { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; color: 
 | Styling             | CSS Modules + the variables in Appendix A                      | _Proposed_                   |
 | Fonts               | Cormorant Garamond and Plus Jakarta Sans via the font loader   | _Proposed_                   |
 | Icons               | lucide-react through `shared/ui/Icons.tsx`                     | _Proposed_ (new dependency)  |
-| Currency display    | USD until the multi-currency backend exists                    | _Proposed_                   |
+| Currency display    | Flight/hotel prices, payments and refunds stay in USD (PAY-04); itinerary budgets use the supported currencies and conversion rules in ITN-18 | Required by PAY-04 / ITN-18 |
 
 ## Components
 
-Component implementations live as individual HTML sticker sheet files in
-`components/`. Each file contains the canonical, styled HTML components with
-`<!-- COMPONENT: name -->` comment markers. Read each file before use.
-
-- **Badge** → `@components/badge.html` — `badge-numeric`, `badge-dot`
-- **Button** → `@components/button.html` — `button-primary`, `button-icon`, `button-with-icon`
-- **Card** → `@components/card.html` — `card-elevated`, `card-action`, `card-interactive`, `card-interactive-2`
-- **Input Field** → `@components/input-field.html` — `input-field-text`, `input-field-icon`
-- **Typography** → `@components/typography.html` — `typography-display`, `typography-body`, `typography-label`
+This PR contains specifications only, not component implementations or HTML sticker sheets.
+Shared primitives belong in `frontend/src/components/ui/`, as defined by
+`docs/ai/skills/travel-platform/references/frontend.md` §§2 and 9. FE-52 (issue #292) implements
+the shared controls after the design is decided; it is not the ticket for this design proposal.
+Do not import nonexistent `components/*.html` files or treat this document as implemented code.

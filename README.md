@@ -151,7 +151,7 @@ In `backend/` (tests use an in-memory MongoDB replica set and never touch Atlas 
 
 - `main` holds milestone releases; `develop` is for integration.
 - Branch, commit and pull request rules: see [Team rules](#team-rules).
-- Open PRs into `develop`; Pierre coordinates review and merges them after the required approval.
+- Open PRs into `develop`; Pierre coordinates review and merges them under the rules below.
 - Commits use Conventional Commits, for example `feat(flights): ...`.
 - Never commit `.env` files.
 - AI prompts are logged per member: see [AI setup](#ai-setup).
@@ -190,7 +190,7 @@ Branch and PR title example:
 
 **AI review.** Copilot reviews every PR automatically against the project's rules (`.github/copilot-instructions.md`); read its comments and fix what's real. For an important PR (contracts, inventory, holds, payments), the team leader can ask for a deeper review by commenting `@claude review this` on it. Claude reads the project skill first and posts its review on the PR; it never pushes commits.
 
-**Pierre merges PRs into `develop` only when CI is green and another reviewer with write access approves. Authors cannot approve their own PRs.**
+**Pierre merges PRs into `develop` when CI is green and another reviewer with write access approves, or Pierre explicitly uses his review-only bypass. CI is mandatory even when bypassing review. Authors cannot approve their own PRs.**
 
 ## Team rules
 
@@ -208,7 +208,7 @@ These rules bind every change, by a person or an agent. The details are in the p
 4. Keep your branch current by merging `develop` into it (no rebase, no force-push).
 5. Push your branch at least once a day.
 6. Commits: Conventional Commits ending in the requirement ID, e.g. `feat(flights): add seat hold (FLT-22)`.
-7. PRs target `develop`, titled `<ID>: <description>`, with the template filled in. Pierre merges them when CI is green and another reviewer with write access approves, with a merge commit (not squash). Authors cannot approve their own PRs. Delete the branch afterwards.
+7. PRs target `develop`, titled `<ID>: <description>`, with the template filled in. Pierre merges them when CI is green and another reviewer with write access approves, or he explicitly uses the review-only bypass in `docs/DECISIONS.md` §18.14. CI remains mandatory; authors cannot approve their own PRs. Use a merge commit (not squash). Delete the branch afterwards.
 8. At each milestone the team leader merges `develop` into `main` and tags `m1` / `m2`.
 
 ### Tests

@@ -1929,3 +1929,27 @@ policy=keep-reviews, approved=true
 How the output was used:
 Confirmed Kareem approved transferring merge responsibility to Pierre while retaining CI and one required independent review, including for Pierre's own PRs.
 ================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-01
+
+Prompt:
+i want to be able to bybass the review in github
+
+How the output was used:
+Configured a pierreofficial-only, PR-scoped review bypass on develop using separate review and non-bypassable safeguards rulesets; verified CI and other safeguards remain mandatory and main and classic protections are unchanged; updated README.md, docs/DECISIONS.md and the workflow reference on PR #322; no PR merged.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-01
+
+Prompt:
+true
+
+How the output was used:
+Confirmed Kareem approved the review-only bypass on develop, superseding the earlier requirement for an independent approval on every Pierre-authored PR while keeping CI mandatory.
+================================================

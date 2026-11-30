@@ -151,7 +151,7 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 - **GitHub-hosted Actions** for now, with savings: run on pull requests and on merges to `develop`/`main` only; cancel superseded runs; path filters per app; cache npm and the MongoDB test binary.
 - **CI is ticket PLT-01** (branch `chore/PLT-01-ci-pipeline`). The single required status check is `ci-ok`, plus the PR checks (naming, commits, secrets).
 - **Plan B (PLT-02):** a self-hosted runner on an Azure VM, switched on by changing `runs-on`, if usage approaches the monthly minutes.
-- Required checks on `develop` and `main`: CI green + one approving review from another user with write access. Tests need no secrets.
+- Required checks on `develop` and `main`: CI green + one approving review from another user with write access, except Pierre's review-only bypass on `develop` (§18.14). CI is mandatory for everyone. Tests need no secrets.
 - Local habit: `npm run verify` runs the same checks before pushing.
 
 ## 14. CI quality gates (every PR to `develop`/`main`)
@@ -203,14 +203,15 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 3. Keep your branch current by **merging** `develop` into it (no rebase, so no force-push).
 4. Push your branch at least once a day; open a draft PR early if you like.
 5. Before marking a PR ready: `npm run verify` passes in every app you changed, the template is filled, the title has the ID.
-6. Pierre is responsible for coordinating review and merging PRs into `develop`. A PR needs CI green and one approving review from another user with write access; authors cannot approve their own PRs. Kareem approved this transfer of merge responsibility on 30 Nov. This replaces the requirement for Kareem specifically to approve feature PRs; required reviews and CI checks are unchanged.
+6. Pierre is responsible for coordinating review and merging PRs into `develop`. Normally, a PR needs CI green and one approving review from another user with write access; authors cannot approve their own PRs. Kareem approved this transfer of merge responsibility on 30 Nov. This replaces the requirement for Kareem specifically to approve feature PRs. Pierre's separate review-only exception is in §18.14; CI remains mandatory.
 7. Merge with a **merge commit** (not squash), to keep TDD order and authorship in history.
 8. Delete the branch after the merge.
 9. If B needs A's code, wait for A's merge; if B only needs A's interface, start now against a fake.
 10. Agents never push, open PRs, force-push, or touch `develop`/`main` unless the member explicitly asks; never commit `.env` files.
 11. Releases: at each milestone Kareem merges `develop` → `main` and tags `m1` / `m2`.
 12. **Setup phase works from `main`.** Just before the tickets start, Kareem fast-forwards `develop` to `main`, makes `develop` the default branch, and protects `develop` and `main`. From then on, all work branches from `develop`.
-13. Automatic human review requests go only to `@pierreofficial` through `.github/CODEOWNERS` on the PR's base branch. Existing review requests, required approvals and merge permissions are unchanged. GitHub does not request the PR author's own review.
+13. Automatic human review requests go only to `@pierreofficial` through `.github/CODEOWNERS` on the PR's base branch. Routing alone does not change existing requests, required approvals or merge permissions. GitHub does not request the PR author's own review.
+14. **Review-only bypass on `develop` (1 Dec):** Pierre confirmed Kareem approved allowing only `pierreofficial` to bypass review approval when merging a PR into `develop`, including his own PRs. This does not allow self-approval. A dedicated review ruleset grants that user a `pull_request` bypass; a separate non-bypassable safeguards ruleset still requires a PR, a merge commit and `ci-ok`, and prevents force pushes and branch deletion. The original shared ruleset excludes `develop`; its protection of `main` and classic branch protection are unchanged. Other users still need one independent approval. This supersedes the earlier decision to require an approval for every Pierre-authored PR; no PR is merged merely by granting this exception.
 
 ## 19. Tickets (M1, backend)
 

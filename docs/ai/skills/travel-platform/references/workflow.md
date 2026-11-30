@@ -37,7 +37,7 @@ Types: `feat fix test refactor docs style chore ci perf build`. Never write `upd
 - Fill in the template (`.github/pull_request_template.md`): requirement IDs and summary, design decisions and why, how it was tested (including the concurrency result where relevant), AI usage, screenshots (frontend), and the checklist.
 - Don't add contract or feature descriptions to README files: a contract is documented by its types, method comments and fake (and `docs/database/data-model.md` §6 for cross-module rules). A README copy goes stale.
 - Only related changes. Call out any change to a shared contract at the top (data model, ports, events, error codes, auth, `common/`, `DESIGN.md`).
-- Pierre coordinates review and merges PRs into `develop` when **CI is green and another reviewer with write access approves**. Authors cannot approve their own PRs. Merge with a **merge commit** (not squash: it keeps the test-first order and authorship in history). Milestone releases into `main` remain the team leader's responsibility.
+- Pierre coordinates review and merges PRs into `develop` when **CI is green and another reviewer with write access approves**, or he explicitly uses his review-only bypass (`docs/DECISIONS.md` §18.14). Only `pierreofficial` can use that bypass, including on his own PRs; it does not permit self-approval or bypass CI. Merge with a **merge commit** (not squash: it keeps the test-first order and authorship in history). Milestone releases into `main` remain the team leader's responsibility.
 - Agents never push, open PRs, force-push, or touch `develop`/`main` unless the member explicitly asks.
 
 ## 4. CI gates (every PR into `develop`/`main`)

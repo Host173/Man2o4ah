@@ -11,22 +11,22 @@ description: "Warm cream surfaces, deep navy frames, and dusk photography with o
 [GEN-17, issue #323](https://github.com/pierreofficial/Man2o4ah/issues/323). The original generation
 prompt is unavailable; this handoff does not reconstruct it or imply design approval.
 
-Proposed visual rules for how Voyara looks, behaves and is built on the frontend, based on the
+Visual specification for review: how Voyara looks, behaves and is built on the frontend, based on the
 Voyara mockups (six screens: Home, Search results, Destination details, Plan your trip, Booking
-summary, My trips). Appendix A proposes the CSS tokens; no token stylesheet is implemented in
+summary, My trips). Appendix A specifies the CSS tokens; no token stylesheet is implemented in
 this PR. If a rule you need is missing, ask the team lead, then add it here in the same PR.
 
 Companion documents: _Frontend pages and flows_ (pages P01 to P52, features X01 to X10, flows) and
 _Frontend diagrams_. This file says how pages look. It never changes what they contain.
 
 **Scope rule:** this file only describes what the mockups show, plus the form and feedback controls
-every page needs, drawn from the same tokens. Anything the pages document asks for that the mockups
-do not show is listed in section 17 as _not yet designed_. It gets a design first, then a section
-here. Nobody invents a component in the meantime.
+every page needs, drawn from the same tokens. Anything the pages document asks for that is not
+specified here needs a design review under section 18 before implementation. Section 17 records
+the decisions and implementation follow-ups. Nobody invents a component in the meantime.
 
-**Status:** design proposal; team lead approval must be recorded before this becomes the shared
-visual contract. Nothing is built yet. Mobile display and page-title typography are unresolved
-(section 17). Items marked _Proposed_ also wait for the team lead's confirmation.
+**Status:** specification prepared for review; mobile typography is defined in section 4 and stack
+approval was relayed by Pierre (section 17). Nothing is built yet. The relayed approval is not a
+formal GitHub review; team lead review is still required before merge.
 
 ---
 
@@ -227,8 +227,8 @@ sentence case.
 | `.type-price-lg`      | sans   | 36 / 40            | 700    | Price on the details price card                    |
 | `.type-price`         | sans   | 24 / 28            | 700    | Total on the booking summary                       |
 
-- Below 1000px: `.type-display` 64/62. Below 640px, display and page-title sizes await the team
-  lead's decision (section 17); neither conflicting mobile value is an implementation instruction.
+- From 640px to below 1000px: `.type-display` 64/62. Below 640px, use the `display-mobile`
+  and `page-title-mobile` definitions in the YAML below as the authoritative mobile values.
 - **Numbers:** every price, date, rating and count uses `.num` (`font-variant-numeric:
   tabular-nums`). Check that Plus Jakarta Sans renders tabular figures through the font loader
   before merging; if not, ask before changing the family.
@@ -245,11 +245,22 @@ typography:
     fontWeight: 500
     lineHeight: 88px
     letterSpacing: -0.01em
+  display-mobile:
+    fontFamily: "Cormorant Garamond"
+    fontSize: 32px
+    fontWeight: 500
+    lineHeight: 36px
+    letterSpacing: -0.01em
   page-title:
     fontFamily: "Cormorant Garamond"
     fontSize: 44px
     fontWeight: 600
     lineHeight: 48px
+  page-title-mobile:
+    fontFamily: "Cormorant Garamond"
+    fontSize: 32px
+    fontWeight: 600
+    lineHeight: 36px
   place:
     fontFamily: "Cormorant Garamond"
     fontSize: 48px
@@ -374,7 +385,9 @@ rounded:
 ## 7. Iconography
 
 Line icons on a 24px grid, 1.75 stroke, round caps, `currentColor`, shown at 20px (16px inside
-buttons and meta rows). One set only (_Proposed:_ lucide-react through `shared/ui/Icons.tsx`).
+buttons and meta rows). One set only: lucide-react (approval provenance in section 17). Any shared
+wrapper follows the existing `frontend/src/components/ui/` convention and kebab-case filenames;
+its exact filename and exports are implementation details for FE-52, not a public API defined here.
 Decorative icons get `aria-hidden="true"`; icon-only buttons need a label.
 
 Icons the mockups use, with fixed meanings: compass-star mark (logo), search,  bell
@@ -714,23 +727,28 @@ Included Services checklist, "Proceed to Payment". My trips: trip card with the 
 
 **System Pages (P48–P51)**: Centered `EmptyState` or `ErrorBanner` inside a `surface` `20px` box on `page` cream (`max 480px`), `.type-box-title` heading, `.type-body` explanation, and a single primary `Button` ("Back to Home").
 
-## 17. Pending implementation details
+## 17. Decision record and implementation follow-ups
 
-Sections 15 and 16 propose shared controls and page recipes using section 3 tokens; they are not
+Sections 15 and 16 specify shared controls and page recipes using section 3 tokens; they are not
 implemented components. API-supplied business data (section 14) and role-specific operational rules
 remain governed by the requirements, decisions and data model.
 
-**Mobile typography decision required (below 640px):** the original prose and YAML disagreed.
-Neither option below is approved by this correction. Kareem must confirm one set (or supply the
-approved values), then update section 4 with a single authoritative specification.
+**Stack approval provenance (2026-12-01):** Pierre relayed: "Kareem approves the proposed CSS
+Modules/variables, fonts and lucide-react stack". Appendix B records those choices. This is a
+requester-relayed approval, not a direct GitHub review or permission to bypass the review gate.
 
-| Class | Original prose: size / line height | Original YAML: size / line height |
-| --- | --- | --- |
-| `.type-display` | 52 / 52 | 32 / 36 |
-| `.type-page-title` | 34 / 38 | 32 / 36 |
+**Mobile typography selection (2026-12-01):** the requester answered "make the suitable" for both
+display and page-title sizing, delegating selection from the documented options. Section 4 now
+defines both mobile variants at 32px with 36px line height. This matches the existing mobile place
+title scale, stays above the serif's 28px minimum, and retains the smaller 28px section-heading
+scale on narrow screens. The display and page title keep their distinct weights and page roles.
+The YAML in section 4 is authoritative; the conflicting alternatives are no longer specifications.
 
-Do not implement these mobile variants until that decision and the shared design approval are
-recorded. Styling, fonts and the icon dependency in Appendix B also remain proposed.
+**Icon organization follow-up:** the requester answered "Not decided" for the wrapper location.
+No exact file or exports are chosen here, and no canonical wrapper exists in this PR. FE-52 chooses
+the implementation under `frontend/src/components/ui/` with kebab-case filenames, following
+`docs/ai/skills/travel-platform/references/frontend.md` §§2 and 9. This does not add a new public
+component API or require another visual-design decision before document review.
 
 ## 18. Governance
 
@@ -850,9 +868,9 @@ html { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; color: 
 | ------------------- | -------------------------------------------------------------- | ---------------------------- |
 | Framework           | As set in `frontend.md`                                        | Confirmed by the shell ticket |
 | Component tests     | Vitest + Testing Library + jsdom                               | Confirmed                    |
-| Styling             | CSS Modules + the variables in Appendix A                      | _Proposed_                   |
-| Fonts               | Cormorant Garamond and Plus Jakarta Sans via the font loader   | _Proposed_                   |
-| Icons               | lucide-react through `shared/ui/Icons.tsx`                     | _Proposed_ (new dependency)  |
+| Styling             | CSS Modules + the variables in Appendix A                      | Approval relayed by Pierre (§17) |
+| Fonts               | Cormorant Garamond (500, 600) and Plus Jakarta Sans (400, 500, 600, 700) via the font loader | Approval relayed by Pierre (§17) |
+| Icons               | lucide-react; wrapper organization follows the existing shared-component convention, with no exact file or exports specified here | Stack approval relayed by Pierre (§17); dependency added by implementation ticket |
 | Currency display    | Flight/hotel prices, payments and refunds stay in USD (PAY-04); itinerary budgets use the supported currencies and conversion rules in ITN-18 | Required by PAY-04 / ITN-18 |
 
 ## Components

@@ -20,6 +20,7 @@ export { FakeItinerariesService } from './itineraries.fake.js';
 export { FakePayableBooking } from './payable-booking.fake.js';
 export { FakePaymentsService } from './payments.fake.js';
 export type { PublicApi } from './public-api.js';
+export { FakeSeatableBooking } from './seatable-booking.fake.js';
 export { FakeReferenceDataService } from './reference-data.fake.js';
 export type { ReferenceDataset } from './reference-data.fake.js';
 export { FakeReportableContent } from './reportable-content.fake.js';

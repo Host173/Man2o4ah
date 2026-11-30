@@ -491,6 +491,41 @@ describe('SeatSelectionService integration (FLT-28)', () => {
     expect(await assignments.countDocuments()).toBe(0);
   });
 
+  it.each([0, 1])(
+    'rejects a pending hold %i ms past its deadline even when its status has not changed',
+    async (overdueBy) => {
+      const flight = await createFlight();
+      const value = booking(flight);
+      const deadline = Date.now();
+      const overdue = { ...value, holdExpiresAt: new Date(deadline) };
+      bookings.set(userId, overdue);
+      vi.spyOn(Date, 'now').mockReturnValue(deadline + overdueBy);
+
+      await expect(select(value, '1A')).rejects.toMatchObject({
+        response: { code: ErrorCode.InvalidStatusTransition },
+      });
+      expect(await assignments.countDocuments()).toBe(0);
+    },
+  );
+
+  it('removes a saved seat when the deadline passes without a status transition', async () => {
+    const flight = await createFlight();
+    const value = booking(flight);
+    const deadline = Date.now() + 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(deadline - 1);
+    vi.spyOn(bookings, 'getSeatable')
+      .mockResolvedValueOnce({ ...value, holdExpiresAt: new Date(deadline) })
+      .mockImplementationOnce(async () => {
+        vi.spyOn(Date, 'now').mockReturnValue(deadline);
+        return { ...value, holdExpiresAt: new Date(deadline) };
+      });
+
+    await expect(select(value, '1A')).rejects.toMatchObject({
+      response: { code: ErrorCode.InvalidStatusTransition },
+    });
+    expect(await assignments.countDocuments()).toBe(0);
+  });
+
   it.each([Events.FlightBookingExpired, Events.FlightBookingCancelled])(
     'frees only that booking’s seats on %s, and a repeated event is harmless',
     async (event) => {

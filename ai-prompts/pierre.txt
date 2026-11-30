@@ -2014,3 +2014,15 @@ Adapted only Blog's skeleton module-wiring test fixture to the newly imported No
 ================================================
 
 GEN-01-B validation follow-up (2026-11-21): backend npm run verify passed all 3403 tests in 210 files plus format, lint, typecheck, per-service coverage and build; npm audit --omit=dev --audit-level=high reported zero production vulnerabilities. Prepared the working-feature update for existing draft PR #225, with relayed owner authorizations, final-review gates and private SMTP setup documented.
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Added DESIGN.md with #317 provenance for GEN-17 issue #323 and appended ai-prompts/pierre.txt; committed the replacement documentation proposal.
+================================================

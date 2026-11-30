@@ -252,6 +252,74 @@ describe('payments API (PAY-01)', () => {
       expect((await payments.findOne().lean())?.bookingType).toBe('hotel');
     });
 
+    it.each([false, true])(
+      'rejects hotel change payments before writes (policies accepted: %s)',
+      async (accepted) => {
+        const bookingId = new Types.ObjectId().toHexString();
+        pending(bookingId, user.id, {}, BookingType.HOTEL);
+        if (accepted) await accept(BookingType.HOTEL, bookingId, user.id);
+        // HotelPayableBooking only takes two arguments and ignores changeId.
+        const getPayable = hotels.getPayable.bind(hotels);
+        const spy = vi
+          .spyOn(hotels, 'getPayable')
+          .mockImplementation((id, owner) => getPayable(id, owner));
+        try {
+          for (let i = 0; i < 2; i++) {
+            const res = await t
+              .http()
+              .post(START)
+              .set('Cookie', user.cookie)
+              .send({
+                bookingType: 'hotel',
+                bookingId,
+                changeId: new Types.ObjectId().toHexString(),
+              });
+
+            expect(res.status).toBe(400);
+            expect(res.body.code).toBe(ErrorCode.ValidationFailed);
+          }
+          expect(spy).not.toHaveBeenCalled();
+          expect(await payments.countDocuments()).toBe(0);
+          expect(gateway.calls).toEqual([]);
+        } finally {
+          spy.mockRestore();
+        }
+      },
+    );
+
+    it('does not retry a legacy hotel payment with a changeId', async () => {
+      const bookingId = new Types.ObjectId().toHexString();
+      pending(bookingId, user.id, {}, BookingType.HOTEL);
+      const payment = await payments.create({
+        bookingType: BookingType.HOTEL,
+        bookingId,
+        userId: user.id,
+        changeId: new Types.ObjectId(),
+        stripePaymentIntentId: 'pi_legacy_hotel_change',
+        amountMinor: 25_000,
+        currency: 'USD',
+        status: 'failed',
+      });
+      const getPayable = hotels.getPayable.bind(hotels);
+      const spy = vi
+        .spyOn(hotels, 'getPayable')
+        .mockImplementation((id, owner) => getPayable(id, owner));
+      try {
+        const res = await t
+          .http()
+          .post(`${START}/${payment.id}/retry`)
+          .set('Cookie', user.cookie);
+
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe(ErrorCode.ValidationFailed);
+        expect(await statusOf(payment.id)).toBe('failed');
+        expect(spy).not.toHaveBeenCalled();
+        expect(gateway.calls).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     describe('refusals write nothing and never call Stripe', () => {
       async function expectRefused(
         bookingId: string,

@@ -286,6 +286,66 @@ describe('a flight change after it is requested (FLT-27)', () => {
       expect(booking?.changes).toBeUndefined();
     });
 
+    it.each([-1, 0, 1])(
+      'checks the change deadline without the expiry job (offset %i ms)',
+      async (offset) => {
+        const { bookingId, changeId } = await withPendingChange();
+        vi.setSystemTime(new Date(NOW.getTime() + 10 * 60_000 + offset));
+
+        await pay(bookingId, changeId);
+
+        const booking = await stored(bookingId);
+        expect(booking?.status).toBe('confirmed');
+        expect(booking?.pendingChange).toBeUndefined();
+        if (offset < 0) {
+          expect(booking?.segments[0]?.flightId.toString()).toBe(LATER);
+          expect(booking?.changes).toHaveLength(1);
+          expect(changeExpired()).toEqual([]);
+        } else {
+          expect(booking?.segments[0]?.flightId.toString()).toBe(FLIGHT);
+          expect(booking?.pricing.totalMinor).toBe(40_000);
+          expect(booking?.changes).toBeUndefined();
+          expect(changeExpired()).toEqual([
+            { bookingId, userId: USER, changeId },
+          ]);
+        }
+        const old = seats.counters(FLIGHT, CABIN)!;
+        const replacement = seats.counters(LATER, LATER_CABIN)!;
+        expect(old.bookedSeats + replacement.bookedSeats).toBe(2);
+        expect(replacement.heldSeats).toBe(0);
+      },
+    );
+
+    it('releases expired change seats once when payment and expiry race', async () => {
+      const { bookingId, changeId } = await withPendingChange();
+      const deadline = new Date(NOW.getTime() + 10 * 60_000);
+      vi.setSystemTime(deadline);
+
+      const results = await Promise.allSettled([
+        pay(bookingId, changeId),
+        t.moduleRef.get(FlightChangeExpiryJob).expireDueChanges(deadline),
+        pay(bookingId, changeId),
+      ]);
+
+      expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+      const booking = await stored(bookingId);
+      expect(booking?.pendingChange).toBeUndefined();
+      expect(booking?.changes).toBeUndefined();
+      expect(booking?.segments[0]?.flightId.toString()).toBe(FLIGHT);
+      expect(seats.counters(FLIGHT, CABIN)?.bookedSeats).toBe(2);
+      expect(seats.counters(LATER, LATER_CABIN)).toEqual({
+        totalSeats: 50,
+        availableSeats: 50,
+        bookedSeats: 0,
+        heldSeats: 0,
+      });
+      expect(changeExpired()).toContainEqual({
+        bookingId,
+        userId: USER,
+        changeId,
+      });
+    });
+
     it('drops the change and asks for a refund when the new flight left the schedule before the payment', async () => {
       const { bookingId, changeId } = await withPendingChange();
       seats.data.flight(LATER)!.status = 'cancelled';

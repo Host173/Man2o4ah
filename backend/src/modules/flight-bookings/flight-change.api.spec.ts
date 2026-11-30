@@ -198,6 +198,75 @@ describe('flight change endpoints (FLT-27)', () => {
       .query(query)
       .set('Cookie', cookie);
 
+  it.each([
+    ['child', '2015-03-15', 2, 80_000, 10_000],
+    ['infant', '2025-03-15', 1, 44_000, 5_500],
+  ] as const)(
+    'changes the return when a %s has a birthday after the outbound',
+    async (type, birthDate, seatCount, totalMinor, differenceMinor) => {
+      const user = await loginAs(t.connection, UserRole.USER);
+      const booking = await seed(user.id);
+      const returnId = '6553a1f0c2b4e8a9d0f1b00e';
+      const returnCabinId = '6553a1f0c2b4e8a9d0f1b00f';
+      const newReturnId = '6553a1f0c2b4e8a9d0f1b010';
+      const newReturnCabinId = '6553a1f0c2b4e8a9d0f1b011';
+      for (const [id, cabinId, day, priceMinor] of [
+        [returnId, returnCabinId, 20, 20_000],
+        [newReturnId, newReturnCabinId, 21, 25_000],
+      ] as const) {
+        flights.data.addFlight({
+          id,
+          airlineId: AIRLINE,
+          flightNumber: `MS${day}`,
+          departureAirportId: 'DXB',
+          arrivalAirportId: 'CAI',
+          departureAt: new Date(`2027-03-${day}T08:00:00.000Z`),
+          arrivalAt: new Date(`2027-03-${day}T12:00:00.000Z`),
+          cabins: [
+            { id: cabinId, cabinClass: 'economy', totalSeats: 50, priceMinor },
+          ],
+        });
+      }
+      booking.tripType = 'round_trip';
+      booking.set('segments', [
+        ...booking.toObject().segments,
+        {
+          ...booking.toObject().segments[0],
+          _id: undefined,
+          direction: 'return',
+          flightId: returnId,
+          cabinId: returnCabinId,
+          departureAirportId: 'DXB',
+          arrivalAirportId: 'CAI',
+          departureAt: new Date('2027-03-20T08:00:00.000Z'),
+          arrivalAt: new Date('2027-03-20T12:00:00.000Z'),
+        },
+      ]);
+      booking.passengers[1].type = type;
+      booking.passengers[1].dateOfBirth = new Date(`${birthDate}T00:00:00Z`);
+      booking.seatCount = seatCount;
+      booking.pricing.fareTotalMinor = totalMinor;
+      booking.pricing.totalMinor = totalMinor;
+      booking.lastDepartureAt = booking.segments[1].departureAt;
+      await booking.save();
+
+      const query = { direction: 'return', flightId: newReturnId };
+      const quoted = await preview(booking.id, user.cookie, query);
+      expect(quoted.status).toBe(200);
+      expect(quoted.body.differenceMinor).toBe(differenceMinor);
+      const changed = await t
+        .http()
+        .patch(`${URL}/${booking.id}/change-flight`)
+        .set('Cookie', user.cookie)
+        .send({ ...query, acceptPolicies: true });
+      expect(changed.status).toBe(200);
+      expect(changed.body.applied).toBe(false);
+      const stored = await bookings.findById(booking.id).lean();
+      expect(stored?.pendingChange?.differenceMinor).toBe(differenceMinor);
+      expect(stored?.passengers[1].type).toBe(type);
+    },
+  );
+
   it('previews a dearer flight: the difference to pay, the new snapshot and pricing', async () => {
     const user = await loginAs(t.connection, UserRole.USER);
     const booking = await seed(user.id);

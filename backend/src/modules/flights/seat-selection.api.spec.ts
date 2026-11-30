@@ -12,7 +12,8 @@ import { createTestApp, type TestApp } from '../../../test/support/test-app.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { UserRole } from '../accounts/schemas/user.schema.js';
 import { ReferenceDataService } from '../reference-data/reference-data.service.js';
-import { FlightsModule } from './flights.module.js';
+import { FlightBookingsModule } from '../flight-bookings/flight-bookings.module.js';
+import { FlightSeatableBooking } from '../flight-bookings/flight-seatable-booking.js';
 import type { SeatableBooking } from './ports/seatable-booking.port.js';
 import { SeatableBookingRegistry } from './ports/seatable-booking.registry.js';
 import { Airline } from './schemas/airline.schema.js';
@@ -26,9 +27,11 @@ describe('Seat selection HTTP API (FLT-28)', () => {
 
   beforeAll(async () => {
     t = await createTestApp({
-      imports: [FlightsModule],
+      imports: [FlightBookingsModule],
       override: (builder) =>
         builder
+          .overrideProvider(FlightSeatableBooking)
+          .useValue(bookings)
           .overrideProvider(ReferenceDataService)
           .useValue(new FakeReferenceDataService()),
     });
@@ -88,6 +91,7 @@ describe('Seat selection HTTP API (FLT-28)', () => {
     const value: SeatableBooking = {
       id: new Types.ObjectId().toHexString(),
       status,
+      holdExpiresAt: new Date(Date.now() + 600_000),
       segments: [{ flightId: flight.id, cabinId: flight.cabinId }],
       passengers: [
         { id: new Types.ObjectId().toHexString(), type: 'adult' },

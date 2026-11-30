@@ -18,7 +18,7 @@ export class SeatAssignment {
   @Prop({ type: MongooseSchema.Types.ObjectId, required: true })
   cabinId!: Types.ObjectId;
 
-  /** Row and letter, e.g. `12C` (see `seat-map.ts`). */
+  /** Row and letter, e.g. `12C`; the feature validates against the flight's derived seat map. */
   @Prop({ type: String, required: true, match: /^[1-9]\d{0,3}[A-Z]$/ })
   seatNumber!: string;
 

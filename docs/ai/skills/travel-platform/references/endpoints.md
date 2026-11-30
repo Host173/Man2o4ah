@@ -64,6 +64,7 @@ Auth & accounts · Admin · Reference & supporting · Airlines & flights · Flig
 | POST | /api/flights | FLT-03 | AMod | flights |
 | GET | /api/flights/search | FLT-11, FLT-12, FLT-15 | Pub | flights |
 | GET | /api/flights/:id | FLT-17 | Pub | flights |
+| GET | /api/flights/:id/seats | FLT-28 (B) | Pub | flights |
 | PATCH | /api/flights/:id | FLT-05 | AMod | flights |
 | POST | /api/flights/:id/cancel | FLT-06 | AMod | flights |
 | POST | /api/flights/:id/cabins | FLT-04 | AMod | flights |
@@ -83,6 +84,7 @@ Auth & accounts · Admin · Reference & supporting · Airlines & flights · Flig
 | GET | /api/flight-bookings/:id/e-ticket | FLT-23 (PDF) | Own | flight-bookings |
 | PATCH | /api/flight-bookings/:id/change-flight | FLT-27 (B) | Own | flight-bookings |
 | PATCH | /api/flight-bookings/:id/seat | FLT-28 (B) | Own | flight-bookings |
+| GET | /api/flight-bookings/:id/seats | FLT-28 (B) | Own | flight-bookings |
 
 ## Hotels & rooms
 | Method | Path | Req | Access | Module |

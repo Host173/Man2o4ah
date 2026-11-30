@@ -38,6 +38,11 @@ import {
   // SeatInventory is exported on purpose: flight-bookings calls hold/confirm/release
   // inside its own transaction (data-model 4.1, skill 3.4).
   // SeatableBookingRegistry: flight-bookings registers its SeatableBookingSource (FLT-28).
-  exports: [FlightsService, SeatInventory, SeatableBookingRegistry],
+  exports: [
+    FlightsService,
+    SeatInventory,
+    SeatableBookingRegistry,
+    SeatSelectionService,
+  ],
 })
 export class FlightsModule {}

@@ -6,6 +6,7 @@ describe('FakeSeatableBooking', () => {
   const booking: SeatableBooking = {
     id: 'b-1',
     status: 'pending_payment',
+    holdExpiresAt: new Date('2027-01-01T12:10:00.000Z'),
     segments: [{ flightId: 'f-1', cabinId: 'c-1' }],
     passengers: [{ id: 'p-1', type: 'adult' }],
   };
@@ -16,8 +17,12 @@ describe('FakeSeatableBooking', () => {
     const result = await fake.getSeatable('b-1', 'u-1');
     expect(result).toEqual(booking);
     result.status = 'cancelled';
+    result.holdExpiresAt.setTime(0);
     expect((await fake.getSeatable('b-1', 'u-1')).status).toBe(
       'pending_payment',
+    );
+    expect((await fake.getSeatable('b-1', 'u-1')).holdExpiresAt).toEqual(
+      booking.holdExpiresAt,
     );
   });
 

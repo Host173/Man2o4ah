@@ -24,6 +24,8 @@ export interface SeatablePassenger {
 export interface SeatableBooking {
   id: string;
   status: SeatableBookingStatus;
+  /** Required even after confirmation; pending holds are eligible only while this is in the future. */
+  holdExpiresAt: Date;
   segments: SeatableSegment[];
   passengers: SeatablePassenger[];
 }

@@ -111,6 +111,7 @@ describe('SeatSelectionService integration (FLT-28)', () => {
     const value: SeatableBooking = {
       id: new Types.ObjectId().toHexString(),
       status: 'pending_payment',
+      holdExpiresAt: new Date(Date.now() + 600_000),
       segments: [{ flightId: flight.id, cabinId: flight.economyId }],
       passengers: [
         { id: new Types.ObjectId().toHexString(), type: 'adult' },

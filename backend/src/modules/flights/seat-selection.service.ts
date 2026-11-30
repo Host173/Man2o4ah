@@ -103,8 +103,8 @@ export class SeatSelectionService {
    * - 404 NOT_FOUND: not the user's booking (ACC-11), or the flight is gone.
    * - 400 VALIDATION_FAILED: flight or passenger not in the booking, an infant,
    *   or a seat number that isn't in the booked cabin.
-   * - 409 INVALID_STATUS_TRANSITION: the booking isn't pending payment or
-   *   confirmed, or the flight is no longer scheduled or has departed.
+   * - 409 INVALID_STATUS_TRANSITION: ineligible/overdue booking, or the
+   *   flight is no longer scheduled or has departed.
    * - 409 SEATS_UNAVAILABLE: another passenger already sits there.
    */
   async selectSeat(
@@ -149,11 +149,11 @@ export class SeatSelectionService {
     );
     await this.saveSeat(key, cabinId, input.seatNumber, userId);
 
-    // The booking may have expired or been cancelled while the seat was being
-    // saved. Its release listener runs after that commit, so either it already
-    // deleted this seat or we see the new status here and delete it ourselves.
+    // The booking may expire or be cancelled while the seat is being saved.
+    // Its release listener may have run already; recheck both status and the
+    // hold deadline so an overdue hold cannot keep an assignment.
     const latest = await this.registry.get().getSeatable(bookingId, userId);
-    if (!SEATABLE_STATUSES.includes(latest.status)) {
+    if (!isSeatable(latest)) {
       await this.assignments.deleteOne(key).exec();
       throw notSeatable();
     }
@@ -280,13 +280,22 @@ export class SeatSelectionService {
 }
 
 function assertSeatable(booking: SeatableBooking): void {
-  if (!SEATABLE_STATUSES.includes(booking.status)) throw notSeatable();
+  if (!isSeatable(booking)) throw notSeatable();
+}
+
+function isSeatable(booking: SeatableBooking): boolean {
+  return (
+    SEATABLE_STATUSES.includes(booking.status) &&
+    (booking.status !== 'pending_payment' ||
+      booking.holdExpiresAt.getTime() > Date.now())
+  );
 }
 
 function notSeatable(): ConflictException {
   return new ConflictException({
     code: ErrorCode.InvalidStatusTransition,
-    message: 'Seats can only be chosen on a pending or confirmed booking',
+    message:
+      'Seats can only be chosen on an unexpired pending or confirmed booking',
   });
 }
 

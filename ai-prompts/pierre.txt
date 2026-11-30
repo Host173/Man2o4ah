@@ -1869,3 +1869,16 @@ In G5, `\|` is a shell pipe; type it as `|`.
 How the output was used:
 Added pdf-fonts.spec.ts, scripts/fonts/subset-cjk-font.py, the subset NotoSansCJKsc.otf and updated fonts/SOURCES.txt in fix/ITN-28-cjk-font-subset; committed test afcaa08 and fix 5280850.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-28
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Added failing production-wiring, ownership, deadline and concurrency regressions in test commit efa552e; repaired the real booking source, booking-owned routes and hold eligibility. Pierre relayed Kareem approval and authorized a separate model prerequisite; neither PR is merged by the agent.
+================================================

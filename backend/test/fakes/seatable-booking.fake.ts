@@ -5,13 +5,14 @@ import type {
   SeatableBookingSource,
   SeatableBookingStatus,
 } from '../../src/modules/flights/ports/seatable-booking.port.js';
+import type { PublicApi } from './public-api.js';
 
 /**
  * A working `SeatableBookingSource` (FLT-28): `set(userId, booking)`, then
  * `getSeatable` returns a copy to its owner and throws 404 NOT_FOUND to
  * anyone else. `setStatus` changes a stored booking's status.
  */
-export class FakeSeatableBooking implements SeatableBookingSource {
+export class FakeSeatableBooking implements PublicApi<SeatableBookingSource> {
   private readonly entries = new Map<
     string,
     { userId: string; booking: SeatableBooking }

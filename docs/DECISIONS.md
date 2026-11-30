@@ -151,7 +151,7 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 - **GitHub-hosted Actions** for now, with savings: run on pull requests and on merges to `develop`/`main` only; cancel superseded runs; path filters per app; cache npm and the MongoDB test binary.
 - **CI is ticket PLT-01** (branch `chore/PLT-01-ci-pipeline`). The single required status check is `ci-ok`, plus the PR checks (naming, commits, secrets).
 - **Plan B (PLT-02):** a self-hosted runner on an Azure VM, switched on by changing `runs-on`, if usage approaches the monthly minutes.
-- Required checks on `develop` and `main`: CI green + team leader approval. Tests need no secrets.
+- Required checks on `develop` and `main`: CI green + one approving review from another user with write access. Tests need no secrets.
 - Local habit: `npm run verify` runs the same checks before pushing.
 
 ## 14. CI quality gates (every PR to `develop`/`main`)
@@ -203,7 +203,7 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 3. Keep your branch current by **merging** `develop` into it (no rebase, so no force-push).
 4. Push your branch at least once a day; open a draft PR early if you like.
 5. Before marking a PR ready: `npm run verify` passes in every app you changed, the template is filled, the title has the ID.
-6. Kareem approves and merges. A PR needs CI green and his approval.
+6. Pierre is responsible for coordinating review and merging PRs into `develop`. A PR needs CI green and one approving review from another user with write access; authors cannot approve their own PRs. Kareem approved this transfer of merge responsibility on 30 Nov. This replaces the requirement for Kareem specifically to approve feature PRs; required reviews and CI checks are unchanged.
 7. Merge with a **merge commit** (not squash), to keep TDD order and authorship in history.
 8. Delete the branch after the merge.
 9. If B needs A's code, wait for A's merge; if B only needs A's interface, start now against a fake.

@@ -1869,3 +1869,39 @@ In G5, `\|` is a shell pipe; type it as `|`.
 How the output was used:
 Added pdf-fonts.spec.ts, scripts/fonts/subset-cjk-font.py, the subset NotoSansCJKsc.otf and updated fonts/SOURCES.txt in fix/ITN-28-cjk-font-subset; committed test afcaa08 and fix 5280850.
 ================================================
+================================================
+Date: 2026-11-30
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-01
+
+Prompt:
+make me only the pr reviewr
+
+How the output was used:
+Added .github/CODEOWNERS to automatically request only pierreofficial on future eligible PRs and documented the routing decision in docs/DECISIONS.md; confirmed admin permissions and passed git diff --check; application code, existing requests and branch protection are unchanged.
+================================================
+================================================
+Date: 2026-11-30
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-01
+
+Prompt:
+true
+
+How the output was used:
+Confirmed Kareem's approval to make pierreofficial the only automatically requested human reviewer, without enabling self-approval.
+================================================
+================================================
+Date: 2026-11-30
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-01
+
+Prompt:
+true
+
+How the output was used:
+Authorized committing and pushing a separate review-routing branch and opening a PR into develop; approval rules and existing PR requests remain unchanged.
+================================================

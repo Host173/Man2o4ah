@@ -210,6 +210,7 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 10. Agents never push, open PRs, force-push, or touch `develop`/`main` unless the member explicitly asks; never commit `.env` files.
 11. Releases: at each milestone Kareem merges `develop` → `main` and tags `m1` / `m2`.
 12. **Setup phase works from `main`.** Just before the tickets start, Kareem fast-forwards `develop` to `main`, makes `develop` the default branch, and protects `develop` and `main`. From then on, all work branches from `develop`.
+13. Automatic human review requests go only to `@pierreofficial` through `.github/CODEOWNERS` on the PR's base branch. Existing review requests, required approvals and merge permissions are unchanged. GitHub does not request the PR author's own review.
 
 ## 19. Tickets (M1, backend)
 

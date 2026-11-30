@@ -55,6 +55,11 @@ const EXPECTED: Record<string, ExpectedIndex[]> = {
     { key: { airlineId: 1, departureAt: 1 } },
     { key: { status: 1, departureAt: 1 } },
   ],
+  flight_seat_assignments: [
+    { key: { flightId: 1, cabinId: 1, seatNumber: 1 }, unique: true },
+    { key: { flightId: 1, bookingId: 1, passengerId: 1 }, unique: true },
+    { key: { bookingId: 1 } },
+  ],
   // 3.4 flight-bookings
   flight_bookings: [
     { key: { reference: 1 }, unique: true, partial: REFERENCE_PARTIAL },
@@ -193,11 +198,11 @@ describe('indexes match docs/database/data-model.md', () => {
     await db.stop();
   }, HOOK_TIMEOUT);
 
-  it('covers exactly the 29 collections of the data model', () => {
+  it('covers exactly the 30 collections of the data model', () => {
     expect(Object.keys(ALL_SCHEMAS).sort()).toEqual(
       Object.keys(EXPECTED).sort(),
     );
-    expect(Object.keys(EXPECTED)).toHaveLength(29);
+    expect(Object.keys(EXPECTED)).toHaveLength(30);
   });
 
   it.each(Object.keys(EXPECTED))(

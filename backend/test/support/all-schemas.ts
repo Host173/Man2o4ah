@@ -9,6 +9,7 @@ import { PostImageCleanupSchema } from '../../src/modules/blog/schemas/post-imag
 import { FlightBookingSchema } from '../../src/modules/flight-bookings/schemas/flight-booking.schema.js';
 import { AirlineSchema } from '../../src/modules/flights/schemas/airline.schema.js';
 import { FlightSchema } from '../../src/modules/flights/schemas/flight.schema.js';
+import { SeatAssignmentSchema } from '../../src/modules/flights/schemas/seat-assignment.schema.js';
 import { ExchangeRateSchema } from '../../src/modules/fx/schemas/exchange-rate.schema.js';
 import { HotelReservationSchema } from '../../src/modules/hotel-bookings/schemas/hotel-reservation.schema.js';
 import { ReviewSchema } from '../../src/modules/hotel-bookings/schemas/review.schema.js';
@@ -29,7 +30,7 @@ import { CitySchema } from '../../src/modules/reference-data/schemas/city.schema
 import { CountrySchema } from '../../src/modules/reference-data/schemas/country.schema.js';
 import { CurrencySchema } from '../../src/modules/reference-data/schemas/currency.schema.js';
 
-/** The 29 collections of data-model §2, each with its Mongoose schema. */
+/** The 30 collections of data-model §2, each with its Mongoose schema. */
 export const ALL_SCHEMAS: Record<string, Schema> = {
   countries: CountrySchema,
   cities: CitySchema,
@@ -40,6 +41,7 @@ export const ALL_SCHEMAS: Record<string, Schema> = {
   sessions: SessionSchema,
   airlines: AirlineSchema,
   flights: FlightSchema,
+  flight_seat_assignments: SeatAssignmentSchema,
   flight_bookings: FlightBookingSchema,
   hotels: HotelSchema,
   rooms: RoomSchema,

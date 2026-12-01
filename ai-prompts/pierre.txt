@@ -2195,3 +2195,27 @@ resolve in 318
 How the output was used:
 Merged the latest origin/develop into PR #318's isolated branch; resolved only the prompt-log conflict by retaining all upstream history and the prior BE-01 entry unchanged. Imported the already-merged design document without edits; application code remains unchanged.
 ================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-28
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Prepared the separate FLT-28 seat-model prerequisite for #325 from latest develop, including the schema, source contract/fake, model documentation, diagrams and index/concurrency tests; test commit 97aa3b4 precedes implementation. Pierre relayed Kareem approval and explicitly authorized creating this prerequisite PR, without merging it or #319.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-28
+
+Prompt:
+fix in 327
+
+How the output was used:
+Merged the latest origin/develop into PR #327's isolated model branch; resolved only the prompt-log conflict by preserving the complete upstream history and prior FLT-28 prerequisite entry. Retained all incoming admin-provider changes and the existing seat-model schema, contract, diagrams and tests.
+================================================

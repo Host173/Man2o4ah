@@ -2135,3 +2135,39 @@ publish=Create the revert PR and merge normally if protections allow, reopen_iss
 How the output was used:
 Authorized publishing the revert PR and attempting a normal protected merge after successful validation, without bypassing required approvals or checks; reopened #99 after confirming #184 automatically closed it.
 ================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Added DESIGN.md with #317 provenance for GEN-17 issue #323 and appended ai-prompts/pierre.txt; committed the replacement documentation proposal.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+approval='Kareem approves the proposed CSS Modules/variables, fonts and lucide-react stack'; display='make the suitable'; page_title='make the suitable'; icons='Not decided'
+
+How the output was used:
+Updated DESIGN.md with relayed stack approval, delegated 32/36 mobile typography and icon-organization implementation follow-up; appended ai-prompts/pierre.txt and committed the documentation decisions.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+solve conflict in 324
+
+How the output was used:
+Merged the latest origin/develop into PR #324's isolated design branch; resolved only the prompt-log conflict by preserving develop's complete history and appending both existing design entries unchanged. DESIGN.md and all application code remain unchanged.
+================================================

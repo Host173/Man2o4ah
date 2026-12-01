@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { Logger } from '@nestjs/common';
 import type { Model } from 'mongoose';
 import { vi } from 'vitest';
 import { ErrorCode } from '../../../common/errors/error-codes.js';
@@ -11,6 +12,7 @@ import { SmtpMailer } from '../../notifications/smtp-mailer.js';
 import type { EmailMessage } from '../../notifications/smtp-mailer.js';
 import { PasswordResetToken } from '../schemas/password-reset-token.schema.js';
 import { User, UserRole, UserStatus } from '../schemas/user.schema.js';
+import { AuthController } from './auth.controller.js';
 
 const FORGOT = '/api/auth/forgot-password';
 const RESET = '/api/auth/reset-password';
@@ -42,6 +44,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   /** A logged-in account whose password really is OLD (low cost: tests only). */
@@ -88,6 +91,71 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
   };
 
   describe('POST /api/auth/forgot-password', () => {
+    it('acknowledges at the real controller boundary before account-dependent persistence', async () => {
+      const u = await account();
+      const writing = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const mailed = Promise.withResolvers<void>();
+      send.mockImplementationOnce(async () => mailed.resolve());
+      const update = tokens.collection.updateOne.bind(tokens.collection);
+      vi.spyOn(tokens.collection, 'updateOne').mockImplementationOnce(
+        async (...args) => {
+          writing.resolve();
+          await release.promise;
+          return update(...args);
+        },
+      );
+      const acknowledgement = t.moduleRef
+        .get(AuthController)
+        .forgotPassword({ email: u.email });
+
+      try {
+        expect(
+          await Promise.race([
+            acknowledgement.then(() => 'acknowledged'),
+            writing.promise.then(() => 'waiting for token persistence'),
+          ]),
+        ).toBe('acknowledged');
+      } finally {
+        release.resolve();
+        await acknowledgement;
+        await mailed.promise;
+      }
+    });
+
+    it.each(['lookup', 'persistence'] as const)(
+      'answers 204 and privately logs a downstream %s failure',
+      async (stage) => {
+        const u = await account();
+        const warned = Promise.withResolvers<void>();
+        const warn = vi
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => warned.resolve());
+        const sensitive = `${u.email} secret-reset-token database-detail`;
+        if (stage === 'lookup') {
+          vi.spyOn(users.collection, 'findOne').mockRejectedValueOnce(
+            new Error(sensitive),
+          );
+        } else {
+          vi.spyOn(tokens.collection, 'updateOne').mockRejectedValueOnce(
+            new Error(sensitive),
+          );
+        }
+
+        const response = await t.http().post(FORGOT).send({ email: u.email });
+
+        expect(response.status).toBe(204);
+        await warned.promise;
+        expect(warn).toHaveBeenCalledTimes(1);
+        const logged = JSON.stringify(warn.mock.calls);
+        expect(logged).not.toContain(u.email);
+        expect(logged).not.toContain('secret-reset-token');
+        expect(logged).not.toContain('database-detail');
+        expect(send).not.toHaveBeenCalled();
+        expect(await tokens.countDocuments()).toBe(0);
+      },
+    );
+
     it('204 without logging in; emails a reset link to the account', async () => {
       const u = await account();
 

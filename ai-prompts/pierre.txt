@@ -1342,6 +1342,18 @@ Added test-first password-session fixes, cookie revocation and Swagger evidence 
 Date: 2026-11-20
 Student: Pierre
 Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+implement htl-26 then make pr
+
+How the output was used:
+Created isolated feature/HTL-26-reply-reviews branch from origin/develop; checked requirement, ownership and review schema; blocked on an approved reply data model; no application code changed or commit created.
+================================================
+================================================
+Date: 2026-11-20
+Student: Pierre
+Tool: Copilot SDK in VS Code
 Related Requirement: GEN-10
 
 Prompt:
@@ -1549,6 +1561,18 @@ Implemented owner-approved ITN-16 transport-cost CRUD, DTO validation and API/fa
 Date: 2026-11-20
 Student: Pierre
 Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+Aya/Kareem has approved me implementing HTL-26
+
+How the output was used:
+Recorded owner agreement and checked the merged review contract; no application code changed.
+================================================
+================================================
+Date: 2026-11-20
+Student: Pierre
+Tool: Copilot SDK in VS Code
 Related Requirement: HTL-21
 
 Prompt:
@@ -1556,6 +1580,18 @@ implement htl21 and make pr then make the self reviewn instructions that exsist 
 
 How the output was used:
 Added hotel cancellation endpoints, service, refund tiers and DTOs with unit, integration and API tests; failing tests committed as 1a1d991 before implementation.
+================================================
+================================================
+Date: 2026-11-20
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+approvedDesign=i dont undesrtand anything, modelPrApproval=true
+
+How the output was used:
+Recorded approval for a separate data-model PR; stopped because the reply storage design is still undecided; no application code or PR created.
 ================================================
 ================================================
 Date: 2026-11-20
@@ -1573,6 +1609,18 @@ Authorized hotel-bookings changes with Aya's agreement and created the isolated 
 Date: 2026-11-20
 Student: Pierre
 Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+continue he approved
+
+How the output was used:
+Prepared the approved review-reply schema prerequisite, data model, diagrams and focused schema/index tests for a separate HTL-26 PR.
+================================================
+================================================
+Date: 2026-11-20
+Student: Pierre
+Tool: Copilot SDK in VS Code
 Related Requirement: HTL-22
 
 Prompt:
@@ -1580,6 +1628,18 @@ implement htl22 and after you fifnish make a self review according to the md fil
 
 How the output was used:
 Added hotel moderator DTOs, service, controller, module wiring and integration/API tests; self-reviewed against the project rules; feat(hotel-bookings): add hotel moderator views (HTL-22).
+================================================
+================================================
+Date: 2026-11-20
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+Kareem approved the exact proposal above
+
+How the output was used:
+Recorded approval for one moderator reply per review, at most 1000 characters, replaced on resubmission, restricted to that hotel's moderator and inaccessible when the review is hidden.
 ================================================
 ================================================
 Date: 2026-11-20
@@ -1869,6 +1929,30 @@ In G5, `\|` is a shell pipe; type it as `|`.
 How the output was used:
 Added pdf-fonts.spec.ts, scripts/fonts/subset-cjk-font.py, the subset NotoSansCJKsc.otf and updated fonts/SOURCES.txt in fix/ITN-28-cjk-font-subset; committed test afcaa08 and fix 5280850.
 ================================================
+================================================
+Date: 2026-11-30
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+fix the conflict in htl 26
+
+How the output was used:
+Merged origin/develop into the isolated HTL-26 worktree and resolved ai-prompts/pierre.txt without deleting either history; 54 focused schema/index tests and backend npm run verify passed (3463 tests, 48 E2E tests and build); prepared the merge for the approved commit and push.
+================================================
+================================================
+Date: 2026-11-30
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+true
+
+How the output was used:
+Authorized committing and pushing the verified HTL-26 conflict resolution to update PR #184 without merging the PR into develop.
+================================================
 
 ================================================
 Date: 2026-11-20
@@ -2019,6 +2103,126 @@ GEN-01-B validation follow-up (2026-11-21): backend npm run verify passed all 34
 Date: 2026-12-01
 Student: Pierre
 Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Reviewed every PR #184 comment and review, retained the approved storage-only scope, and merged origin/develop into the isolated HTL-26 branch while preserving both append-only prompt histories; validated the schema/index regressions and backend verification before updating the existing PR.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+undo the merge
+
+How the output was used:
+Prepared an isolated mainline revert of PR #184 merge 2fb01c9, restoring the pre-merge review schema, feature-specific tests, data model and diagrams while preserving all prompt history; created rollback issue #328 and reopened feature issue #99 with confirmation. Validation and protected revert-PR publication are in progress.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+publish=Create the revert PR and merge normally if protections allow, reopen_issue=true
+
+How the output was used:
+Authorized publishing the revert PR and attempting a normal protected merge after successful validation, without bypassing required approvals or checks; reopened #99 after confirming #184 automatically closed it.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Added DESIGN.md with #317 provenance for GEN-17 issue #323 and appended ai-prompts/pierre.txt; committed the replacement documentation proposal.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+approval='Kareem approves the proposed CSS Modules/variables, fonts and lucide-react stack'; display='make the suitable'; page_title='make the suitable'; icons='Not decided'
+
+How the output was used:
+Updated DESIGN.md with relayed stack approval, delegated 32/36 mobile typography and icon-organization implementation follow-up; appended ai-prompts/pierre.txt and committed the documentation decisions.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+solve conflict in 324
+
+How the output was used:
+Merged the latest origin/develop into PR #324's isolated design branch; resolved only the prompt-log conflict by preserving develop's complete history and appending both existing design entries unchanged. DESIGN.md and all application code remain unchanged.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BE-01
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Updated PR #318's description to record the confirmed affected-owner agreement; appended ai-prompts/pierre.txt in the BE-01 review-follow-up commit; no application files changed.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BE-01
+
+Prompt:
+resolve in 318
+
+How the output was used:
+Merged the latest origin/develop into PR #318's isolated branch; resolved only the prompt-log conflict by retaining all upstream history and the prior BE-01 entry unchanged. Imported the already-merged design document without edits; application code remains unchanged.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-28
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Prepared the separate FLT-28 seat-model prerequisite for #325 from latest develop, including the schema, source contract/fake, model documentation, diagrams and index/concurrency tests; test commit 97aa3b4 precedes implementation. Pierre relayed Kareem approval and explicitly authorized creating this prerequisite PR, without merging it or #319.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-28
+
+Prompt:
+fix in 327
+
+How the output was used:
+Merged the latest origin/develop into PR #327's isolated model branch; resolved only the prompt-log conflict by preserving the complete upstream history and prior FLT-28 prerequisite entry. Retained all incoming admin-provider changes and the existing seat-model schema, contract, diagrams and tests.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
 Related Requirement: FLT-28
 
 Prompt:
@@ -2026,4 +2230,16 @@ read the comment on every opend pr and if these bugs is real issues fix them and
 
 How the output was used:
 Added failing production-wiring, ownership, deadline and concurrency regressions in test commit efa552e; repaired the real booking source, booking-owned routes and hold eligibility. Pierre relayed Kareem approval and authorized a separate model prerequisite; neither PR is merged by the agent.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-28
+
+Prompt:
+solve in 319
+
+How the output was used:
+Merged the latest origin/develop, including the merged #327 prerequisite, into PR #319's isolated branch; resolved the prompt-log conflict by retaining all upstream history and the prior feature entry. Preserved the seat-selection implementation and incoming provider/model changes for validation without merging the PR itself.
 ================================================

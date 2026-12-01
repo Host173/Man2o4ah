@@ -56,6 +56,8 @@ export function safeNext(value: string | null | undefined): string | null {
     return null;
   }
   if (url.origin !== 'http://x') return null;
+  // `/..//evil.com` normalises to `//evil.com`: unsafe for any consumer that normalises first.
+  if (url.pathname.startsWith('//')) return null;
   const pathname =
     url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : url.pathname;
   if (AUTH_PAGES.has(pathname)) return null;

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { isPublicPath } from '../lib/routes';
 
-// Rule: every page.tsx that is not public must call requireUser( or requireRole( (frontend.md §5).
+// Rule: every page.(tsx|ts|jsx|js) that is not public must call requireUser( or requireRole( (frontend.md §5).
 
 type PageFile = { file: string; source: string };
 
@@ -30,7 +30,7 @@ const APP_DIR = fileURLToPath(new URL('.', import.meta.url));
 
 function appPages(): PageFile[] {
   return readdirSync(APP_DIR, { recursive: true, encoding: 'utf8' })
-    .filter((f) => f.split(sep).at(-1) === 'page.tsx')
+    .filter((f) => /^page\.[jt]sx?$/.test(f.split(sep).at(-1) ?? ''))
     .map((f) => ({
       file: relative(APP_DIR, join(APP_DIR, f)).split(sep).join('/'),
       source: readFileSync(join(APP_DIR, f), 'utf8'),

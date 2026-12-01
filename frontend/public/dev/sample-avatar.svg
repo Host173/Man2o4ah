@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <!-- Abstract avatar placeholder drawn for the component preview (no photograph). -->
+  <rect width="80" height="80" fill="#3a4770"/>
+  <circle cx="40" cy="31" r="15" fill="#cfd5e6"/>
+  <path d="M12 80 C14 58 26 50 40 50 C54 50 66 58 68 80 Z" fill="#cfd5e6"/>
+</svg>

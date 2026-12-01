@@ -1,0 +1,179 @@
+.page {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-5) var(--space-16);
+}
+
+@media (min-width: 640px) {
+  .page {
+    padding: var(--space-10) var(--space-8) var(--space-16);
+  }
+}
+
+.intro {
+  max-width: 68ch;
+  margin: var(--space-3) 0 var(--space-6);
+  color: var(--color-ink-soft);
+}
+
+.toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-navy-700);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-12);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-line);
+  scroll-margin-top: var(--space-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  margin: 0;
+  color: var(--color-ink-mute);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.narrow {
+  max-width: 360px;
+}
+
+.darkStrip {
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--color-navy-800);
+}
+
+.darkStrip .groupTitle {
+  color: var(--color-on-dark-mute);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 0 var(--space-5);
+}
+
+.skeletons {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: var(--space-5);
+  max-width: 640px;
+}
+
+.twoUp {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-5);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-4);
+}
+
+.typeList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.typeRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.typeRow code {
+  color: var(--color-ink-mute);
+}
+
+.typeRow p {
+  margin: 0;
+}
+
+.numbers {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.panel {
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+}
+
+.preview {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+.dark {
+  padding: var(--space-8) var(--space-5);
+  border-top: 0;
+  border-radius: var(--radius-screen);
+  background: var(--color-navy-800);
+  color: var(--color-on-dark);
+}
+
+.dark .groupTitle {
+  color: var(--color-on-dark-mute);
+}
+
+.dark .cards {
+  max-width: 260px;
+}

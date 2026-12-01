@@ -1,0 +1,108 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.block {
+  width: 100%;
+}
+
+.inline {
+  display: inline-flex;
+  width: auto;
+}
+
+.label {
+  color: var(--color-ink);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-ink-mute);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-600);
+}
+
+/* The 40px box is drawn by the wrapper; the transparent select inside it is 44px tall (hit area). */
+.control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  transition:
+    border-color var(--duration-fast) ease-out,
+    background-color var(--duration-fast) ease-out;
+}
+
+.control:hover {
+  border-color: var(--color-line-strong);
+}
+
+.control:has(.select:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.control[data-invalid] {
+  border-color: var(--color-danger-600);
+}
+
+.control:has(.select:disabled) {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-line);
+  color: var(--color-ink-mute);
+}
+
+.inlineLabel {
+  flex: none;
+  padding-left: var(--space-4);
+  color: var(--color-ink-mute);
+  cursor: pointer;
+}
+
+.select {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: -2px 0;
+  padding: 0 calc(var(--space-4) + 16px + var(--space-2)) 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  appearance: none;
+  cursor: pointer;
+}
+
+.inline .select {
+  padding-left: var(--space-1);
+  font-weight: 600;
+}
+
+/* The wrapper draws the focus ring (see `.control:has(...)`). */
+.select:focus-visible {
+  outline: none;
+}
+
+.select:disabled {
+  cursor: not-allowed;
+}
+
+.chevron {
+  position: absolute;
+  right: var(--space-4);
+  display: inline-flex;
+  pointer-events: none;
+}

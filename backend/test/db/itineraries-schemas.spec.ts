@@ -108,6 +108,63 @@ describe('itineraries schemas', () => {
     expect(itineraries.collection.collectionName).toBe('itineraries');
   });
 
+  it('persists booking snapshots and detached clone costs with their own IDs (ITN-27)', async () => {
+    const bookingId = new Types.ObjectId();
+    const created = await itineraries.create(
+      itineraryDoc({
+        days: [
+          dayDoc({
+            bookings: [
+              {
+                bookingType: 'flight',
+                bookingId,
+                amountMinor: 12345,
+                currency: 'USD',
+              },
+              { bookingType: 'hotel', amountMinor: 20000, currency: 'USD' },
+            ],
+          }),
+        ],
+      }),
+    );
+    const saved = await itineraries.collection.findOne({ _id: created._id });
+    expect(saved!.days[0].bookings[0]).toEqual({
+      _id: expect.any(Types.ObjectId),
+      bookingId,
+      bookingType: 'flight',
+      amountMinor: 12345,
+      currency: 'USD',
+    });
+    expect(saved!.days[0].bookings[1]).not.toHaveProperty('bookingId');
+  });
+
+  it.each([
+    { bookingType: 'train' },
+    { amountMinor: -1 },
+    { amountMinor: 1.5 },
+    { currency: undefined },
+    { bookingId: 'bad' },
+  ])('rejects invalid booking snapshot fields %j (ITN-27)', async (invalid) => {
+    await expect(
+      new itineraries(
+        itineraryDoc({
+          days: [
+            dayDoc({
+              bookings: [
+                {
+                  bookingType: 'hotel',
+                  amountMinor: 20000,
+                  currency: 'USD',
+                  ...invalid,
+                },
+              ],
+            }),
+          ],
+        }),
+      ).validate(),
+    ).rejects.toThrow();
+  });
+
   it('saves a valid itinerary with its defaults', async () => {
     const itinerary = await itineraries.create(
       itineraryDoc({ days: undefined, dayCount: 0, cityIds: [] }),

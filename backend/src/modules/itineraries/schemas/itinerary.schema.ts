@@ -12,6 +12,8 @@ import {
   uniqueValuesValidator,
 } from '../../../common/database/validators.js';
 import { dateOnlyValidator } from '../../../common/dates/date-only.js';
+import { BookingType } from '../../../common/database/booking-type.js';
+import { MAX_BOOKING_TOTAL_MINOR } from '../../../common/money/money.js';
 
 export const ItineraryVisibility = {
   PRIVATE: 'private',
@@ -116,6 +118,32 @@ export class BudgetEntry {
 
 export const BudgetEntrySchema = SchemaFactory.createForClass(BudgetEntry);
 
+/** ITN-27: immutable booking cost; clones retain the cost without the private booking ID. */
+@Schema()
+export class BookingCost {
+  _id!: Types.ObjectId;
+
+  @Prop({ type: String, required: true, enum: Object.values(BookingType) })
+  bookingType!: BookingType;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId })
+  bookingId?: Types.ObjectId;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 0,
+    max: MAX_BOOKING_TOTAL_MINOR,
+    validate: integerValidator,
+  })
+  amountMinor!: number;
+
+  @Prop({ type: String, required: true })
+  currency!: string;
+}
+
+export const BookingCostSchema = SchemaFactory.createForClass(BookingCost);
+
 /** Day number (index + 1) and date (startDate + index) are never stored. Keeps its own _id. */
 @Schema()
 export class Day {
@@ -142,6 +170,10 @@ export class Day {
 
   @Prop({ type: [BudgetEntrySchema], default: [] })
   budgetEntries!: BudgetEntry[];
+
+  // Keep old days byte-compatible with the service's full-day concurrency filters.
+  @Prop({ type: [BookingCostSchema], default: undefined })
+  bookings?: BookingCost[];
 }
 
 export const DaySchema = SchemaFactory.createForClass(Day);

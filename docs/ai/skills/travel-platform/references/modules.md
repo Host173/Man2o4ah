@@ -79,8 +79,8 @@ backend/seed-data/        course CSVs (never edit)
 | flights | reference-data, storage |
 | hotels | reference-data, storage |
 | payments | — (uses the `PayableBooking` port) |
-| flight-bookings | flights, payments, accounts (registers `ActiveBookingsCheck`) |
-| hotel-bookings | hotels, payments, accounts (registers `ActiveBookingsCheck`) |
+| flight-bookings | flights, payments, accounts (registers `ActiveBookingsCheck`), itineraries (booking-source port only, ITN-27) |
+| hotel-bookings | hotels, payments, accounts (registers `ActiveBookingsCheck`), itineraries (booking-source port only, ITN-27) |
 | itineraries | reference-data, fx, flights, hotels, accounts, storage |
 | blog | accounts, itineraries, storage |
 | moderation | — (uses the `ReportableContent` port) |
@@ -100,6 +100,7 @@ When a lower module needs something from a higher one, the lower module owns an 
 | `ActiveBookingsCheck` (accounts) | flight-bookings, hotel-bookings | `hasUpcomingConfirmed(userId)` |
 | `SeatableBookingSource` (flights, FLT-28) | flight-bookings | `getSeatable(bookingId, userId)` returns owned plain views including `holdExpiresAt`; 404 for another owner |
 | `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` -> `{ userId, email }` or null; `getVerificationLink(userId, requestId)` -> current URL or null (ACC-02); via `EmailRecipientRegistry` |
+| `ItineraryBookingSource` (itineraries, ITN-27) | flight-bookings, hotel-bookings | `getBooking(bookingId, userId)` -> `{ status, amountMinor, currency }`; 404 for missing/non-owned bookings; register in `ItineraryBookingRegistry` via the port-only submodule |
 
 Ports are registered with injection tokens defined in the owning module; implementers provide them. Until the implementer exists, the owner tests against a fake.
 

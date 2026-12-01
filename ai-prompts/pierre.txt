@@ -2403,3 +2403,68 @@ Prompt:
 How the output was used:
 Merged develop 7211d10 into PR #331 in its isolated worktree; combined docs/DECISIONS.md and docs/database/class-diagrams.md, preserved all complete ai-prompts/pierre.txt entries, included the incoming FavouritesModule in backend/test/openapi/export-openapi.openapi-spec.ts, and regenerated docs/api/openapi.json.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: INV-02
+
+Prompt:
+make itn-27
+
+How the output was used:
+Checked ITN-27 and module ownership; stopped for the itinerary owner's approval. No application changes or commits in that turn; original worktree preserved.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+approved continue
+
+How the output was used:
+Implemented backend booking links, snapshotted day budgets, duplicate/ownership/status checks, private/public/clone handling and PDF costs in an isolated branch from origin/develop; updated fakes, schemas, model/diagram/contract docs and the scoped OpenAPI snapshot. Failing tests committed first as e5821e6. All 454 targeted regressions, OpenAPI export and backend npm run verify passed (3699 tests, 48 E2E tests, per-service coverage, format, lint, typecheck and build); no push or PR.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+Approve this design and affected-owner/shared-model changes
+
+How the output was used:
+Recorded the approved itinerary-owned booking-source registry, booking-module adapters and frozen-model extension in docs/DECISIONS.md and docs/database/data-model.md; implemented one full historical cost snapshot per booking per itinerary, public booking-ID redaction and detached clone costs.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+make a pr
+
+How the output was used:
+Reviewed the repository PR template and ITN-27 changes, merged the latest origin/develop while preserving all prompt entries, reran backend verification and prepared publication of feature/ITN-27-booking-links as a pull request targeting develop.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+333 has conflicts
+
+How the output was used:
+Merged develop into PR #333, preserving both histories in ai-prompts/pierre.txt, both approved contracts in docs/DECISIONS.md, references/modules.md and docs/database/data-model.md, and regenerated docs/api/openapi.json.
+================================================

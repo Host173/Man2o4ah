@@ -197,7 +197,19 @@ export class FakeItinerariesService implements PublicApi<ItinerariesService> {
       dayCount: detail.dayCount,
       cityIds: [...new Set(detail.days.map((day) => day.cityId))].sort(),
       updatedAt: detail.updatedAt,
-      days: detail.days,
+      days: detail.days.map((day) => ({
+        ...day,
+        ...(day.bookings?.length
+          ? {
+              bookings: day.bookings.map((booking) => ({
+                _id: booking._id,
+                bookingType: booking.bookingType,
+                amountMinor: booking.amountMinor,
+                currency: booking.currency,
+              })),
+            }
+          : {}),
+      })),
       cityGroups: detail.cityGroups,
       transportCosts: detail.transportCosts,
       ...(detail.clonedFrom ? { clonedFrom: detail.clonedFrom } : {}),
@@ -291,6 +303,16 @@ export class FakeItinerariesService implements PublicApi<ItinerariesService> {
           ...structuredClone(entry),
           _id: (this.nextId++).toString(16).padStart(24, '0'),
         })),
+        ...(day.bookings?.length
+          ? {
+              bookings: day.bookings.map((booking) => ({
+                _id: (this.nextId++).toString(16).padStart(24, '0'),
+                bookingType: booking.bookingType,
+                amountMinor: booking.amountMinor,
+                currency: booking.currency,
+              })),
+            }
+          : {}),
       };
     });
 
@@ -951,6 +973,7 @@ export class FakeItinerariesService implements PublicApi<ItinerariesService> {
         cityId: day.cityId,
         budgetEntries: day.budgetEntries,
         activities: day.activities,
+        bookings: day.bookings,
       })),
       transportCosts: itinerary.transportCosts.map((cost) => ({
         dayId: cost.dayId,

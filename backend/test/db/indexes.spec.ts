@@ -126,7 +126,7 @@ const EXPECTED: Record<string, ExpectedIndex[]> = {
   ],
   policy_acceptances: [{ key: { bookingType: 1, bookingId: 1 }, unique: true }],
   stripe_webhook_events: [{ key: { receivedAt: 1 }, ttl: THIRTY_DAYS }],
-  // 3.8 itineraries
+  // 3.8 itineraries: ITN-27 deduplicates within one document atomically, not with a multikey unique index.
   itineraries: [
     { key: { ownerId: 1, updatedAt: -1 } },
     {

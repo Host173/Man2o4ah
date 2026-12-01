@@ -3,7 +3,7 @@
 Decisions the team has agreed on. Don't change a locked decision without the team leader (Kareem).
 If a question isn't answered here and can't be decided alone, don't assume: ask the team leader.
 
-Last updated: 2026-12-01 (ACC-02 email verification; BON-02 owner agreement and same-PR model exception)
+Last updated: 2026-12-01 (itinerary booking links; ACC-02 email verification; BON-02 owner agreement and same-PR model exception)
 
 ---
 
@@ -39,6 +39,8 @@ Infrastructure (not domain modules):
 - **common:** shared guards (roles, ownership), error filter, pagination helper, decorators. No business logic.
 
 ## 3. Module rules
+
+- **Itinerary booking links (ITN-27, 1 Dec):** Pierre confirmed affected-owner and frozen-model/shared-contract approval for this backend feature. Itineraries owns a booking-source registry; flight-bookings and hotel-bookings register adapters through a port-only submodule, with no reverse imports. An owned confirmed/completed booking links once per itinerary to one chosen day; duplicate links are 409. Its full server-read total/currency is snapshotted there (hotel: accommodation; flight: intercity transport). Only budget display converts the amount; later booking changes/cancellation/refunds do not rewrite the snapshot. Day deletion removes costs. Public responses hide booking IDs; clones retain detached cost snapshots with new IDs and no private booking references. See data model §3.8/§6.2.
 
 - **Email verification (ACC-02, 1 Dec):** Pierre confirmed Aisha/Aya's cross-package agreement and Kareem's approval of the frozen verification fields, auth contracts/error codes and Notifications integration in this feature. Only new guest registrations require verification; pre-existing and admin-created accounts retain booking access. Demo users registered through the guest API require verification too. Links are single-use, expire after 24 hours and are replaced by resend. Registration/resend and the delivery identity commit together; verification deliveries remain queued while SMTP is disabled. Accounts signs a domain-separated HMAC using the existing access secret and a random request UUID, and Notifications resolves the current link through its registered Accounts adapter when sending. No bearer link is stored. Both booking services check Accounts before any hold work. See data model §3.2/§3.12/§6.
 

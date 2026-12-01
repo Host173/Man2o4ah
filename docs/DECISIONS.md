@@ -3,7 +3,7 @@
 Decisions the team has agreed on. Don't change a locked decision without the team leader (Kareem).
 If a question isn't answered here and can't be decided alone, don't assume: ask the team leader.
 
-Last updated: 2026-12-01 (seat-selection model prerequisite)
+Last updated: 2026-12-01 (BON-02 owner agreement and same-PR model exception)
 
 ---
 
@@ -32,6 +32,7 @@ Last updated: 2026-12-01 (seat-selection model prerequisite)
 | notifications | In-app notifications and SMTP email delivery, triggered by events | notifications, email_deliveries |
 | audit | Logs of important admin and moderation actions, triggered by events | audit logs |
 | admin | Admin endpoints; calls other modules' services | **no data** |
+| favourites | Saved hotels and public itineraries (BON-02; package 7) | favourites |
 
 Infrastructure (not domain modules):
 - **storage:** a NestJS module that validates and saves uploaded images (GEN-08). Owns no collection; modules store image references (`{ _id, key }`) on their own documents. Files are stored on the server's disk and served by URL (GEN-08). How uploads persist in the cloud deployment is open (deployment topic).
@@ -238,6 +239,12 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 - Flights owns `SeatableBookingSource`/its registry; flight-bookings supplies plain owned booking views including the existing `holdExpiresAt`. Pending deadlines are checked at point of use before and after a seat write; confirmed bookings are not rejected because their old hold deadline passed.
 - Booking-seat endpoints stay in flight-bookings, as already required by §3; the public flight seat map stays in flights. No cross-module model access or inventory-counter changes.
 - The prerequisite and #319 both require normal CI/review. Merge the prerequisite first; the agent must not merge either PR. Cabin-capacity cuts and the feature's seat-map size cap are not decided by this approval.
+
+## 22. Favourites owner agreement and model exception (BON-02)
+
+- On 2026-12-01, Pierre (Hotels owner/requester) relayed Mostafa's (Community & Admin) and Mokhtar's (Itineraries) agreement to the repairs in PR #330 and confirmed Kareem's exception permitting completion of the frozen-model artifacts in that same PR, rather than a separate prerequisite. The requester's exact confirmation was: "Owner agreement and Kareem's same-PR model exception are confirmed; fix and record them". This records requester-relayed confirmation, not direct owner GitHub reviews or permission to merge.
+- The scope is the existing favourites collection and its two declared indexes, the missing schema/index regression registration and diagrams, and the existing plain-view `HotelsService.getPublicViewsByIds` / `ItinerariesService.getPublicViewsByIds` contracts and aligned fakes/tests. Hotels remains Pierre's module, Itineraries remains Mokhtar's, and favourites belongs to Mostafa's package 7.
+- Favourites may call only Hotels and Itineraries services for public summaries; it never reads their collections. No new runtime behavior or unrelated model choices are authorized. PR #330 still requires normal CI and team-leader review.
 
 ## Open items to discuss
 

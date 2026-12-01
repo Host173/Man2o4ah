@@ -24,7 +24,7 @@ Each package is owned by one person, backend (M1) and pages (M2). You only chang
 | 4 | Hotels | hotels | see DECISIONS §11 |
 | 5 | Bookings | flight-bookings, hotel-bookings | see DECISIONS §11 |
 | 6 | Itineraries | itineraries | see DECISIONS §11 |
-| 7 | Community & Admin | blog, moderation, admin | see DECISIONS §11 |
+| 7 | Community & Admin | blog, moderation, admin, favourites (BON-02) | see DECISIONS §11, §22 |
 
 Needs that cross packages: use a fake of the other side until it's merged (`testing.md` §5). If you need a change inside someone else's module, ask them; never edit it yourself.
 
@@ -46,6 +46,7 @@ Needs that cross packages: use a fake of the other side until it's merged (`test
 | notifications | In-app and optional SMTP notifications (listens to events) | notifications, email_deliveries |
 | audit | Append-only admin action log (listens to events) | audit_logs |
 | admin | Admin endpoints; calls other modules' services | **none** |
+| favourites | Saved hotels and public itineraries (BON-02; DECISIONS §22) | favourites |
 | storage (infra) | Image upload validation, files on disk (GEN-08) | none |
 | `common` (infra) | Guards, decorators, error filter and codes, pagination, dates, money | none |
 
@@ -84,6 +85,7 @@ backend/seed-data/        course CSVs (never edit)
 | blog | accounts, itineraries, storage |
 | moderation | — (uses the `ReportableContent` port) |
 | admin | accounts, flights, hotels, flight-bookings, hotel-bookings, moderation, audit |
+| favourites | hotels, itineraries (BON-02; approved scope in DECISIONS §22) |
 
 No cycles. A module exports **only its service** (and its port implementations), never its models. If you need something from a module that isn't on your list, that's a design question for the team leader.
 

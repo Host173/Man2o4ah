@@ -33,7 +33,7 @@ Needs that cross packages: use a fake of the other side until it's merged (`test
 | Module | Purpose | Owns (collections) |
 |---|---|---|
 | reference-data | Course datasets, read-only | countries, cities, airports, attractions, currencies |
-| accounts | Register, login, lockout, sessions, profile, roles, moderator assignment | users, sessions |
+| accounts | Register, login, lockout, sessions, profile, roles, moderator assignment | users, sessions, password_reset_tokens |
 | flights | Airlines, policies, flights, cabins, seat inventory (`SeatInventory`), flight search and chosen seats | airlines, flights, flight_seat_assignments |
 | flight-bookings | Flight bookings, passengers, hold, confirm, cancel, e-ticket, moderator booking views | flight_bookings |
 | hotels | Hotels, rooms, availability, blocks, room-night inventory (`RoomNightInventory`), hotel search | hotels, rooms, room_nights |
@@ -74,7 +74,7 @@ backend/seed-data/        course CSVs (never edit)
 | Module | May import services of |
 |---|---|
 | reference-data, storage, notifications, audit | — |
-| accounts | reference-data, notifications (registers `EmailRecipientLookup`; queues ACC-02 through exported `EmailDeliveryService`) |
+| accounts | reference-data, notifications (registers `EmailRecipientLookup`; queues ACC-02 through exported `EmailDeliveryService`; sends ACC-07 through exported `SmtpMailer`, approved exception in DECISIONS §3) |
 | fx | reference-data |
 | flights | reference-data, storage |
 | hotels | reference-data, storage |

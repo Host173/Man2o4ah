@@ -1,4 +1,5 @@
 import type { Schema } from 'mongoose';
+import { PasswordResetTokenSchema } from '../../src/modules/accounts/schemas/password-reset-token.schema.js';
 import { SessionSchema } from '../../src/modules/accounts/schemas/session.schema.js';
 import { UserSchema } from '../../src/modules/accounts/schemas/user.schema.js';
 import { AuditLogSchema } from '../../src/modules/audit/schemas/audit-log.schema.js';
@@ -40,6 +41,7 @@ export const ALL_SCHEMAS: Record<string, Schema> = {
   currencies: CurrencySchema,
   users: UserSchema,
   sessions: SessionSchema,
+  password_reset_tokens: PasswordResetTokenSchema,
   airlines: AirlineSchema,
   flights: FlightSchema,
   flight_seat_assignments: SeatAssignmentSchema,

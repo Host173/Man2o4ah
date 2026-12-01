@@ -37,6 +37,12 @@ const EXPECTED: Record<string, ExpectedIndex[]> = {
   ],
   // expiresAt is capped at absoluteExpiresAt, so one TTL index still suffices.
   sessions: [{ key: { userId: 1 } }, { key: { expiresAt: 1 }, ttl: 0 }],
+  // ACC-07: one reset token per account; the TTL index removes expired ones.
+  password_reset_tokens: [
+    { key: { userId: 1 }, unique: true },
+    { key: { tokenHash: 1 }, unique: true },
+    { key: { expiresAt: 1 }, ttl: 0 },
+  ],
   // 3.3 flights
   airlines: [{ key: { code: 1 }, unique: true }, { key: { isActive: 1 } }],
   flights: [
@@ -211,11 +217,11 @@ describe('indexes match docs/database/data-model.md', () => {
     await db.stop();
   }, HOOK_TIMEOUT);
 
-  it('covers exactly the 31 collections of the data model', () => {
+  it('covers exactly the 32 collections of the data model', () => {
     expect(Object.keys(ALL_SCHEMAS).sort()).toEqual(
       Object.keys(EXPECTED).sort(),
     );
-    expect(Object.keys(EXPECTED)).toHaveLength(31);
+    expect(Object.keys(EXPECTED)).toHaveLength(32);
   });
 
   it.each(Object.keys(EXPECTED))(

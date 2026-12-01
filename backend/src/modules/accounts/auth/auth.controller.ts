@@ -25,9 +25,11 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ChangePasswordDto } from '../dto/change-password.dto.js';
+import { ForgotPasswordDto } from '../dto/forgot-password.dto.js';
 import { LoginDto } from '../dto/login.dto.js';
 import { AuthUserResponseDto, MeDto } from '../dto/me.response.dto.js';
 import { RegisterDto } from '../dto/register.dto.js';
+import { ResetPasswordDto } from '../dto/reset-password.dto.js';
 import {
   ResendVerificationDto,
   VerifyEmailQueryDto,
@@ -42,6 +44,7 @@ import {
 import { AuthService } from './auth.service.js';
 import type { AuthUser } from './auth.types.js';
 import { CurrentUser, Public } from './decorators.js';
+import { PasswordResetService } from './password-reset.service.js';
 import { RefreshAuthCookiesInterceptor } from './refresh-auth-cookies.interceptor.js';
 
 @ApiTags('auth')
@@ -49,6 +52,7 @@ import { RefreshAuthCookiesInterceptor } from './refresh-auth-cookies.intercepto
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
     private readonly verification: EmailVerificationService,
   ) {}
 
@@ -210,6 +214,46 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     await this.auth.changePassword(user.id, dto);
+    clearAuthCookies(res);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'ACC-07 Request a password reset link (bonus)',
+    description:
+      'Accepts the request without waiting for account lookup, token persistence or email delivery. Active accounts receive a single-use link valid for 30 minutes; a newer request replaces the older link. Always 204 for a valid email. In-process failures are logged privately; delivery is not guaranteed and users can request again. Email uses the GEN-01-B SMTP settings (the test inbox outside production); when SMTP is disabled, nothing is sent.',
+  })
+  @ApiNoContentResponse({
+    description:
+      'Request accepted. A link is emailed only if an active account has this email.',
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED: email missing or malformed',
+  })
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<void> {
+    await this.passwordReset.requestReset(dto.email);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'ACC-07 Set a new password from a reset link (bonus)',
+    description:
+      'Uses the token from the emailed link. Stores the new password, clears a forced change and a lockout, revokes every session and clears both authentication cookies; log in again with the new password.',
+  })
+  @ApiNoContentResponse({ description: 'Password reset.' })
+  @ApiBadRequestResponse({
+    description:
+      'VALIDATION_FAILED: on token when the link is unknown, expired (30 minutes), already used or replaced by a newer request; on newPassword when it breaks the password rule',
+  })
+  async resetPassword(
+    @Body() dto: ResetPasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.passwordReset.resetPassword(dto.token, dto.newPassword);
     clearAuthCookies(res);
   }
 }

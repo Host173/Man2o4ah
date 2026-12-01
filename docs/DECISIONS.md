@@ -3,7 +3,7 @@
 Decisions the team has agreed on. Don't change a locked decision without the team leader (Kareem).
 If a question isn't answered here and can't be decided alone, don't assume: ask the team leader.
 
-Last updated: 2026-12-01 (itinerary booking links; ACC-02 email verification; BON-02 owner agreement and same-PR model exception)
+Last updated: 2026-12-01 (itinerary booking links; ACC-02 email verification; BON-02 and ACC-07 owner agreements and same-PR model exceptions)
 
 ---
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-01 (itinerary booking links; ACC-02 email verification; BO
 | Module | Purpose | Owns |
 |---|---|---|
 | reference-data | Course datasets, read-only | countries, cities, airports, attractions, currencies |
-| accounts | Registration, login, lockout, sessions, profiles, roles, moderator assignment (auth lives here) | users (with moderator assignment), sessions |
+| accounts | Registration, login, lockout, sessions, profiles, roles, moderator assignment (auth lives here) | users (with moderator assignment), sessions, password_reset_tokens |
 | flights | Airline moderator's world | airlines (with policies), flights (with cabins and seat counters), flight_seat_assignments (FLT-28) |
 | flight-bookings | Traveler's flight bookings | flight bookings (with segments and passengers; a hold is a `pending_payment` booking) |
 | hotels | Hotel moderator's world | hotels (with policies), rooms, room_nights (inventory) |
@@ -39,6 +39,8 @@ Infrastructure (not domain modules):
 - **common:** shared guards (roles, ownership), error filter, pagination helper, decorators. No business logic.
 
 ## 3. Module rules
+
+- **Forgot password (ACC-07, 1 Dec):** Pierre relayed confirmation of Aisha, Kareem and Mostafa's affected-owner agreements and Kareem's explicit exception allowing the frozen `password_reset_tokens` model change in PR #334 rather than a separate prerequisite PR. This covers Accounts' reset implementation, Notifications' `SmtpMailer` export/use and the coupled Blog wiring-test fixture only. This is requester-relayed confirmation, not direct owner approval recorded on GitHub, and does not replace required PR reviews. A valid forgot-password request acknowledges without waiting for account lookup, token persistence or SMTP; accepted work runs in-process in order per email, logs failures without addresses/tokens/raw errors, and drains on graceful shutdown. No durable retries or absolute constant-time guarantee is implied. The existing active-only, 30-minute, newer-replaces-older and single-use rules remain; see data model §3.2.
 
 - **Itinerary booking links (ITN-27, 1 Dec):** Pierre confirmed affected-owner and frozen-model/shared-contract approval for this backend feature. Itineraries owns a booking-source registry; flight-bookings and hotel-bookings register adapters through a port-only submodule, with no reverse imports. An owned confirmed/completed booking links once per itinerary to one chosen day; duplicate links are 409. Its full server-read total/currency is snapshotted there (hotel: accommodation; flight: intercity transport). Only budget display converts the amount; later booking changes/cancellation/refunds do not rewrite the snapshot. Day deletion removes costs. Public responses hide booking IDs; clones retain detached cost snapshots with new IDs and no private booking references. See data model §3.8/§6.2.
 

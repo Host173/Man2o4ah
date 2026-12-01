@@ -2,6 +2,10 @@ import { Types } from 'mongoose';
 import type { Model } from 'mongoose';
 import { getPlatformCurrency } from '../../src/common/money/platform-currency.js';
 import {
+  PasswordResetToken,
+  PasswordResetTokenSchema,
+} from '../../src/modules/accounts/schemas/password-reset-token.schema.js';
+import {
   Session,
   SessionSchema,
 } from '../../src/modules/accounts/schemas/session.schema.js';
@@ -36,10 +40,20 @@ function sessionDoc(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function resetTokenDoc(overrides: Record<string, unknown> = {}) {
+  return {
+    userId: new Types.ObjectId(),
+    tokenHash: 'b'.repeat(64),
+    expiresAt: new Date(Date.now() + 30 * 60_000),
+    ...overrides,
+  };
+}
+
 describe('accounts schemas', () => {
   let db: TestDatabase;
   let users: Model<User>;
   let sessions: Model<Session>;
+  let resetTokens: Model<PasswordResetToken>;
 
   beforeAll(async () => {
     db = await startTestDatabase('accounts');
@@ -47,6 +61,11 @@ describe('accounts schemas', () => {
     sessions = db.connection.model<Session>(Session.name, SessionSchema);
     await users.init();
     await sessions.init();
+    resetTokens = db.connection.model<PasswordResetToken>(
+      PasswordResetToken.name,
+      PasswordResetTokenSchema,
+    );
+    await resetTokens.init();
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -56,6 +75,7 @@ describe('accounts schemas', () => {
   beforeEach(async () => {
     await users.deleteMany({});
     await sessions.deleteMany({});
+    await resetTokens.deleteMany({});
   });
 
   describe('users', () => {
@@ -307,6 +327,56 @@ describe('accounts schemas', () => {
         expect.arrayContaining([{ _id: 1 }, { userId: 1 }, { expiresAt: 1 }]),
       );
       expect(indexes).toHaveLength(3);
+    });
+  });
+  describe('password_reset_tokens (ACC-07)', () => {
+    it('uses the password_reset_tokens collection', () => {
+      expect(resetTokens.collection.collectionName).toBe(
+        'password_reset_tokens',
+      );
+    });
+
+    it('requires every field', async () => {
+      for (const field of ['userId', 'tokenHash', 'expiresAt']) {
+        await expect(
+          new resetTokens(resetTokenDoc({ [field]: undefined })).validate(),
+        ).rejects.toThrow(new RegExp(field));
+      }
+      await expect(
+        new resetTokens(resetTokenDoc()).validate(),
+      ).resolves.toBeUndefined();
+    });
+
+    it('allows one token per user and one user per token hash', async () => {
+      const userId = new Types.ObjectId();
+      await resetTokens.create(resetTokenDoc({ userId }));
+
+      await expect(
+        resetTokens.create(
+          resetTokenDoc({ userId, tokenHash: 'c'.repeat(64) }),
+        ),
+      ).rejects.toMatchObject({ code: 11000 });
+      await expect(resetTokens.create(resetTokenDoc())).rejects.toMatchObject({
+        code: 11000,
+      });
+    });
+
+    it('has unique userId and tokenHash indexes and a TTL index on expiresAt', async () => {
+      const indexes = await resetTokens.collection.indexes();
+      const byKey = indexes.map((index) => ({
+        key: index.key,
+        unique: index.unique ?? false,
+        ttl: index.expireAfterSeconds,
+      }));
+      expect(byKey).toEqual(
+        expect.arrayContaining([
+          { key: { _id: 1 }, unique: false, ttl: undefined },
+          { key: { userId: 1 }, unique: true, ttl: undefined },
+          { key: { tokenHash: 1 }, unique: true, ttl: undefined },
+          { key: { expiresAt: 1 }, unique: false, ttl: 0 },
+        ]),
+      );
+      expect(indexes).toHaveLength(4);
     });
   });
 });

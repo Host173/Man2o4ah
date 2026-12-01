@@ -38,6 +38,7 @@ import type {
   HotelSearchResult,
   HotelTransactionOptions,
   HotelView,
+  PublicHotelSummary,
   RoomNightView,
   RoomView,
 } from '../../src/modules/hotels/hotels.types.js';
@@ -238,6 +239,26 @@ export class FakeHotelsService implements PublicApi<HotelsService> {
 
   async getHotelDetails(hotelId: string): Promise<HotelView> {
     return structuredClone(this.requireHotel(hotelId));
+  }
+
+  async getPublicViewsByIds(
+    hotelIds: readonly string[],
+  ): Promise<Map<string, PublicHotelSummary>> {
+    const wanted = new Set(hotelIds);
+    const result = new Map<string, PublicHotelSummary>();
+    if (wanted.size === 0) return result;
+
+    for (const hotel of this.data.hotels) {
+      if (hotel.isActive && wanted.has(hotel.id)) {
+        result.set(hotel.id, {
+          id: hotel.id,
+          name: hotel.name,
+          cityId: hotel.cityId,
+          countryCode: hotel.countryCode,
+        });
+      }
+    }
+    return result;
   }
 
   async listHotels(query: HotelListQuery): Promise<HotelListResult> {

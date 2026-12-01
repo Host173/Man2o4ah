@@ -89,6 +89,14 @@ export interface HotelSearchResult extends HotelView {
   pricePerNightMinor: number;
 }
 
+/** Public hotel summary for batched favourite card lookups (`BON-02`). */
+export interface PublicHotelSummary {
+  id: string;
+  name: string;
+  cityId: string;
+  countryCode: string;
+}
+
 export type HotelStatusFilter = 'active' | 'inactive';
 
 /** Internal list query for admin provider listing (BE-01). */

@@ -171,6 +171,7 @@ describe('flight cancellation endpoints (FLT-26)', () => {
     expect(Object.keys(result.body).sort()).toEqual([
       '_id',
       'cancellation',
+      'changeRefund',
       'reference',
       'refund',
       'status',
@@ -186,6 +187,7 @@ describe('flight cancellation endpoints (FLT-26)', () => {
         refundAmountMinor: 20_000,
       },
       refund: { status: 'pending', amountMinor: 20_000, currency: 'USD' },
+      changeRefund: null,
     });
     expect(result.body.refund.refundId).toMatch(/^[0-9a-f]{24}$/);
     expect((await bookings.findById(booking.id).lean())?.status).toBe(
@@ -338,5 +340,8 @@ describe('flight cancellation endpoints (FLT-26)', () => {
     expect(
       document.paths[`${URL}/{id}/cancel`]?.post?.responses['400'],
     ).toBeDefined();
+    expect(
+      document.components?.schemas?.CancelledFlightBookingResponseDto,
+    ).toHaveProperty('properties.changeRefund');
   });
 });

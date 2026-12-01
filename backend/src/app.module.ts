@@ -19,6 +19,7 @@ import { BlogModule } from './modules/blog/blog.module.js';
 import { FavouritesModule } from './modules/favourites/favourites.module.js';
 import { ModerationModule } from './modules/moderation/moderation.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
@@ -49,6 +50,7 @@ import { StorageModule } from './modules/storage/storage.module.js';
     FavouritesModule,
     ModerationModule,
     AdminModule,
+    AnalyticsModule,
     NotificationsModule,
     AuditModule,
     StorageModule,

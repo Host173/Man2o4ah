@@ -127,4 +127,76 @@ describe('FakeHotelBookingsService.listForAdmin', () => {
       totalMinor: 25000,
     });
   });
+
+  describe('summarizeByProvider (BON-01)', () => {
+    it('groups by providerId and status, filters statuses and date bounds, and sums integer minor units', async () => {
+      const bookings = new FakeHotelBookingsService([
+        {
+          ...booking('b-1', '2026-11-01T00:00:00.000Z', 'confirmed'),
+          providerId: 'h-2',
+          totalMinor: 10050,
+        },
+        {
+          ...booking('b-2', '2026-11-02T23:59:59.999Z', 'confirmed'),
+          providerId: 'h-2',
+          totalMinor: 20025,
+        },
+        {
+          ...booking('b-3', '2026-11-02T12:00:00.000Z', 'cancelled'),
+          providerId: 'h-1',
+          totalMinor: 99999,
+        },
+        {
+          ...booking('b-4', '2026-11-02T12:00:00.000Z', 'pending_payment'),
+          providerId: 'h-2',
+          totalMinor: 50000,
+        },
+        {
+          ...booking('b-5', '2026-10-31T23:59:59.999Z', 'confirmed'),
+          providerId: 'h-2',
+          totalMinor: 77777,
+        },
+        {
+          ...booking('b-6', '2026-11-03T00:00:00.000Z', 'completed'),
+          providerId: 'h-2',
+          totalMinor: 77777,
+        },
+      ]);
+
+      const rows = await bookings.summarizeByProvider({
+        statuses: ['confirmed', 'completed', 'cancelled'],
+        from: new Date('2026-11-01T00:00:00.000Z'),
+        to: new Date('2026-11-02T23:59:59.999Z'),
+      });
+
+      expect(rows).toEqual([
+        {
+          providerId: 'h-1',
+          status: 'cancelled',
+          count: 1,
+          totalMinor: 99999,
+        },
+        {
+          providerId: 'h-2',
+          status: 'confirmed',
+          count: 2,
+          totalMinor: 30075,
+        },
+      ]);
+    });
+
+    it('returns [] for empty statuses or an empty period', async () => {
+      const bookings = new FakeHotelBookingsService(seed);
+      await expect(
+        bookings.summarizeByProvider({ statuses: [] }),
+      ).resolves.toEqual([]);
+      await expect(
+        bookings.summarizeByProvider({
+          statuses: ['confirmed'],
+          from: new Date('2026-12-01T00:00:00.000Z'),
+          to: new Date('2026-12-02T00:00:00.000Z'),
+        }),
+      ).resolves.toEqual([]);
+    });
+  });
 });

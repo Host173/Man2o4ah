@@ -5,6 +5,8 @@ import { PaymentsModule } from '../payments/payments.module.js';
 import { AccountsModule } from '../accounts/accounts.module.js';
 import { FlightActiveBookings } from './flight-active-bookings.js';
 import { FlightBookingsController } from './flight-bookings.controller.js';
+import { FlightSeatSelectionController } from './flight-seat-selection.controller.js';
+import { FlightSeatableBooking } from './flight-seatable-booking.js';
 import { FlightModeratorBookingsController } from './flight-moderator-bookings.controller.js';
 import { FlightModeratorBookingsService } from './flight-moderator-bookings.service.js';
 import { newBookingReference } from './booking-reference.js';
@@ -14,6 +16,9 @@ import {
   FlightConfirmationService,
 } from './flight-confirmation.service.js';
 import { FlightCancellationService } from './flight-cancellation.service.js';
+import { FlightChangeExpiryJob } from './flight-change-expiry.job.js';
+import { FlightChangePaymentService } from './flight-change-payment.service.js';
+import { FlightChangeService } from './flight-change.service.js';
 import { FlightCompletionJob } from './flight-completion.job.js';
 import { FlightETicket } from './flight-e-ticket.js';
 import { FlightHoldExpiryJob } from './flight-hold-expiry.job.js';
@@ -39,18 +44,26 @@ import {
     PaymentsModule,
     AccountsModule,
   ],
-  controllers: [FlightBookingsController, FlightModeratorBookingsController],
+  controllers: [
+    FlightBookingsController,
+    FlightModeratorBookingsController,
+    FlightSeatSelectionController,
+  ],
   providers: [
     FlightBookingsService,
     FlightActiveBookings,
     FlightQuoteService,
     FlightHoldService,
     FlightPayableBooking,
+    FlightSeatableBooking,
     FlightHoldExpiryJob,
     FlightCompletionJob,
     FlightConfirmationService,
     FlightETicket,
     FlightCancellationService,
+    FlightChangeService,
+    FlightChangeExpiryJob,
+    FlightChangePaymentService,
     FlightProviderCancellationService,
     FlightRescheduleSyncService,
     MyFlightBookingsService,

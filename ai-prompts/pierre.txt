@@ -2280,3 +2280,39 @@ ok make them
 How the output was used:
 Merged latest origin/develop (20296f3, including merged #319) into #321's isolated branch; resolved conflicts only in ai-prompts/mostafa.txt and ai-prompts/pierre.txt by preserving the upstream logs as exact prefixes and appending every complete branch-only entry unchanged. Verified all 19 branch-only and 56 incoming-only files remained byte-identical to their parent versions, including analytics code/tests and the prior overcount fix. All 71 focused tests and backend npm run verify passed: 3671 tests, 48 E2E tests, format, lint, typecheck, per-service coverage and build. This entry is committed with the conflict-resolution merge for the existing PR branch; no PR merge performed.
 ================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: INV-02
+
+Prompt:
+make itn-27
+
+How the output was used:
+Checked ITN-27 and module ownership; stopped for the itinerary owner's approval. No application changes or commits in that turn; original worktree preserved.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+approved continue
+
+How the output was used:
+Implemented backend booking links, snapshotted day budgets, duplicate/ownership/status checks, private/public/clone handling and PDF costs in an isolated branch from origin/develop; updated fakes, schemas, model/diagram/contract docs and the scoped OpenAPI snapshot. Failing tests committed first as e5821e6. All 454 targeted regressions, OpenAPI export and backend npm run verify passed (3699 tests, 48 E2E tests, per-service coverage, format, lint, typecheck and build); no push or PR.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+Approve this design and affected-owner/shared-model changes
+
+How the output was used:
+Recorded the approved itinerary-owned booking-source registry, booking-module adapters and frozen-model extension in docs/DECISIONS.md and docs/database/data-model.md; implemented one full historical cost snapshot per booking per itinerary, public booking-ID redaction and detached clone costs.
+================================================

@@ -21,6 +21,8 @@ import { FlightETicket } from './flight-e-ticket.js';
 import { FlightHoldExpiryJob } from './flight-hold-expiry.job.js';
 import { FlightHoldService } from './flight-hold.service.js';
 import { FlightPayableBooking } from './flight-payable-booking.js';
+import { ItineraryBookingModule } from '../itineraries/ports/itinerary-booking.module.js';
+import { FlightItineraryBooking } from './flight-itinerary-booking.js';
 import { FlightProviderCancellationService } from './flight-provider-cancellation.service.js';
 import { FlightQuoteService } from './flight-quote.service.js';
 import { FlightRescheduleSyncService } from './flight-reschedule-sync.service.js';
@@ -40,6 +42,7 @@ import {
     // Registers FlightPayableBooking with payments' registry (PAY-01).
     PaymentsModule,
     AccountsModule,
+    ItineraryBookingModule,
   ],
   controllers: [
     FlightBookingsController,
@@ -52,6 +55,7 @@ import {
     FlightQuoteService,
     FlightHoldService,
     FlightPayableBooking,
+    FlightItineraryBooking,
     FlightSeatableBooking,
     FlightHoldExpiryJob,
     FlightCompletionJob,

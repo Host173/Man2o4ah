@@ -227,7 +227,19 @@ export class ItinerariesService {
       dayCount: detail.dayCount,
       cityIds: [...record.cityIds],
       updatedAt: detail.updatedAt,
-      days: detail.days,
+      days: detail.days.map((day) => ({
+        ...day,
+        ...(day.bookings?.length
+          ? {
+              bookings: day.bookings.map((booking) => ({
+                _id: booking._id,
+                bookingType: booking.bookingType,
+                amountMinor: booking.amountMinor,
+                currency: booking.currency,
+              })),
+            }
+          : {}),
+      })),
       cityGroups: detail.cityGroups,
       transportCosts: detail.transportCosts,
       ...(detail.clonedFrom ? { clonedFrom: detail.clonedFrom } : {}),
@@ -295,6 +307,12 @@ export class ItinerariesService {
               amountMinor: entry.amountMinor,
               currency: entry.currency,
               note: entry.note,
+            })),
+            bookings: (day.bookings ?? []).map((booking) => ({
+              _id: new Types.ObjectId(),
+              bookingType: booking.bookingType,
+              amountMinor: booking.amountMinor,
+              currency: booking.currency,
             })),
           };
         }),
@@ -507,7 +525,8 @@ export class ItinerariesService {
       .findOneAndDelete({
         _id: id,
         ownerId,
-        $expr: { $eq: ['$days', { $literal: itinerary.days }] },
+        // Literal first prevents Mongoose from recasting/reordering the snapshot's embedded fields.
+        $expr: { $eq: [{ $literal: itinerary.days }, '$days'] },
       })
       .lean()
       .exec();
@@ -1438,6 +1457,7 @@ export class ItinerariesService {
         cityId: day.cityId,
         budgetEntries: day.budgetEntries ?? [],
         activities: day.activities ?? [],
+        bookings: day.bookings ?? [],
       })),
       transportCosts: (itinerary.transportCosts ?? []).map((cost) => ({
         dayId: cost.dayId.toHexString(),
@@ -2062,6 +2082,19 @@ export class ItinerariesService {
       budgetEntries: (day.budgetEntries ?? []).map((entry) =>
         this.toBudgetEntryView(entry),
       ),
+      ...(day.bookings?.length
+        ? {
+            bookings: day.bookings.map((booking) => ({
+              _id: booking._id.toHexString(),
+              bookingType: booking.bookingType,
+              amountMinor: booking.amountMinor,
+              currency: booking.currency,
+              ...(booking.bookingId
+                ? { bookingId: booking.bookingId.toHexString() }
+                : {}),
+            })),
+          }
+        : {}),
     };
   }
 

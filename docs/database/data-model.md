@@ -595,6 +595,7 @@ Everything the itinerary owns is embedded. Day order **is** the array order.
 | `notes` | string | ≤ 2000 chars |
 | `activities` | `Activity[]` | |
 | `budgetEntries` | `BudgetEntry[]` | |
+| `bookings` | `BookingCost[]` | optional, absent means empty; ITN-27 |
 
 `Activity` (has `_id`, ITN-10, ITN-12)
 | Field | Type | Rules |
@@ -607,6 +608,8 @@ Everything the itinerary owns is embedded. Day order **is** the array order.
 | `attractionId` | string → attractions | optional; must be in the day's city |
 
 `BudgetEntry` (has `_id`, ITN-14): `category` enum `food \| accommodation \| in_city_transport \| activities` · `amountMinor` int ≥ 0 · `currency` → currencies · `note` ≤ 200 chars.
+
+`BookingCost` (has `_id`, ITN-27): `bookingType` enum `flight \| hotel` · optional `bookingId: ObjectId` → flight_bookings or hotel_reservations · `amountMinor` int 0–99,999,999 · `currency` → currencies. The price/currency come from the owner's persisted booking, never from the client or a provider quote. `bookingId` is absent only on detached cloned costs.
 
 `TransportCost` (has `_id`, ITN-16): `dayId` (= a `days[]._id` of this itinerary) · `mode` enum `flight \| train \| bus \| car \| ferry \| other` · `fromCityId`, `toCityId` → cities · `amountMinor` int ≥ 0 · `currency` → currencies.
 
@@ -623,6 +626,10 @@ Rules
 - Deleting a day deletes its activities (and their image files), budget entries, and the transport costs whose `dayId` is that day.
 - Clone (ITN-21): deep copy with new `_id`s everywhere, `visibility: private`, `isHidden: false`, `clonedFrom` set, `transportCosts[].dayId` remapped to the new day IDs, **image files copied** to new keys (so the clone survives the original's deletion).
 - Deleting an itinerary deletes its image files; clones are unaffected.
+- ITN-27: `POST /api/itineraries/:id/bookings { dayId, bookingType, bookingId }` is registered-user-only. The itinerary/day and booking must belong to the caller; missing/non-owned resources return 404. Only `confirmed` or `completed` bookings may be linked (otherwise 409 `INVALID_STATUS_TRANSITION`).
+- A booking may link to only one day per itinerary; duplicate links return 409 `CONFLICT`, including concurrent requests. Different itineraries may each link the booking. No new indexes: the duplicate check and append are one conditional update of the itinerary document.
+- The entire snapshotted cost counts on the chosen day: hotels under `accommodation`, flights under `intercity_transport`. Budget display converts snapshots like other itinerary amounts; booking prices and stored snapshots are unchanged (PAY-04). Later cancellation, refunds or price changes do not rewrite these historical costs.
+- Booking costs move with their day on reorder and disappear with it on deletion. Public day views retain costs but omit booking IDs. Clones receive new cost IDs and retain type/amount/currency, never the source owner's booking IDs; they remain independent after source deletion. Empty booking arrays are omitted in day responses.
 
 ---
 
@@ -875,8 +882,8 @@ pending_payment ──payment succeeded──▶ confirmed ──end of trip/sta
 | flights | reference-data, storage |
 | hotels | reference-data, storage |
 | payments | — (uses the payable port) |
-| flight-bookings | flights, payments, accounts (registers `ActiveBookingsCheck`) |
-| hotel-bookings | hotels, payments, accounts (registers `ActiveBookingsCheck`) |
+| flight-bookings | flights, payments, accounts (registers `ActiveBookingsCheck`), itineraries (booking-source port only, ITN-27) |
+| hotel-bookings | hotels, payments, accounts (registers `ActiveBookingsCheck`), itineraries (booking-source port only, ITN-27) |
 | itineraries | reference-data, fx, flights, hotels, accounts, storage |
 | blog | accounts, itineraries, storage |
 | moderation | — (uses the reportable-content port) |
@@ -894,6 +901,9 @@ A URL path does not decide the module. Endpoints that combine provider data with
 | `ActiveBookingsCheck` (accounts) | flight-bookings, hotel-bookings | `hasUpcomingConfirmed(userId, { session? })` (blocks ACC-12; caller transaction used when supplied) |
 | `SeatableBookingSource` (flights, FLT-28) | flight-bookings | `getSeatable(bookingId, userId)` → `{ id, status, holdExpiresAt, segments: [{ flightId, cabinId }], passengers: [{ id, type }] }`; all IDs are strings, deadline is a UTC `Date`; returns any booking status, throws 404 `NOT_FOUND` for missing/non-owned bookings |
 | `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` returns `{ userId, email }` or null for unknown account; malformed ID is 400 VALIDATION_FAILED; storage errors reject |
+| `ItineraryBookingSource` (itineraries, ITN-27) | flight-bookings, hotel-bookings | `bookingType`; `getBooking(bookingId, userId)` → `{ status, amountMinor, currency }` from the persisted booking; IDs are strings, any status returned, 404 `NOT_FOUND` for missing/non-owned bookings |
+
+**Itinerary booking wiring (ITN-27).** Itineraries owns and exports `ItineraryBookingRegistry` through its port-only `ItineraryBookingModule`. Each booking module imports that submodule and registers its adapter in `onModuleInit`; adapters reuse their own owner-scoped persisted-price readers. Itineraries never imports booking modules or models. Missing/duplicate source registration is a wiring error, not an empty/successful response.
 
 **Seat-selection wiring (FLT-28).** Flights owns `SeatableBookingRegistry`; flight-bookings registers its source in `onModuleInit`. No booking document/model crosses the boundary. The registry/contract are published in the model prerequisite; production registration and HTTP behavior are implemented in #319. The frozen-model prerequisite must be reviewed and merged before #319.
 

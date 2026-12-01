@@ -19,6 +19,8 @@ import {
 import { HotelHoldExpiryJob } from './hotel-hold-expiry.job.js';
 import { HotelHoldService } from './hotel-hold.service.js';
 import { HotelPayableBooking } from './hotel-payable-booking.js';
+import { ItineraryBookingModule } from '../itineraries/ports/itinerary-booking.module.js';
+import { HotelItineraryBooking } from './hotel-itinerary-booking.js';
 import { HotelModeratorController } from './hotel-moderator.controller.js';
 import { HotelModeratorService } from './hotel-moderator.service.js';
 import { HotelReservationsService } from './hotel-reservations.service.js';
@@ -41,6 +43,7 @@ import { Review, ReviewSchema } from './schemas/review.schema.js';
     PaymentsModule,
     AccountsModule,
     ModerationModule,
+    ItineraryBookingModule,
   ],
   controllers: [
     HotelBookingsController,
@@ -57,6 +60,7 @@ import { Review, ReviewSchema } from './schemas/review.schema.js';
     HotelHoldService,
     HotelReservationsService,
     HotelPayableBooking,
+    HotelItineraryBooking,
     HotelHoldExpiryJob,
     HotelStayCompletionJob,
     HotelConfirmationService,

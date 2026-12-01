@@ -457,6 +457,7 @@ classDiagram
       notes : string?
       activities : Activity[]
       budgetEntries : BudgetEntry[]
+      bookings : BookingCost[] optional
     }
     class Activity {
       <<embedded>>
@@ -483,6 +484,13 @@ classDiagram
       amountMinor : int
       currency : string
     }
+    class BookingCost {
+      <<embedded>>
+      bookingType : flight/hotel
+      bookingId : ObjectId? private, absent on clones
+      amountMinor : int snapshot
+      currency : string
+    }
   }
   namespace fx {
     class ExchangeRate {
@@ -497,6 +505,7 @@ classDiagram
   Itinerary *-- "0..*" TransportCost
   Day *-- "0..*" Activity
   Day *-- "0..*" BudgetEntry
+  Day *-- "0..*" BookingCost
   TransportCost ..> Day : dayId
 ```
 

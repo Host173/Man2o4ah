@@ -7564,6 +7564,68 @@
           "notifications"
         ]
       }
+    },
+    "/api/itineraries/{id}/bookings": {
+      "post": {
+        "description": "Snapshots the owned confirmed/completed booking total on one day. Flights feed intercity transport; hotels feed accommodation. Later booking changes do not rewrite the snapshot.",
+        "operationId": "ItinerariesController_linkBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkItineraryBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCostResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid itinerary, day, booking ID or type"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Registered-user role required"
+          },
+          "404": {
+            "description": "Itinerary, day or owned booking not found"
+          },
+          "409": {
+            "description": "Booking already linked or not confirmed/completed"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "ITN-27 Link a booked flight or hotel to an itinerary day",
+        "tags": [
+          "itineraries"
+        ]
+      }
     }
   },
   "info": {
@@ -12201,6 +12263,13 @@
             "items": {
               "$ref": "#/components/schemas/BudgetEntryResponseDto"
             }
+          },
+          "bookings": {
+            "description": "ITN-27 price snapshots; omitted when empty",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingCostResponseDto"
+            }
           }
         },
         "required": [
@@ -14521,6 +14590,68 @@
         },
         "required": [
           "updated"
+        ]
+      },
+      "BookingCostResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f608"
+          },
+          "bookingType": {
+            "type": "string",
+            "enum": [
+              "flight",
+              "hotel"
+            ]
+          },
+          "bookingId": {
+            "type": "string",
+            "description": "Owner-only; omitted publicly and on cloned costs"
+          },
+          "amountMinor": {
+            "type": "number",
+            "example": 12345
+          },
+          "currency": {
+            "type": "string",
+            "example": "USD"
+          }
+        },
+        "required": [
+          "_id",
+          "bookingType",
+          "amountMinor",
+          "currency"
+        ]
+      },
+      "LinkItineraryBookingDto": {
+        "type": "object",
+        "properties": {
+          "dayId": {
+            "type": "string",
+            "description": "A day of this itinerary",
+            "example": "6736f0b2c5a1b2c3d4e5f604"
+          },
+          "bookingType": {
+            "type": "string",
+            "enum": [
+              "flight",
+              "hotel"
+            ],
+            "example": "flight"
+          },
+          "bookingId": {
+            "type": "string",
+            "description": "An owned confirmed or completed booking",
+            "example": "6736f0b2c5a1b2c3d4e5f607"
+          }
+        },
+        "required": [
+          "dayId",
+          "bookingType",
+          "bookingId"
         ]
       }
     }

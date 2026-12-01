@@ -3,7 +3,7 @@
 Decisions the team has agreed on. Don't change a locked decision without the team leader (Kareem).
 If a question isn't answered here and can't be decided alone, don't assume: ask the team leader.
 
-Last updated: 2026-12-01 (seat-selection model prerequisite)
+Last updated: 2026-12-01 (itinerary booking links)
 
 ---
 
@@ -38,6 +38,8 @@ Infrastructure (not domain modules):
 - **common:** shared guards (roles, ownership), error filter, pagination helper, decorators. No business logic.
 
 ## 3. Module rules
+
+- **Itinerary booking links (ITN-27, 1 Dec):** Pierre confirmed affected-owner and frozen-model/shared-contract approval for this backend feature. Itineraries owns a booking-source registry; flight-bookings and hotel-bookings register adapters through a port-only submodule, with no reverse imports. An owned confirmed/completed booking links once per itinerary to one chosen day; duplicate links are 409. Its full server-read total/currency is snapshotted there (hotel: accommodation; flight: intercity transport). Only budget display converts the amount; later booking changes/cancellation/refunds do not rewrite the snapshot. Day deletion removes costs. Public responses hide booking IDs; clones retain detached cost snapshots with new IDs and no private booking references. See data model §3.8/§6.2.
 
 - **Account deactivation and payment confirmation (ACC-12, 20 Nov):** the requester confirmed Aisha, Aya and Kareem's approval of the shared changes. Confirmation calls `AccountsService.tryLockForBookingConfirmation(userId, { session })` in its transaction; accounts increments the user's existing Mongoose `__v` to fence writes. Self-deactivation changes the user's status before checking both booking ports on that same transaction snapshot. If deactivation wins, paid pending hotel reservations expire and release inventory transactionally, then request a full `late_payment` refund after commit. This is an approved additional hold-expiry trigger, not a new lifecycle state. Suspension leaves existing bookings valid. Future flight confirmation must use the same fence and inventory/session protocol.
 

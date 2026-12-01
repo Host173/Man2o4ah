@@ -1,9 +1,9 @@
-import { NotFoundException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Types } from 'mongoose';
 import type { Model } from 'mongoose';
 import { FakeFxService } from '../../../test/fakes/fx.fake.js';
+import { FakeItineraryBookingSource } from '../../../test/fakes/itinerary-booking.fake.js';
 import { FakeReferenceDataService } from '../../../test/fakes/reference-data.fake.js';
 import { loginAs } from '../../../test/support/auth.js';
 import { clearCollections } from '../../../test/support/clear-collections.js';
@@ -25,30 +25,10 @@ describe('Booking links HTTP API (ITN-27)', () => {
   let dayIds: string[];
   let flightId: string;
   let hotelId: string;
-  const bookings = new Map<
-    string,
-    {
-      userId: string;
-      status:
-        'confirmed' | 'completed' | 'pending_payment' | 'expired' | 'cancelled';
-      amountMinor: number;
-      currency: string;
-    }
-  >();
-  const getBooking = vi.fn(async (id: string, ownerId: string) => {
-    const booking = bookings.get(id);
-    if (!booking || booking.userId !== ownerId) {
-      throw new NotFoundException({
-        code: ErrorCode.NotFound,
-        message: 'Booking not found',
-      });
-    }
-    return {
-      status: booking.status,
-      amountMinor: booking.amountMinor,
-      currency: booking.currency,
-    };
-  });
+  const flights = new FakeItineraryBookingSource('flight');
+  const hotels = new FakeItineraryBookingSource('hotel');
+  const bookings = flights.entries;
+  const getBooking = vi.spyOn(flights, 'getBooking');
 
   beforeAll(async () => {
     t = await createTestApp({
@@ -68,13 +48,14 @@ describe('Booking links HTTP API (ITN-27)', () => {
           .useValue(new FakeReferenceDataService()),
     });
     const registry = t.moduleRef.get(ItineraryBookingRegistry);
-    registry.register({ bookingType: 'flight', getBooking });
-    registry.register({ bookingType: 'hotel', getBooking });
+    registry.register(flights);
+    registry.register(hotels);
   }, HOOK_TIMEOUT);
 
   beforeEach(async () => {
     await clearCollections(t.connection);
     bookings.clear();
+    hotels.entries.clear();
     getBooking.mockClear();
     const user = await loginAs(t.connection, UserRole.USER);
     cookie = user.cookie;
@@ -111,7 +92,7 @@ describe('Booking links HTTP API (ITN-27)', () => {
       amountMinor: 12345,
       currency: 'USD',
     });
-    bookings.set(hotelId, {
+    hotels.entries.set(hotelId, {
       userId,
       status: 'completed',
       amountMinor: 20000,
@@ -371,8 +352,10 @@ describe('Booking links HTTP API (ITN-27)', () => {
     expect(operation?.summary).toContain('ITN-27');
     expect(operation?.responses['201']).toBeDefined();
     expect(operation?.responses['403']).toBeDefined();
-    expect(
-      document.components?.schemas?.LinkItineraryBookingDto?.required,
-    ).toEqual(expect.arrayContaining(['dayId', 'bookingType', 'bookingId']));
+    expect(document.components?.schemas?.LinkItineraryBookingDto).toMatchObject(
+      {
+        required: expect.arrayContaining(['dayId', 'bookingType', 'bookingId']),
+      },
+    );
   });
 });

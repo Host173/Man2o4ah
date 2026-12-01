@@ -66,7 +66,7 @@ function totalOf(bucket: BudgetCategoryTotals, currency: string): MoneyView {
 
 /**
  * ITN-14/18: pure roll-up of budget entries, activity costs (ITN-10) and
- * intercity transport costs (ITN-16). Nothing is stored: day numbers, dates,
+ * intercity transport costs (ITN-16) and booking snapshots (ITN-27). Nothing is stored: day numbers, dates,
  * city groups and every total are computed on read, so add/edit/delete/reorder
  * cannot leave them stale. Uses one loaded set of rates for all conversions.
  */
@@ -116,6 +116,18 @@ export function buildBudgetSummary(
         'intercity_transport',
         cost.amountMinor,
         cost.currency,
+        converter,
+        displayCurrency,
+      );
+    }
+    for (const booking of day.bookings ?? []) {
+      add(
+        categories,
+        booking.bookingType === 'hotel'
+          ? 'accommodation'
+          : 'intercity_transport',
+        booking.amountMinor,
+        booking.currency,
         converter,
         displayCurrency,
       );

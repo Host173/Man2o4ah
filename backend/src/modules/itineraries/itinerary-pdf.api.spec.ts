@@ -137,6 +137,24 @@ describe('Itinerary PDF HTTP API (ITN-28)', () => {
   it('downloads a real printable PDF with safe headers without modifying the itinerary', async () => {
     const owner = await loginAs(t.connection, UserRole.USER);
     const id = await seed(owner.id, 2);
+    await model.updateOne(
+      { _id: id },
+      {
+        $push: {
+          'days.0.bookings': {
+            bookingType: 'flight',
+            bookingId: new Types.ObjectId(),
+            amountMinor: 12345,
+            currency: 'USD',
+          },
+          'days.1.bookings': {
+            bookingType: 'hotel',
+            amountMinor: 20000,
+            currency: 'USD',
+          },
+        },
+      },
+    );
     const before = await model.findById(id).lean();
 
     const response = await t
@@ -167,6 +185,8 @@ describe('Itinerary PDF HTTP API (ITN-28)', () => {
       'Guided tour',
       '12550 EGP (minor units)',
       'food: 0 JPY (minor units) - Included lunch',
+      'flight: 12345 USD (minor units)',
+      'hotel: 20000 USD (minor units)',
       'Day 1 (2027-01-31) - train: cairo to luxor - 30000 EGP (minor units)',
     ]) {
       expect(content).toContain(text);

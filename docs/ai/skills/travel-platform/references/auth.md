@@ -88,9 +88,10 @@ Ownership is checked in **services**, after loading the resource:
 
 ## 7. Frontend side (details in frontend.md and api-contract.md)
 
+- Implemented in `frontend/src/proxy.ts`, `frontend/src/lib/auth.ts` and `frontend/src/lib/routes.ts` (FE-81).
 - Never read tokens in JS. Login and logout run in the **browser** through the `/api` rewrite so the `Set-Cookie` headers land on the frontend origin.
-- Current user: Server Components call `getCurrentUser()` (server fetch of `/api/auth/me`, cached per request with React `cache`). Client Components receive the user as props or through a context filled by the root layout.
-- `proxy.ts` performs optimistic redirects only (no cookie means redirect to `/login?next=…`) and silently refreshes expired access tokens (frontend.md §5). Real checks stay in the backend.
+- Current user: Server Components call `getCurrentUser()` (server fetch of `/api/auth/me`, cached per request with React `cache`). Client Components receive the user as props; the root layout never loads the user (it would make every page dynamic, frontend.md §5).
+- `proxy.ts` performs optimistic redirects only (deny by default: no session on a non-public page means redirect to `/login?next=…`) and silently refreshes expired access tokens (frontend.md §5). Real checks stay in the backend.
 - Role landing pages after login: `user` → `/`, `admin` → `/admin`, `airline_moderator` → `/moderator/airline`, `hotel_moderator` → `/moderator/hotel`. If `mustChangePassword` is set, go to `/change-password` first.
 - ACC-10: restricted actions send guests to `/login?next=<current path>`. After login, redirect to `next` only if it starts with `/` and not `//`.
 

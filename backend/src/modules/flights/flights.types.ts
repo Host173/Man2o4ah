@@ -118,6 +118,30 @@ export interface FlightListQuery {
   limit: number;
 }
 
+export type AirlineStatusFilter = 'active' | 'inactive';
+
+/** Internal list query for admin provider listing (BE-01). */
+export interface AirlineListQuery {
+  status?: AirlineStatusFilter;
+  q?: string;
+  skip: number;
+  limit: number;
+}
+
+/** Minimal airline projection for admin provider listing (BE-01). */
+export interface AirlineListItem {
+  id: string;
+  name: string;
+  code: string;
+  isActive: boolean;
+}
+
+/** Offset-based airline list result (BE-01). */
+export interface AirlineListResult {
+  items: AirlineListItem[];
+  total: number;
+}
+
 /** A flight together with its airline: everything a booking needs to price and snapshot a segment. */
 export interface FlightWithAirline {
   flight: FlightView;
@@ -202,4 +226,43 @@ export interface SeatItem {
 /** The caller's transaction. Every inventory method runs inside it (data-model 4.1). */
 export interface InventoryOptions {
   session: ClientSession;
+}
+
+// --------------------------------------------------- seat selection
+
+/** One seat of a cabin's seat map (FLT-28). */
+export interface SeatView {
+  /** Row and letter, e.g. `12C`; unique within the cabin. */
+  seatNumber: string;
+  available: boolean;
+}
+
+/** A cabin's seat map. `seatSelection` is false for a cabin larger than `MAX_SELECTABLE_SEATS`. */
+export interface CabinSeatMapView {
+  cabinId: string;
+  cabinClass: CabinClass;
+  seatsPerRow: number;
+  seatSelection: boolean;
+  seats: SeatView[];
+}
+
+/** Every cabin's seat map of one flight. */
+export interface FlightSeatMapView {
+  flightId: string;
+  cabins: CabinSeatMapView[];
+}
+
+/** One passenger's chosen seat on one flight of a booking. */
+export interface BookingSeatView {
+  flightId: string;
+  cabinId: string;
+  passengerId: string;
+  seatNumber: string;
+}
+
+/** Choose (`seatNumber`) or release (`null`) one passenger's seat on one flight of the booking. */
+export interface SelectSeatInput {
+  flightId: string;
+  passengerId: string;
+  seatNumber: string | null;
 }

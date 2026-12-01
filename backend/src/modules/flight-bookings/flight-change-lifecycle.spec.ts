@@ -13,6 +13,7 @@ import { HOOK_TIMEOUT } from '../../../test/support/mongo-memory.js';
 import { createTestApp, type TestApp } from '../../../test/support/test-app.js';
 import { AppEvents } from '../../common/events/app-events.service.js';
 import { Events } from '../../common/events/events.js';
+import { ErrorCode } from '../../common/errors/error-codes.js';
 import { FlightsService } from '../flights/flights.service.js';
 import { SeatInventory } from '../flights/seat-inventory.js';
 import { PaymentsService } from '../payments/payments.service.js';
@@ -32,6 +33,8 @@ const CABIN = '6553a1f0c2b4e8a9d0f1f003';
 /** Same route a day later, 25 000 per seat: a paid change. */
 const LATER = '6553a1f0c2b4e8a9d0f1f004';
 const LATER_CABIN = '6553a1f0c2b4e8a9d0f1f005';
+const BACK = '6553a1f0c2b4e8a9d0f1f006';
+const BACK_CABIN = '6553a1f0c2b4e8a9d0f1f007';
 const USER = '6553a1f0c2b4e8a9d0f1f098';
 const SOMEONE_ELSE = '6553a1f0c2b4e8a9d0f1f099';
 const NOW = new Date('2027-03-01T00:00:00.000Z');
@@ -125,7 +128,10 @@ describe('a flight change after it is requested (FLT-27)', () => {
     vi.setSystemTime(NOW);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
   afterAll(() => t.close(), HOOK_TIMEOUT);
 
   /** A confirmed one-way booking for two adults on FLIGHT, paid 40 000. */
@@ -200,6 +206,190 @@ describe('a flight change after it is requested (FLT-27)', () => {
   const stored = (bookingId: string) => bookings.findById(bookingId).lean();
   const changeExpired = () =>
     events.payloadsOf(Events.FlightBookingChangeExpired);
+
+  async function addReturn(bookingId: string) {
+    const booking = await bookings.findById(bookingId).lean().orFail();
+    const departureAt = new Date('2027-03-20T08:00:00.000Z');
+    const arrivalAt = new Date(departureAt.getTime() + 4 * HOUR);
+    flights.data.addFlight({
+      id: BACK,
+      airlineId: AIRLINE,
+      departureAirportId: 'DXB',
+      arrivalAirportId: 'CAI',
+      departureAt,
+      arrivalAt,
+      cabins: [
+        {
+          id: BACK_CABIN,
+          cabinClass: 'economy',
+          totalSeats: 50,
+          availableSeats: 48,
+          bookedSeats: 2,
+          priceMinor: 20_000,
+        },
+      ],
+    });
+    await bookings.updateOne(
+      { _id: bookingId },
+      {
+        $set: {
+          tripType: 'round_trip',
+          lastDepartureAt: departureAt,
+          'pricing.totalMinor': 80_000,
+          'pricing.fareTotalMinor': 80_000,
+        },
+        $push: {
+          segments: {
+            ...booking.segments[0],
+            _id: new Types.ObjectId(),
+            direction: 'return',
+            flightId: BACK,
+            cabinId: BACK_CABIN,
+            departureAirportId: 'DXB',
+            arrivalAirportId: 'CAI',
+            departureAt,
+            arrivalAt,
+          },
+        },
+      },
+    );
+  }
+
+  it('cancels the current itinerary and both payments when a paid change wins after the provider scan', async () => {
+    const booking = await seed();
+    await addReturn(booking.id);
+    const { changeId } = await changes.change(booking.id, USER, {
+      direction: 'outbound',
+      flightId: LATER,
+      acceptPolicies: true,
+    });
+    const startSession = t.connection.startSession.bind(t.connection);
+    vi.spyOn(t.connection, 'startSession').mockImplementationOnce(async () => {
+      await pay(booking.id, changeId);
+      return startSession();
+    });
+
+    await expect(
+      t.moduleRef
+        .get(FlightProviderCancellationService)
+        .cancelBookingsOf(BACK, NOW),
+    ).resolves.toBe(1);
+
+    expect((await stored(booking.id))?.status).toBe('cancelled');
+    for (const [flightId, cabinId] of [
+      [FLIGHT, CABIN],
+      [LATER, LATER_CABIN],
+      [BACK, BACK_CABIN],
+    ]) {
+      expect(seats.counters(flightId, cabinId)).toEqual({
+        totalSeats: 50,
+        availableSeats: 50,
+        heldSeats: 0,
+        bookedSeats: 0,
+      });
+    }
+    expect(
+      payments.refunds.map((r) => ({
+        amountMinor: r.amountMinor,
+        changeId: payments.changeIds.get(r.refundId),
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        { amountMinor: 80_000, changeId: undefined },
+        { amountMinor: 10_000, changeId },
+      ]),
+    );
+    expect(payments.refunds).toHaveLength(2);
+  });
+
+  it('does not cancel a booking that changed away from the cancelled flight after the scan', async () => {
+    const { bookingId, changeId } = await withPendingChange();
+    const startSession = t.connection.startSession.bind(t.connection);
+    vi.spyOn(t.connection, 'startSession').mockImplementationOnce(async () => {
+      await pay(bookingId, changeId);
+      return startSession();
+    });
+
+    await expect(
+      t.moduleRef
+        .get(FlightProviderCancellationService)
+        .cancelBookingsOf(FLIGHT, NOW),
+    ).resolves.toBe(0);
+
+    expect((await stored(bookingId))?.status).toBe('confirmed');
+    expect(seats.counters(LATER, LATER_CABIN)?.bookedSeats).toBe(2);
+    expect(payments.refunds).toEqual([]);
+  });
+
+  it('applies the latest pending and retained segment times when reschedule sync wins before payment', async () => {
+    const original = await seed();
+    const bookingId = original.id;
+    await addReturn(bookingId);
+    const { changeId } = await changes.change(bookingId, USER, {
+      direction: 'outbound',
+      flightId: LATER,
+      acceptPolicies: true,
+    });
+    const departureAt = new Date('2027-03-11T10:00:00.000Z');
+    const returnAt = new Date('2027-03-21T08:00:00.000Z');
+    const sync = t.moduleRef.get(FlightRescheduleSyncService);
+    const startSession = t.connection.startSession.bind(t.connection);
+    vi.spyOn(t.connection, 'startSession').mockImplementationOnce(async () => {
+      await sync.sync({
+        flightId: LATER,
+        departureAt,
+        arrivalAt: new Date(departureAt.getTime() + 4 * HOUR),
+      });
+      await sync.sync({
+        flightId: BACK,
+        departureAt: returnAt,
+        arrivalAt: new Date(returnAt.getTime() + 4 * HOUR),
+      });
+      return startSession();
+    });
+
+    await pay(bookingId, changeId);
+
+    const booking = await stored(bookingId);
+    expect(booking?.segments[0].departureAt).toEqual(departureAt);
+    expect(booking?.firstDepartureAt).toEqual(departureAt);
+    expect(booking?.segments[1].departureAt).toEqual(returnAt);
+    expect(booking?.lastDepartureAt).toEqual(returnAt);
+    expect(booking?.pendingChange).toBeUndefined();
+    expect(booking?.changes).toHaveLength(1);
+    expect(changeExpired()).toEqual([]);
+  });
+
+  it('rejects a stale immediate change instead of overwriting a retained flight reschedule', async () => {
+    const booking = await seed();
+    await addReturn(booking.id);
+    flights.data.flight(LATER)!.cabins[0].priceMinor = 20_000;
+    const returnAt = new Date('2027-03-21T08:00:00.000Z');
+    const startSession = t.connection.startSession.bind(t.connection);
+    vi.spyOn(t.connection, 'startSession').mockImplementationOnce(async () => {
+      await t.moduleRef.get(FlightRescheduleSyncService).sync({
+        flightId: BACK,
+        departureAt: returnAt,
+        arrivalAt: new Date(returnAt.getTime() + 4 * HOUR),
+      });
+      return startSession();
+    });
+
+    await expect(
+      changes.change(booking.id, USER, {
+        direction: 'outbound',
+        flightId: LATER,
+        acceptPolicies: true,
+      }),
+    ).rejects.toMatchObject({ response: { code: ErrorCode.ConcurrentChange } });
+
+    const saved = await stored(booking.id);
+    expect(saved?.lastDepartureAt).toEqual(returnAt);
+    expect(saved?.segments[0].flightId.toString()).toBe(FLIGHT);
+    expect(saved?.changes).toBeUndefined();
+    expect(seats.counters(FLIGHT, CABIN)?.bookedSeats).toBe(2);
+    expect(seats.counters(LATER, LATER_CABIN)?.availableSeats).toBe(50);
+  });
 
   describe('payment (PAY-01)', () => {
     it('getPayable returns the waiting change to its owner, and 404 otherwise', async () => {
@@ -458,6 +648,29 @@ describe('a flight change after it is requested (FLT-27)', () => {
       );
       expect(byChange).toHaveLength(2);
       expect(result.refund?.amountMinor).toBe(20_000);
+    });
+
+    it('exposes a failed change-payment refund independently of the successful original refund', async () => {
+      const { bookingId, changeId } = await withPendingChange();
+      await pay(bookingId, changeId);
+      const refund = payments.refund.bind(payments);
+      vi.spyOn(payments, 'refund').mockImplementation(async (request) => {
+        const view = await refund(request);
+        payments.setStatus(
+          view.refundId,
+          request.changeId ? 'failed' : 'refunded',
+        );
+        return view;
+      });
+
+      const result = await t.moduleRef
+        .get(FlightCancellationService)
+        .cancel(bookingId, USER);
+
+      expect(result).toMatchObject({
+        refund: { amountMinor: 20_000, status: 'refunded' },
+        changeRefund: { amountMinor: 5_000, status: 'failed' },
+      });
     });
 
     it('a provider cancelling the waiting change’s new flight drops only the change', async () => {

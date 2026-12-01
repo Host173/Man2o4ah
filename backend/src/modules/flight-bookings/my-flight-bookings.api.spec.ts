@@ -345,6 +345,67 @@ describe('my flight bookings (FLT-25)', () => {
   });
 
   describe('the refund on the details (PAY-03)', () => {
+    it.each([
+      'user_cancellation',
+      'provider_cancellation',
+      'booking_change',
+    ] as const)(
+      'shows the independent change refund status for %s',
+      async (reason) => {
+        const id = await seed(
+          reason === 'booking_change' ? 'confirmed' : 'cancelled',
+          30 * DAY,
+        );
+        const changeId = new Types.ObjectId();
+        const booking = await model.findById(id).lean().orFail();
+        await model.updateOne(
+          { _id: id },
+          {
+            $push: {
+              changes: {
+                _id: changeId,
+                direction: 'outbound',
+                previousSegment: booking.segments[0],
+                newFlightId: booking.segments[0].flightId,
+                previousTotalMinor: 15_000,
+                newTotalMinor: 20_000,
+                differenceMinor: reason === 'booking_change' ? -5_000 : 5_000,
+                changedAt: new Date(),
+              },
+            },
+          },
+        );
+        const original =
+          reason === 'booking_change'
+            ? null
+            : await payments.refund({
+                bookingType: 'flight',
+                bookingId: id,
+                userId: owner.id,
+                amountMinor: 10_000,
+                currency: 'USD',
+                reason,
+              });
+        if (original) payments.setStatus(original.refundId, 'refunded');
+        const changed = await payments.refund({
+          bookingType: 'flight',
+          bookingId: id,
+          userId: owner.id,
+          amountMinor: 5_000,
+          currency: 'USD',
+          reason,
+          changeId: changeId.toHexString(),
+        });
+        payments.setStatus(changed.refundId, 'failed');
+
+        const res = await details(id).expect(200);
+        expect(res.body.refund).toEqual(original);
+        expect(res.body.changeRefund).toEqual(changed);
+        const stranger = await loginAs(t.connection, UserRole.USER);
+        await details(id, stranger).expect(404);
+      },
+    );
+
     it('shows a failed refund on a cancelled booking', async () => {
       const id = await seed('cancelled', 30 * DAY);
       const refund = await payments.refund({
@@ -404,6 +465,7 @@ describe('my flight bookings (FLT-25)', () => {
 
       const res = await details(id).expect(200);
       expect(res.body).toHaveProperty('refund', null);
+      expect(res.body).toHaveProperty('changeRefund', null);
     });
   });
 

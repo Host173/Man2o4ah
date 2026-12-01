@@ -118,6 +118,7 @@ Comments and reviews of a deactivated user stay visible but show **"Deleted user
 | 28 | `post_image_cleanups` | blog | Durable file cleanup for deleted posts (BLG-10) |
 | 29 | `email_deliveries` | notifications | Persistent email delivery/retry identities (GEN-01-B) |
 | 30 | `flight_seat_assignments` | flights | Chosen passenger seats; does not change inventory (FLT-28) |
+| 31 | `favourites` | favourites | Saved hotels and public itineraries per user (BON-02) |
 
 `admin` owns no collection. `storage` owns no collection (files on disk). `common` owns no collection.
 
@@ -817,6 +818,23 @@ Indexes: `{ createdAt: -1 }` · `{ actorId: 1, createdAt: -1 }` · `{ 'target.ty
 
 ---
 
+### 3.14 favourites
+
+#### `favourites`
+Saved hotels and public itineraries for a registered user (BON-02). `createdAt` only (`timestamps: { createdAt: true, updatedAt: false }`).
+
+Owned by package 7 (Mostafa). Requester-relayed owner agreement and Kareem's exception to complete these model artifacts in PR #330 are recorded in `docs/DECISIONS.md` §22 (2026-12-01).
+
+| Field | Type | Req | Rules |
+|---|---|---|---|
+| `userId` | ObjectId → users | ✓ | owner |
+| `targetType` | enum `hotel \| itinerary` | ✓ | |
+| `targetId` | ObjectId | ✓ | → `hotels` or `itineraries`, by `targetType` |
+
+Indexes: `{ userId: 1, targetType: 1, targetId: 1 }` **unique** · `{ userId: 1, createdAt: -1, _id: -1 }`
+
+---
+
 ## 4. Inventory operations
 
 These classes are the **only** code that changes inventory. Each method takes the caller's `session` and runs inside the caller's transaction. A method that cannot apply its change throws a domain error, which aborts the whole transaction. "Fails with" names the `ErrorCode` enum key (PascalCase key, UPPER_SNAKE value: `SeatsUnavailable` = `'SEATS_UNAVAILABLE'`; the enum is in the API contract). `InventoryCorrupted` (500) means the counters' invariant broke, which should never happen.
@@ -913,8 +931,11 @@ pending_payment ──payment succeeded──▶ confirmed ──end of trip/sta
 | blog | accounts, itineraries, storage |
 | moderation | — (uses the reportable-content port) |
 | admin | accounts, flights, hotels, flight-bookings, hotel-bookings, moderation, audit |
+| favourites | hotels, itineraries (BON-02; DECISIONS §22) |
 
 No cycles. When a module needs something from a module "above" it, it defines a **port** (an interface it owns) and the other module implements it (dependency inversion).
+
+**Favourites public summaries (BON-02).** When listing saved favourites, the module resolves targets only through `HotelsService.getPublicViewsByIds` and `ItinerariesService.getPublicViewsByIds`, which return plain summaries with string IDs. Inactive hotels and private, hidden or deactivated-author itineraries are omitted by their owner; the saved favourite remains, with `available: false` and a null summary. No cross-module model access is permitted.
 
 A URL path does not decide the module. Endpoints that combine provider data with booking data live in the **booking** module, because only it may depend on both: `GET /api/flights/:id/bookings` and `/passengers/export` (FLT-29) in flight-bookings; `GET /api/hotels/:id/availability` (HTL-08) and `/reservations` (HTL-22) in hotel-bookings.
 

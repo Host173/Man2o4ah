@@ -2316,3 +2316,29 @@ Implement the additive changeRefund design; shared-owner/team-leader agreement i
 How the output was used:
 Added the shared PaymentsService.getChangeRefund contract and matching real/fake behavior, exposed nullable changeRefund separately from the unchanged refund field in flight cancellation/details responses, and recorded the requester's confirmed agreement in docs/DECISIONS.md and docs/database/data-model.md.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BON-02
+
+Prompt:
+fix 330 the issues comments on it and resolve the merge conflicts on 331
+
+How the output was used:
+For PR #330 only, merged origin/develop while preserving complete prompt-log entries, committed the failing favourites index regression in 1cc37c8, registered FavouriteSchema, and synchronized the model, ownership references and Mermaid diagrams; PR #331 is handled separately.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BON-02
+
+Prompt:
+Owner agreement and Kareem's same-PR model exception are confirmed; fix and record them
+
+How the output was used:
+Recorded Pierre's requester-relayed confirmation of Mostafa/Mokhtar owner agreement and Kareem's same-PR frozen-model exception for PR #330 in docs/DECISIONS.md §22 and docs/database/data-model.md; no direct GitHub approvals or merge permission were claimed.
+================================================

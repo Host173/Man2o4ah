@@ -59,6 +59,9 @@ classDiagram
   namespace audit {
     class audit_logs
   }
+  namespace favourites {
+    class favourites_["favourites"]
+  }
 
   cities --> countries
   airports --> cities
@@ -91,3 +94,6 @@ classDiagram
   reports ..> posts : target (post, comment, review, itinerary)
   email_deliveries --> notifications_ : notificationId (optional)
   email_deliveries ..> users : recipient
+  favourites_ ..> users : userId
+  favourites_ ..> hotels_ : targetId when hotel
+  favourites_ ..> itineraries_ : targetId when itinerary

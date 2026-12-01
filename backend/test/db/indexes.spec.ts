@@ -176,6 +176,11 @@ const EXPECTED: Record<string, ExpectedIndex[]> = {
     { key: { actorId: 1, createdAt: -1 } },
     { key: { 'target.type': 1, 'target.id': 1 } },
   ],
+  // 3.14 favourites
+  favourites: [
+    { key: { userId: 1, targetType: 1, targetId: 1 }, unique: true },
+    { key: { userId: 1, createdAt: -1, _id: -1 } },
+  ],
 };
 
 /** A canonical, comparable string for one index. */
@@ -206,11 +211,11 @@ describe('indexes match docs/database/data-model.md', () => {
     await db.stop();
   }, HOOK_TIMEOUT);
 
-  it('covers exactly the 30 collections of the data model', () => {
+  it('covers exactly the 31 collections of the data model', () => {
     expect(Object.keys(ALL_SCHEMAS).sort()).toEqual(
       Object.keys(EXPECTED).sort(),
     );
-    expect(Object.keys(EXPECTED)).toHaveLength(30);
+    expect(Object.keys(EXPECTED)).toHaveLength(31);
   });
 
   it.each(Object.keys(EXPECTED))(

@@ -1461,4 +1461,57 @@ describe('FakeItinerariesService.getPublicById (ITN-21)', () => {
 
     expect((await itineraries.getPublicById(id)).days[0].cityId).toBe('cairo');
   });
+
+  describe('getPublicViewsByIds (BON-02)', () => {
+    it('returns visible public itineraries keyed by id and omits private, hidden, deactivated-author, unknown, and malformed ids', async () => {
+      const hiddenId = 'e'.repeat(24);
+      const itineraries = new FakeItinerariesService([
+        {
+          id: hiddenId,
+          ownerId: 'c'.repeat(24),
+          title: 'Hidden Trip',
+          countryCodes: ['EG'],
+          startDate: new Date('2026-12-10'),
+          dayCount: 1,
+          cityIds: ['cairo'],
+          updatedAt: new Date(),
+          isHidden: true,
+        },
+      ]);
+      const pubId = await publicTrip(itineraries);
+      const priv = await itineraries.create(createDto(), 'user-2');
+      const deactOwner = 'd'.repeat(24);
+      const deact = await itineraries.create(createDto(), deactOwner);
+      await itineraries.update(
+        deact._id,
+        { visibility: ItineraryVisibility.PUBLIC },
+        deactOwner,
+      );
+      await itineraries.onUserDeactivated({ userId: deactOwner });
+
+      expect(await itineraries.getPublicViewsByIds([])).toEqual(new Map());
+
+      const views = await itineraries.getPublicViewsByIds([
+        pubId,
+        pubId,
+        priv._id,
+        hiddenId,
+        deact._id,
+        'f'.repeat(24),
+        'bad-id',
+      ]);
+
+      expect([...views.entries()]).toEqual([
+        [
+          pubId,
+          {
+            id: pubId,
+            title: 'Egypt in a week',
+            authorName: null,
+            dayCount: 1,
+          },
+        ],
+      ]);
+    });
+  });
 });

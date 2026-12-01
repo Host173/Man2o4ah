@@ -246,3 +246,11 @@ export interface PublicItineraryQuery {
   /** Filter by city id (ITN-21). */
   cityId?: string;
 }
+
+/** Public itinerary summary for batched favourite card lookups (`BON-02`). */
+export interface PublicItineraryCardSummary {
+  id: string;
+  title: string;
+  authorName: string | null;
+  dayCount: number;
+}

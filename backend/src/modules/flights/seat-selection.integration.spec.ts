@@ -493,6 +493,52 @@ describe('SeatSelectionService integration (FLT-28)', () => {
   });
 
   it.each([0, 1])(
+    'removes a saved seat %i ms past departure even while the flight is still scheduled',
+    async (pastDepartureBy) => {
+      const departureAt = new Date(Date.now() + 60_000);
+      const flight = await createFlight({ departureAt });
+      const value = booking(flight, { status: 'confirmed' });
+      vi.spyOn(Date, 'now').mockReturnValue(departureAt.getTime() - 1);
+      vi.spyOn(bookings, 'getSeatable')
+        .mockResolvedValueOnce(structuredClone(value))
+        .mockImplementationOnce(async () => {
+          expect(await assignments.countDocuments()).toBe(1);
+          vi.spyOn(Date, 'now').mockReturnValue(
+            departureAt.getTime() + pastDepartureBy,
+          );
+          return value;
+        });
+
+      await expect(select(value, '1A')).rejects.toMatchObject({
+        response: { code: ErrorCode.InvalidStatusTransition },
+      });
+      expect(await assignments.countDocuments()).toBe(0);
+    },
+  );
+
+  it.each(['cancelled', 'departed'] as const)(
+    'removes a saved seat when the flight becomes %s during the write',
+    async (status) => {
+      const flight = await createFlight();
+      const value = booking(flight, { status: 'confirmed' });
+      vi.spyOn(bookings, 'getSeatable')
+        .mockResolvedValueOnce(structuredClone(value))
+        .mockImplementationOnce(async () => {
+          expect(await assignments.countDocuments()).toBe(1);
+          await flights
+            .updateOne({ _id: flight.id }, { $set: { status } })
+            .exec();
+          return value;
+        });
+
+      await expect(select(value, '1A')).rejects.toMatchObject({
+        response: { code: ErrorCode.InvalidStatusTransition },
+      });
+      expect(await assignments.countDocuments()).toBe(0);
+    },
+  );
+
+  it.each([0, 1])(
     'rejects a pending hold %i ms past its deadline even when its status has not changed',
     async (overdueBy) => {
       const flight = await createFlight();

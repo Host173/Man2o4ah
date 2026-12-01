@@ -45,7 +45,10 @@ describe('Seat selection HTTP API (FLT-28)', () => {
     await clearCollections(t.connection);
     bookings.clear();
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
   afterAll(() => t.close(), HOOK_TIMEOUT);
 
   async function createFlight() {
@@ -190,6 +193,31 @@ describe('Seat selection HTTP API (FLT-28)', () => {
       200,
     );
     expect(response.body).toEqual([]);
+  });
+
+  it('answers 409 and removes the assignment when a seat write crosses departure', async () => {
+    const flight = await createFlight();
+    const stored = await flights.findById(flight.id).lean().orFail();
+    vi.setSystemTime(new Date(stored.departureAt.getTime() - 1));
+    const user = await loginAs(t.connection, UserRole.USER);
+    const value = bookingOf(user, flight, 'confirmed');
+    vi.spyOn(bookings, 'getSeatable')
+      .mockResolvedValueOnce(structuredClone(value))
+      .mockImplementationOnce(async () => {
+        vi.setSystemTime(stored.departureAt);
+        return value;
+      });
+
+    const response = await patchSeat(user, value, { seatNumber: '1A' }).expect(
+      409,
+    );
+    expect(response.body.code).toBe(ErrorCode.InvalidStatusTransition);
+    const seats = await t
+      .http()
+      .get(`/api/flight-bookings/${value.id}/seats`)
+      .set('Cookie', user.cookie)
+      .expect(200);
+    expect(seats.body).toEqual([]);
   });
 
   it('answers 409 SEATS_UNAVAILABLE for a seat another user took', async () => {

@@ -27,6 +27,7 @@ import {
   SESSION_IDLE_MS,
 } from './auth.constants.js';
 import type { AccessTokenPayload } from './auth.types.js';
+import { EmailVerificationService } from './email-verification.service.js';
 
 /** MongoDB's duplicate-key error code. */
 const DUPLICATE_KEY = 11000;
@@ -136,6 +137,7 @@ export class AuthService {
     @InjectModel(Session.name) private readonly sessionModel: Model<Session>,
     private readonly jwt: JwtService,
     @InjectConnection() private readonly connection: Connection,
+    private readonly verification: EmailVerificationService,
   ) {}
 
   /**
@@ -434,21 +436,37 @@ export class AuthService {
   /**
    * ACC-01: creates a `user` account with only a salted bcrypt hash of the
    * password (GEN-13) and the consent time. Doesn't log the user in. A taken
-   * email throws 409 EMAIL_TAKEN.
+   * email throws 409 EMAIL_TAKEN. ACC-02: creates an unverified account and
+   * queues its verification email in the same transaction.
    */
   async register(dto: RegisterDto): Promise<MeDto> {
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
     try {
       // No "does this email exist?" lookup first: two parallel requests could
       // both pass it. The unique index on email decides instead.
-      const user = await this.userModel.create({
-        name: dto.name,
-        email: dto.email,
-        passwordHash,
-        role: UserRole.USER,
-        termsAcceptedAt: new Date(),
+      return await this.connection.transaction(async (session) => {
+        const request = this.verification.newRequest();
+        const [user] = await this.userModel.create(
+          [
+            {
+              name: dto.name,
+              email: dto.email,
+              passwordHash,
+              role: UserRole.USER,
+              termsAcceptedAt: new Date(),
+              emailVerifiedAt: null,
+              ...request,
+            },
+          ],
+          { session },
+        );
+        await this.verification.enqueue(
+          user._id.toString(),
+          request.emailVerificationId,
+          session,
+        );
+        return toMe(user);
       });
-      return toMe(user);
     } catch (error) {
       if (isDuplicateEmail(error)) {
         throw new ConflictException({

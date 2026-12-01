@@ -36,6 +36,9 @@ classDiagram
     class User {
       name : string
       email : string unique
+      emailVerifiedAt : Date? (null means pending)
+      emailVerificationId : string?
+      emailVerificationExpiresAt : Date?
       passwordHash : string
       role : user/admin/airline_moderator/hotel_moderator
       status : active/suspended/deactivated

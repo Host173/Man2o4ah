@@ -74,7 +74,7 @@ backend/seed-data/        course CSVs (never edit)
 | Module | May import services of |
 |---|---|
 | reference-data, storage, notifications, audit | — |
-| accounts | reference-data, notifications (registers `EmailRecipientLookup` only) |
+| accounts | reference-data, notifications (registers `EmailRecipientLookup`; queues ACC-02 through exported `EmailDeliveryService`) |
 | fx | reference-data |
 | flights | reference-data, storage |
 | hotels | reference-data, storage |
@@ -99,7 +99,7 @@ When a lower module needs something from a higher one, the lower module owns an 
 | `ReportableContent` (moderation) | blog (post, comment), hotel-bookings (review), itineraries (itinerary) | `exists(id)`, `hide(id)`, `delete(id)` |
 | `ActiveBookingsCheck` (accounts) | flight-bookings, hotel-bookings | `hasUpcomingConfirmed(userId)` |
 | `SeatableBookingSource` (flights, FLT-28) | flight-bookings | `getSeatable(bookingId, userId)` returns owned plain views including `holdExpiresAt`; 404 for another owner |
-| `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` -> `{ userId, email }` or null; via `EmailRecipientRegistry` |
+| `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` -> `{ userId, email }` or null; `getVerificationLink(userId, requestId)` -> current URL or null (ACC-02); via `EmailRecipientRegistry` |
 
 Ports are registered with injection tokens defined in the owning module; implementers provide them. Until the implementer exists, the owner tests against a fake.
 

@@ -43,9 +43,13 @@ describe(
       ]);
     });
 
-    it('registers a fresh user per scenario', async () => {
+    it('registers and verifies a fresh user per scenario', async () => {
       const user = await app.newUser();
       await user.get('/api/auth/me').expect(200);
+      const stored = await app.t.connection
+        .collection('users')
+        .findOne({ email: user.email });
+      expect(stored?.emailVerifiedAt).toBeInstanceOf(Date);
     });
 
     it('holds the invariants on the fresh world', async () => {

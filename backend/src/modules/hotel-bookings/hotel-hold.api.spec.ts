@@ -9,7 +9,8 @@ import { HOOK_TIMEOUT } from '../../../test/support/mongo-memory.js';
 import { createTestApp, type TestApp } from '../../../test/support/test-app.js';
 import { MAX_PRICE_MINOR } from '../../common/money/money.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
-import { UserRole } from '../accounts/schemas/user.schema.js';
+import { User, UserRole } from '../accounts/schemas/user.schema.js';
+import { EmailVerificationService } from '../accounts/auth/email-verification.service.js';
 import { HotelsService } from '../hotels/hotels.service.js';
 import { RoomNightInventory } from '../hotels/room-night-inventory.js';
 import { HotelBookingsModule } from './hotel-bookings.module.js';
@@ -90,6 +91,40 @@ describe('POST /api/hotel-bookings (HTL-16, HTL-18)', () => {
   }, HOOK_TIMEOUT);
 
   afterAll(() => t.close(), HOOK_TIMEOUT);
+
+  it('ACC-02 blocks an unverified user without reserving rooms, then allows verification and a hold', async () => {
+    const user = await loginAs(t.connection, UserRole.USER);
+    const verification = t.moduleRef.get(EmailVerificationService);
+    const request = verification.newRequest();
+    await t.connection
+      .model(User.name)
+      .updateOne(
+        { _id: user.id },
+        { $set: { emailVerifiedAt: null, ...request } },
+      );
+    const count = await reservations.countDocuments();
+    const stay = {
+      ...body(),
+      checkInDate: '2027-07-10',
+      checkOutDate: '2027-07-12',
+    };
+    const reserve = vi.spyOn(t.moduleRef.get(RoomNightInventory), 'reserve');
+    const blocked = await t
+      .http()
+      .post(URL)
+      .set('Cookie', user.cookie)
+      .send(stay)
+      .expect(403);
+    expect(blocked.body.code).toBe('EMAIL_NOT_VERIFIED');
+    expect(reserve).not.toHaveBeenCalled();
+    expect(await reservations.countDocuments()).toBe(count);
+    const link = new globalThis.URL(
+      (await verification.getLink(user.id, request.emailVerificationId))!,
+    );
+    await t.http().get(`${link.pathname}${link.search}`).expect(204);
+    await t.http().post(URL).set('Cookie', user.cookie).send(stay).expect(201);
+    reserve.mockRestore();
+  });
 
   it('answers 201 with the hold, owned by the logged-in user', async () => {
     const user = await loginAs(t.connection, UserRole.USER);

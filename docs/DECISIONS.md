@@ -3,7 +3,7 @@
 Decisions the team has agreed on. Don't change a locked decision without the team leader (Kareem).
 If a question isn't answered here and can't be decided alone, don't assume: ask the team leader.
 
-Last updated: 2026-12-01 (BON-02 owner agreement and same-PR model exception)
+Last updated: 2026-12-01 (ACC-02 email verification; BON-02 owner agreement and same-PR model exception)
 
 ---
 
@@ -39,6 +39,8 @@ Infrastructure (not domain modules):
 - **common:** shared guards (roles, ownership), error filter, pagination helper, decorators. No business logic.
 
 ## 3. Module rules
+
+- **Email verification (ACC-02, 1 Dec):** Pierre confirmed Aisha/Aya's cross-package agreement and Kareem's approval of the frozen verification fields, auth contracts/error codes and Notifications integration in this feature. Only new guest registrations require verification; pre-existing and admin-created accounts retain booking access. Demo users registered through the guest API require verification too. Links are single-use, expire after 24 hours and are replaced by resend. Registration/resend and the delivery identity commit together; verification deliveries remain queued while SMTP is disabled. Accounts signs a domain-separated HMAC using the existing access secret and a random request UUID, and Notifications resolves the current link through its registered Accounts adapter when sending. No bearer link is stored. Both booking services check Accounts before any hold work. See data model §3.2/§3.12/§6.
 
 - **Account deactivation and payment confirmation (ACC-12, 20 Nov):** the requester confirmed Aisha, Aya and Kareem's approval of the shared changes. Confirmation calls `AccountsService.tryLockForBookingConfirmation(userId, { session })` in its transaction; accounts increments the user's existing Mongoose `__v` to fence writes. Self-deactivation changes the user's status before checking both booking ports on that same transaction snapshot. If deactivation wins, paid pending hotel reservations expire and release inventory transactionally, then request a full `late_payment` refund after commit. This is an approved additional hold-expiry trigger, not a new lifecycle state. Suspension leaves existing bookings valid. Future flight confirmation must use the same fence and inventory/session protocol.
 

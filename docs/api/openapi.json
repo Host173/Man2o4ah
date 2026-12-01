@@ -1,6 +1,64 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/auth/verify-email": {
+      "get": {
+        "description": "Single-use link, valid for 24 hours. Does not log in or change existing sessions.",
+        "operationId": "AuthController_verifyEmail",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "description": "The single-use token from the verification email",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Email verified; booking is now allowed."
+          },
+          "400": {
+            "description": "INVALID_VERIFICATION_LINK: expired, replaced, used or invalid link; VALIDATION_FAILED: malformed token."
+          }
+        },
+        "summary": "ACC-02 Verify an email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/resend-verification": {
+      "post": {
+        "description": "Replaces earlier links. Always 204 for a valid email, including unknown and already verified accounts.",
+        "operationId": "AuthController_resendVerification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Verification requested, if the account requires it."
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: invalid email."
+          }
+        },
+        "summary": "ACC-02 Resend email verification",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/register": {
       "post": {
         "description": "Always creates a registered user: admins are seeded and moderators are created by an admin, never self-registered (ACC-18). The backend validates every field and answers 400 VALIDATION_FAILED with one message per invalid field in details (GEN-02, GEN-13). Passwords are stored only as salted hashes (GEN-13).",
@@ -18,7 +76,7 @@
         },
         "responses": {
           "201": {
-            "description": "Account created. The user is not logged in.",
+            "description": "Account created. The user is not logged in. ACC-02: verification email queued; verify before booking.",
             "content": {
               "application/json": {
                 "schema": {
@@ -300,6 +358,167 @@
         "summary": "ACC-12 Deactivate my account",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "NotificationsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedNotificationsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "GEN-01 List my notifications, newest first",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/unread-count": {
+      "get": {
+        "operationId": "NotificationsController_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "GEN-01 Count my unread notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/read-all": {
+      "patch": {
+        "operationId": "NotificationsController_readAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAllResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "GEN-01 Mark all my notifications as read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "patch": {
+        "operationId": "NotificationsController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "6736f0b2c5a1b2c3d4e5f601",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed notification id"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Notification not found"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "GEN-01 Mark one of my notifications as read",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -1538,6 +1757,44 @@
         ]
       }
     },
+    "/api/flights/{id}/seats": {
+      "get": {
+        "description": "Every cabin’s seats, numbered row by row from 1A, with whether each is free. Numbers restart in every cabin.",
+        "operationId": "SeatSelectionController_getSeatMap",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightSeatMapResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed flight ID"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such flight"
+          }
+        },
+        "summary": "FLT-28 Show the seat map of a flight",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
     "/api/flight-bookings": {
       "post": {
         "description": "Validates the passengers and baggage against the selected flights and returns the summary. Nothing is saved; POST /flight-bookings/hold reserves the seats. All prices are in the single platform currency, USD (PAY-04).",
@@ -1686,7 +1943,7 @@
             "description": "Authentication required"
           },
           "403": {
-            "description": "FORBIDDEN_ROLE: users only"
+            "description": "FORBIDDEN_ROLE: users only; EMAIL_NOT_VERIFIED: verify email before booking (ACC-02)"
           },
           "409": {
             "description": "SEATS_UNAVAILABLE"
@@ -2028,6 +2285,116 @@
         "summary": "FLT-29 Export a flight passenger list as CSV",
         "tags": [
           "flight-bookings"
+        ]
+      }
+    },
+    "/api/flight-bookings/{id}/seats": {
+      "get": {
+        "operationId": "FlightSeatSelectionController_getBookingSeats",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingSeatResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed booking ID"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or another user’s"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "FLT-28 Show the seats chosen on my flight booking",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
+    "/api/flight-bookings/{id}/seat": {
+      "patch": {
+        "description": "Only on an unexpired pending or confirmed booking of a scheduled flight before departure. Infants take no seat. `seatNumber: null` releases the seat. Returns all seats of the booking.",
+        "operationId": "FlightSeatSelectionController_selectSeat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectSeatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingSeatResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed body, flight or passenger not in the booking, an infant, or a seat not in the booked cabin"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or another user’s"
+          },
+          "409": {
+            "description": "SEATS_UNAVAILABLE: seat taken; INVALID_STATUS_TRANSITION: booking or flight no longer allows seat selection; CONCURRENT_CHANGE: the same passenger’s seat changed at the same time"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "FLT-28 Choose, change or release a passenger’s seat",
+        "tags": [
+          "flights"
         ]
       }
     },
@@ -3417,7 +3784,7 @@
             "description": "Authentication required"
           },
           "403": {
-            "description": "FORBIDDEN_ROLE: users only"
+            "description": "FORBIDDEN_ROLE: users only; EMAIL_NOT_VERIFIED: verify email before booking (ACC-02)"
           },
           "409": {
             "description": "ROOMS_UNAVAILABLE"
@@ -7099,6 +7466,103 @@
         ]
       }
     },
+    "/api/admin/providers": {
+      "get": {
+        "operationId": "AdminController_listProviders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Filter providers by type",
+            "schema": {
+              "example": "airline",
+              "type": "string",
+              "enum": [
+                "airline",
+                "hotel"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Filter providers by active status",
+            "schema": {
+              "example": "active",
+              "type": "string",
+              "enum": [
+                "active",
+                "inactive"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive literal search matching provider name (or code for airlines)",
+            "schema": {
+              "maxLength": 100,
+              "example": "egypt",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedAdminProvidersResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter or pagination query"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Admin role required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "BE-01 List airlines and hotels with status and moderator counts",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/moderators": {
       "post": {
         "operationId": "AdminController_createModerator",
@@ -7403,167 +7867,6 @@
           "admin"
         ]
       }
-    },
-    "/api/notifications": {
-      "get": {
-        "operationId": "NotificationsController_list",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 50,
-              "default": 10,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedNotificationsResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed"
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "GEN-01 List my notifications, newest first",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/notifications/unread-count": {
-      "get": {
-        "operationId": "NotificationsController_unreadCount",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnreadCountResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "GEN-01 Count my unread notifications",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/notifications/read-all": {
-      "patch": {
-        "operationId": "NotificationsController_readAll",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadAllResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "GEN-01 Mark all my notifications as read",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/notifications/{id}/read": {
-      "patch": {
-        "operationId": "NotificationsController_markRead",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "example": "6736f0b2c5a1b2c3d4e5f601",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Malformed notification id"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "404": {
-            "description": "Notification not found"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "GEN-01 Mark one of my notifications as read",
-        "tags": [
-          "notifications"
-        ]
-      }
     }
   },
   "info": {
@@ -7583,6 +7886,18 @@
       }
     },
     "schemas": {
+      "ResendVerificationDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "traveler@example.test"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
       "RegisterDto": {
         "type": "object",
         "properties": {
@@ -7832,6 +8147,137 @@
         },
         "required": [
           "confirm"
+        ]
+      },
+      "NotificationEntityDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "flight_booking"
+          },
+          "id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f602"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "NotificationResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f601"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "booking_confirmed",
+              "booking_cancelled",
+              "refund_updated",
+              "flight_schedule_changed",
+              "flight_cancelled",
+              "account_suspended",
+              "account_reactivated",
+              "provider_deactivated",
+              "provider_reactivated"
+            ],
+            "example": "booking_confirmed"
+          },
+          "title": {
+            "type": "string",
+            "example": "Flight booking confirmed"
+          },
+          "message": {
+            "type": "string",
+            "example": "Your flight booking FB-1234 is confirmed."
+          },
+          "entity": {
+            "$ref": "#/components/schemas/NotificationEntityDto"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "null while the notification is unread"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-15T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "_id",
+          "type",
+          "title",
+          "message",
+          "readAt",
+          "createdAt"
+        ]
+      },
+      "PaginatedNotificationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponseDto"
+            }
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 10
+          },
+          "total": {
+            "type": "number",
+            "example": 12
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "total",
+          "totalPages"
+        ]
+      },
+      "UnreadCountResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "ReadAllResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number",
+            "example": 3,
+            "description": "How many notifications were marked as read"
+          }
+        },
+        "required": [
+          "updated"
         ]
       },
       "CountryResponseDto": {
@@ -8743,6 +9189,78 @@
         },
         "required": [
           "tiers"
+        ]
+      },
+      "SeatResponseDto": {
+        "type": "object",
+        "properties": {
+          "seatNumber": {
+            "type": "string",
+            "example": "12C"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "seatNumber",
+          "available"
+        ]
+      },
+      "CabinSeatMapResponseDto": {
+        "type": "object",
+        "properties": {
+          "cabinId": {
+            "type": "string",
+            "description": "`_id` of the cabin inside the flight"
+          },
+          "cabinClass": {
+            "type": "string",
+            "enum": [
+              "economy",
+              "premium_economy",
+              "business",
+              "first"
+            ]
+          },
+          "seatsPerRow": {
+            "type": "integer"
+          },
+          "seatSelection": {
+            "type": "boolean",
+            "description": "false for a cabin too large for a seat map; `seats` is then empty"
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeatResponseDto"
+            }
+          }
+        },
+        "required": [
+          "cabinId",
+          "cabinClass",
+          "seatsPerRow",
+          "seatSelection",
+          "seats"
+        ]
+      },
+      "FlightSeatMapResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string"
+          },
+          "cabins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CabinSeatMapResponseDto"
+            }
+          }
+        },
+        "required": [
+          "_id",
+          "cabins"
         ]
       },
       "FlightSegmentRequestDto": {
@@ -9765,6 +10283,54 @@
           "total",
           "totalPages",
           "seatsRemainingPerCabin"
+        ]
+      },
+      "BookingSeatResponseDto": {
+        "type": "object",
+        "properties": {
+          "flightId": {
+            "type": "string"
+          },
+          "cabinId": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "seatNumber": {
+            "type": "string",
+            "example": "12C"
+          }
+        },
+        "required": [
+          "flightId",
+          "cabinId",
+          "passengerId",
+          "seatNumber"
+        ]
+      },
+      "SelectSeatDto": {
+        "type": "object",
+        "properties": {
+          "flightId": {
+            "type": "string",
+            "description": "A flight of this booking (`segments[].flightId`)"
+          },
+          "passengerId": {
+            "type": "string",
+            "description": "A passenger of this booking (`passengers[]._id`)"
+          },
+          "seatNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "12C",
+            "description": "Row and letter from the seat map (GET /api/flights/:id/seats); `null` releases the passenger’s seat"
+          }
+        },
+        "required": [
+          "flightId",
+          "passengerId",
+          "seatNumber"
         ]
       },
       "CreatePaymentDto": {
@@ -14336,6 +14902,95 @@
           "totalPages"
         ]
       },
+      "AdminProviderResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f601"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "airline",
+              "hotel"
+            ],
+            "example": "airline"
+          },
+          "name": {
+            "type": "string",
+            "example": "EgyptAir"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "example": "active"
+          },
+          "moderatorCount": {
+            "type": "number",
+            "example": 2
+          },
+          "code": {
+            "type": "string",
+            "example": "MS",
+            "description": "Present for airlines only"
+          },
+          "cityId": {
+            "type": "string",
+            "example": "cairo",
+            "description": "Present for hotels only"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "EG",
+            "description": "Present for hotels only"
+          }
+        },
+        "required": [
+          "_id",
+          "type",
+          "name",
+          "status",
+          "moderatorCount"
+        ]
+      },
+      "PaginatedAdminProvidersResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminProviderResponseDto"
+            }
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 10
+          },
+          "total": {
+            "type": "number",
+            "example": 1
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "total",
+          "totalPages"
+        ]
+      },
       "CreateModeratorDto": {
         "type": "object",
         "properties": {
@@ -14390,137 +15045,6 @@
         },
         "required": [
           "temporaryPassword"
-        ]
-      },
-      "NotificationEntityDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "example": "flight_booking"
-          },
-          "id": {
-            "type": "string",
-            "example": "6736f0b2c5a1b2c3d4e5f602"
-          }
-        },
-        "required": [
-          "type",
-          "id"
-        ]
-      },
-      "NotificationResponseDto": {
-        "type": "object",
-        "properties": {
-          "_id": {
-            "type": "string",
-            "example": "6736f0b2c5a1b2c3d4e5f601"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "booking_confirmed",
-              "booking_cancelled",
-              "refund_updated",
-              "flight_schedule_changed",
-              "flight_cancelled",
-              "account_suspended",
-              "account_reactivated",
-              "provider_deactivated",
-              "provider_reactivated"
-            ],
-            "example": "booking_confirmed"
-          },
-          "title": {
-            "type": "string",
-            "example": "Flight booking confirmed"
-          },
-          "message": {
-            "type": "string",
-            "example": "Your flight booking FB-1234 is confirmed."
-          },
-          "entity": {
-            "$ref": "#/components/schemas/NotificationEntityDto"
-          },
-          "readAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "example": null,
-            "description": "null while the notification is unread"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-11-15T12:00:00.000Z"
-          }
-        },
-        "required": [
-          "_id",
-          "type",
-          "title",
-          "message",
-          "readAt",
-          "createdAt"
-        ]
-      },
-      "PaginatedNotificationsResponseDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NotificationResponseDto"
-            }
-          },
-          "page": {
-            "type": "number",
-            "example": 1
-          },
-          "limit": {
-            "type": "number",
-            "example": 10
-          },
-          "total": {
-            "type": "number",
-            "example": 12
-          },
-          "totalPages": {
-            "type": "number",
-            "example": 2
-          }
-        },
-        "required": [
-          "items",
-          "page",
-          "limit",
-          "total",
-          "totalPages"
-        ]
-      },
-      "UnreadCountResponseDto": {
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": "number",
-            "example": 3
-          }
-        },
-        "required": [
-          "count"
-        ]
-      },
-      "ReadAllResponseDto": {
-        "type": "object",
-        "properties": {
-          "updated": {
-            "type": "number",
-            "example": 3,
-            "description": "How many notifications were marked as read"
-          }
-        },
-        "required": [
-          "updated"
         ]
       }
     }

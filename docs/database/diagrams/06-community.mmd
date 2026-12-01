@@ -55,10 +55,11 @@ classDiagram
     }
     class EmailDelivery {
       deliveryKey : string (unique)
-      kind : notification/moderator_invitation
+      kind : notification/moderator_invitation/email_verification
       userId : ObjectId
       notificationId : ObjectId?
       invitationEventId : string?
+      verificationRequestId : string?
       status : pending/sending/sent/failed
       attempts : int
       nextAttemptAt : Date

@@ -99,7 +99,10 @@ export class FlightBookingsController {
     description: 'VALIDATION_FAILED, with field details',
   })
   @ApiUnauthorizedResponse({ description: 'Authentication required' })
-  @ApiForbiddenResponse({ description: 'FORBIDDEN_ROLE: users only' })
+  @ApiForbiddenResponse({
+    description:
+      'FORBIDDEN_ROLE: users only; EMAIL_NOT_VERIFIED: verify email before booking (ACC-02)',
+  })
   @ApiConflictResponse({ description: 'SEATS_UNAVAILABLE' })
   hold(
     @Body() body: FlightQuoteRequestDto,

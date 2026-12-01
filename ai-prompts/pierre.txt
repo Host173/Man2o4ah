@@ -2255,3 +2255,39 @@ of fixit
 How the output was used:
 Added five failing integration/API departure-boundary and mid-write flight-status regressions in test commit 1f7386d before changing backend/src/modules/flights/seat-selection.service.ts. The service now revalidates the flight and booking after saving and removes rejected assignments while propagating errors. All 62 focused tests and backend npm run verify passed: 3640 tests, 48 E2E tests, format, lint, typecheck, coverage and build. The implementation and this entry are committed together for the existing #319 branch; no PR merge performed.
 ================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-02
+
+Prompt:
+make feature acc-02 ticket and then make a pr
+
+How the output was used:
+Implemented ACC-02 in backend Accounts/Notifications and both booking holds, with unit/API/schema/fake tests, verified journey fixtures and model/API documentation; backend npm run verify passed (3667 tests, 48 E2E tests). Changes and this entry are committed together for the requested PR. Unrelated hotel work was left untouched in the original worktree.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-02
+
+Prompt:
+Aisha and Aya have approved this cross-package change
+
+How the output was used:
+Recorded Aisha/Aya's cross-package agreement in docs/DECISIONS.md and implemented the approved Accounts and Bookings changes.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-02
+
+Prompt:
+shared_contract_approval=Approved: verification fields/model documentation, auth contracts/error codes, and Notifications integration, existing_accounts=Treat pre-existing accounts as verified; require verification only for new registrations, verification_links=Approve suggested policy
+
+How the output was used:
+Recorded the approved shared model/auth/Notifications changes and legacy-account policy in docs/DECISIONS.md; implemented single-use 24-hour links with resend, preserving access for pre-existing accounts.
+================================================

@@ -4,6 +4,7 @@ import { Schema as MongooseSchema, Types } from 'mongoose';
 export const EmailDeliveryKind = {
   NOTIFICATION: 'notification',
   MODERATOR_INVITATION: 'moderator_invitation',
+  EMAIL_VERIFICATION: 'email_verification',
 } as const;
 export type EmailDeliveryKind =
   (typeof EmailDeliveryKind)[keyof typeof EmailDeliveryKind];
@@ -24,6 +25,7 @@ export const EmailDeliveryError = {
   SMTP_REJECTED: 'smtp_rejected',
   SMTP_UNKNOWN: 'smtp_unknown',
   NOTIFICATION_MISSING: 'notification_missing',
+  VERIFICATION_OBSOLETE: 'verification_obsolete',
   ATTEMPTS_EXHAUSTED: 'attempts_exhausted',
 } as const;
 export type EmailDeliveryError =
@@ -50,6 +52,9 @@ export class EmailDelivery {
 
   @Prop({ type: String, trim: true })
   invitationEventId?: string;
+
+  @Prop({ type: String })
+  verificationRequestId?: string;
 
   @Prop({
     type: String,
@@ -94,13 +99,23 @@ EmailDeliverySchema.pre('validate', async function () {
     );
   }
   if (
-    notification
-      ? this.invitationEventId !== undefined
-      : !this.invitationEventId?.trim()
+    this.kind === EmailDeliveryKind.MODERATOR_INVITATION
+      ? !this.invitationEventId?.trim()
+      : this.invitationEventId !== undefined
   ) {
     this.invalidate(
       'invitationEventId',
       'Invitations require a non-empty invitationEventId only',
+    );
+  }
+  if (
+    this.kind === EmailDeliveryKind.EMAIL_VERIFICATION
+      ? !/^[0-9a-f-]{36}$/.test(this.verificationRequestId ?? '')
+      : this.verificationRequestId !== undefined
+  ) {
+    this.invalidate(
+      'verificationRequestId',
+      'Only verification deliveries require a request UUID',
     );
   }
   const sending = this.status === EmailDeliveryStatus.SENDING;

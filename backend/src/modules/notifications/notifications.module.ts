@@ -48,6 +48,6 @@ import {
     EmailDeliveryWorker,
     SmtpMailer,
   ],
-  exports: [EmailRecipientRegistry],
+  exports: [EmailRecipientRegistry, EmailDeliveryService],
 })
 export class NotificationsModule {}

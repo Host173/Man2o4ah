@@ -3,6 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import { toDateOnly } from '../../common/dates/date-only.js';
 import { SeatInventory } from '../flights/seat-inventory.js';
+import { AccountsService } from '../accounts/accounts.service.js';
 import type { FlightQuoteRequestDto } from './dto/flight-quote.dto.js';
 import type { FlightHold, FlightQuote } from './flight-bookings.types.js';
 import { FlightHoldExpiryJob } from './flight-hold-expiry.job.js';
@@ -27,12 +28,14 @@ export class FlightHoldService {
     private readonly quotes: FlightQuoteService,
     private readonly seatInventory: SeatInventory,
     private readonly expiry: FlightHoldExpiryJob,
+    private readonly accounts: AccountsService,
   ) {}
 
   async hold(
     request: FlightQuoteRequestDto,
     userId: string,
   ): Promise<FlightHold> {
+    await this.accounts.assertEmailVerified(userId);
     // One clock reading for everything: the quote checks "the flight leaves at
     // least HOLD_MINUTES from now" against the same moment the hold starts, so
     // the hold can't end after departure (review #147).

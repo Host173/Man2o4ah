@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { ClientSession } from 'mongoose';
 import { ErrorCode } from '../../src/common/errors/error-codes.js';
 import { toPage } from '../../src/common/pagination/paginated.js';
@@ -25,6 +29,7 @@ export interface FakeAccount extends AccountListItem {
   temporaryPassword?: string;
   /** How many times the account's sessions were revoked (reset, suspension). */
   sessionsRevoked: number;
+  emailVerifiedAt?: Date | null;
 }
 
 /** A seed row; omitted fields get defaults (role user, active, createdAt now). */
@@ -41,6 +46,7 @@ const toListItem = ({
   mustChangePassword: _m,
   temporaryPassword: _t,
   sessionsRevoked: _s,
+  emailVerifiedAt: _e,
   ...item
 }: FakeAccount): AccountListItem => ({
   ...item,
@@ -90,6 +96,15 @@ export class FakeAccountsService implements PublicApi<AccountsService> {
     }
     const status = this.accounts.get(userId)?.status;
     return status === UserStatus.ACTIVE || status === UserStatus.SUSPENDED;
+  }
+
+  async assertEmailVerified(userId: string): Promise<void> {
+    if (this.accounts.get(userId)?.emailVerifiedAt === null) {
+      throw new ForbiddenException({
+        code: ErrorCode.EmailNotVerified,
+        message: 'Verify your email before booking.',
+      });
+    }
   }
 
   /** The stored account, or undefined. A copy: changing it changes nothing. */

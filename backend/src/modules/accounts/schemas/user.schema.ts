@@ -70,6 +70,16 @@ export class User {
   })
   email!: string;
 
+  /** ACC-02: null needs verification; absent means a legacy/admin-created account. */
+  @Prop({ type: Date })
+  emailVerifiedAt?: Date | null;
+
+  @Prop({ type: String, select: false })
+  emailVerificationId?: string;
+
+  @Prop({ type: Date, select: false })
+  emailVerificationExpiresAt?: Date;
+
   @Prop({ type: String, required: true, select: false })
   passwordHash!: string;
 

@@ -6,6 +6,8 @@ import request from 'supertest';
 import { expect } from 'vitest';
 import { FakeStripeGateway, FAKE_STRIPE_SIGNATURE } from '../fakes/index.js';
 import { AccountsSeedModule } from '../../src/modules/accounts/seed/accounts-seed.module.js';
+import { User } from '../../src/modules/accounts/schemas/user.schema.js';
+import { EmailRecipientRegistry } from '../../src/modules/notifications/ports/email-recipient.registry.js';
 import { AdminSeedService } from '../../src/modules/accounts/seed/admin-seed.service.js';
 import { AdminModule } from '../../src/modules/admin/admin.module.js';
 import { AuditModule } from '../../src/modules/audit/audit.module.js';
@@ -120,7 +122,7 @@ export interface FullApp {
   world: { plan: DemoPlan; api: DemoApi };
   /** Logs in through `POST /api/auth/login` with the demo password. */
   as: (email: string, password?: string) => Promise<Actor>;
-  /** Registers a new user (ACC-01), then logs in as them. */
+  /** Registers (ACC-01), verifies through HTTP (ACC-02), then logs in. */
   newUser: (name?: string) => Promise<Actor>;
   /** The admin created as in ACC-18. */
   admin: () => Promise<Actor>;
@@ -187,7 +189,9 @@ const ALL_FEATURE_MODULES = [
  * The whole app on the in-memory replica set: every feature module, real.
  * Only Stripe and the FX rates API are faked (`testing.md` §7). The demo
  * world of PLT-08 is seeded through HTTP, so journeys start from the data
- * graders see. Call it once per file in `beforeAll`.
+ * graders see. Verification links come from the registered Accounts adapter
+ * instead of an external inbox; they are consumed through the real HTTP route.
+ * Call it once per file in `beforeAll`.
  */
 export async function createFullApp(): Promise<FullApp> {
   const gateway = new FakeStripeGateway();
@@ -226,6 +230,27 @@ export async function createFullApp(): Promise<FullApp> {
   });
   await runDemoSeed(api, plan, () => undefined);
 
+  async function verifyAccount(
+    user: User & { _id: { toString(): string } },
+  ): Promise<void> {
+    if (!user.emailVerificationId)
+      throw new Error('Pending account has no verification request');
+    const url = await t.moduleRef
+      .get(EmailRecipientRegistry)
+      .getVerificationLink(user._id.toString(), user.emailVerificationId);
+    if (!url)
+      throw new Error('Pending account has no current verification link');
+    const link = new URL(url);
+    await t.http().get(`${link.pathname}${link.search}`).expect(204);
+  }
+
+  const users = t.connection.model<User>(User.name);
+  const pending = await users
+    .find({ emailVerifiedAt: { $type: 10 } })
+    .select('+emailVerificationId')
+    .lean();
+  for (const user of pending) await verifyAccount(user);
+
   function actorFor(email: string, cookie: string): Actor {
     const call =
       (verb: Verb): Call =>
@@ -260,6 +285,12 @@ export async function createFullApp(): Promise<FullApp> {
       .post('/api/auth/register')
       .send({ name, email, password: DEMO_PASSWORD, acceptTerms: true })
       .expect(201);
+    const user = await users
+      .findOne({ email })
+      .select('+emailVerificationId')
+      .lean();
+    if (!user) throw new Error('Registered journey account was not stored');
+    await verifyAccount(user);
     return as(email);
   }
 

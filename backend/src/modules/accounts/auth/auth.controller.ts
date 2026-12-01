@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Patch,
   Post,
+  Query,
   Req,
   Res,
   UseInterceptors,
@@ -28,6 +29,11 @@ import { LoginDto } from '../dto/login.dto.js';
 import { AuthUserResponseDto, MeDto } from '../dto/me.response.dto.js';
 import { RegisterDto } from '../dto/register.dto.js';
 import {
+  ResendVerificationDto,
+  VerifyEmailQueryDto,
+} from '../dto/email-verification.dto.js';
+import { EmailVerificationService } from './email-verification.service.js';
+import {
   clearAuthCookies,
   readRefreshCookie,
   setAccessCookie,
@@ -41,7 +47,45 @@ import { RefreshAuthCookiesInterceptor } from './refresh-auth-cookies.intercepto
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly verification: EmailVerificationService,
+  ) {}
+
+  @Public()
+  @Get('verify-email')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'ACC-02 Verify an email',
+    description:
+      'Single-use link, valid for 24 hours. Does not log in or change existing sessions.',
+  })
+  @ApiNoContentResponse({
+    description: 'Email verified; booking is now allowed.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'INVALID_VERIFICATION_LINK: expired, replaced, used or invalid link; VALIDATION_FAILED: malformed token.',
+  })
+  verifyEmail(@Query() query: VerifyEmailQueryDto): Promise<void> {
+    return this.verification.verify(query.token);
+  }
+
+  @Public()
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'ACC-02 Resend email verification',
+    description:
+      'Replaces earlier links. Always 204 for a valid email, including unknown and already verified accounts.',
+  })
+  @ApiNoContentResponse({
+    description: 'Verification requested, if the account requires it.',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED: invalid email.' })
+  resendVerification(@Body() dto: ResendVerificationDto): Promise<void> {
+    return this.verification.resend(dto.email);
+  }
 
   @Public()
   @Post('register')
@@ -53,7 +97,8 @@ export class AuthController {
   })
   @ApiCreatedResponse({
     type: AuthUserResponseDto,
-    description: 'Account created. The user is not logged in.',
+    description:
+      'Account created. The user is not logged in. ACC-02: verification email queued; verify before booking.',
   })
   @ApiBadRequestResponse({
     description:

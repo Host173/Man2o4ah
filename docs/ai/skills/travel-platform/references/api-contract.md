@@ -56,7 +56,7 @@ Each variable is added to `.env.example` by the ticket that first needs it (toda
 Backend-only names: `SMTP_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
 `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TEST_INBOX`.
 `SMTP_ENABLED` defaults to disabled and accepts only `true`/`false`; disabled
-SMTP has no effect on in-app alerts and does not enqueue or backfill mail.
+SMTP has no effect on in-app alerts and does not enqueue or backfill notification-event mail. ACC-02 verification deliveries are queued transactionally even while disabled and start when SMTP is enabled; expired requests require resend.
 When enabled, require a host, integer port 1-65535, `SMTP_SECURE=true|false`,
 and a single valid sender mailbox; auth user/password must both be set or both
 absent. Production requires TLS (implicit TLS or mandatory STARTTLS).
@@ -65,7 +65,7 @@ recipients go exclusively there, with no actual account address in headers/body.
 Use a local SMTP sink or the team's private test-inbox settings, never real user
 delivery in development. Configure through ConfigService; never log credentials,
 raw SMTP replies or inbox data. Tests override transport and never read `.env`.
-No verification/password-reset endpoint is added by this feature.
+ACC-02 adds public `GET /api/auth/verify-email?token=...` and `POST /api/auth/resend-verification` `{ email }`, both 204 on success. A pending account is created together with its delivery. Links expire after 24 hours, are single-use, and resend invalidates earlier links. Valid resend input always returns 204 without disclosing whether an eligible account exists. Verification links use the existing `FRONTEND_URL` and API rewrite; no new environment variable is needed. No password-reset endpoint is added.
 
 ## 3. Response shapes
 
@@ -91,6 +91,8 @@ Query params: `page`, `limit`, `sortBy`, `sortOrder=asc|desc`, plus filters name
 `details` is present for validation errors (400 `VALIDATION_FAILED`), one entry per field. The frontend shows `details` next to form fields (GEN-02) and `message` in a toast or alert.
 
 Codes live in **one enum**, `backend/src/common/errors/error-codes.ts`: PascalCase keys in code (`ErrorCode.SeatsUnavailable`), UPPER_SNAKE values on the wire (`"SEATS_UNAVAILABLE"`). The data model's "Fails with" columns name the keys. Starting set: `VALIDATION_FAILED`, `NOT_AUTHENTICATED`, `TOKEN_EXPIRED`, `SESSION_EXPIRED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `ACCOUNT_SUSPENDED`, `PASSWORD_CHANGE_REQUIRED`, `FORBIDDEN_ROLE`, `NOT_FOUND`, `EMAIL_TAKEN`, `SEATS_UNAVAILABLE`, `ROOMS_UNAVAILABLE`, `CAPACITY_BELOW_RESERVED`, `CONCURRENT_CHANGE`, `AVAILABILITY_HAS_RESERVATIONS`, `ROOM_HAS_RESERVATIONS`, `ROOM_WAS_RESERVED`, `OVERLAPS_RESERVATION_OR_BLOCK`, `HOLD_EXPIRED`, `INVALID_STATUS_TRANSITION`, `POLICIES_NOT_ACCEPTED`, `BAD_SIGNATURE`, `UNSUPPORTED_CURRENCY`, `RATES_UNAVAILABLE`, `ALREADY_REPORTED`, `ALREADY_REVIEWED`, `ACTIVE_BOOKINGS_EXIST`, `LIMIT_EXCEEDED`, `INVENTORY_CORRUPTED` (500; an inventory invariant broke, should never happen), `CONFLICT` (409 with no specific code, including a duplicate key), `REQUEST_FAILED` (any other 4xx with no specific code), `INTERNAL_ERROR` (500, unexpected). A new code is added to the enum (and this list) in the same PR that first uses it. Tests assert the status and the code, never the message.
+
+ACC-02 error additions: `EMAIL_NOT_VERIFIED` (403 on flight/hotel holds for new unverified registrations) and `INVALID_VERIFICATION_LINK` (400 for an expired, replaced, consumed or forged verification link). Malformed verification/resend DTOs use `VALIDATION_FAILED`. Legacy/admin-created accounts keep booking access; demo users registered through the guest API still need verification.
 
 ## 4. Types
 

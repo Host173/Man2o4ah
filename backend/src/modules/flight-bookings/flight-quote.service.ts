@@ -75,16 +75,19 @@ export class FlightQuoteService {
    * `now` is the moment the 10-minute rule is checked against. The hold passes
    * its own `now` and uses the same one for `holdExpiresAt`, so the database
    * time spent here can't push a hold past departure (review #147).
+   * A return-only change passes the unchanged outbound's local DateOnly for
+   * passenger ages (FLT-27); ordinary quotes use their first segment's date.
    */
   async quote(
     request: FlightQuoteRequestDto,
     now: Date = new Date(),
+    passengerTravelDate?: Date,
   ): Promise<FlightQuote> {
     const legs = await this.loadLegs(request);
     const errors = [
       ...this.checkDepartureTime(legs, now),
       ...this.checkRoute(legs),
-      ...this.checkPassengerDetails(request, legs),
+      ...this.checkPassengerDetails(request, legs, passengerTravelDate),
     ];
 
     const seatCount = request.passengers.filter(
@@ -243,6 +246,7 @@ export class FlightQuoteService {
   private checkPassengerDetails(
     request: FlightQuoteRequestDto,
     legs: Leg[],
+    passengerTravelDate?: Date,
   ): ErrorDetail[] {
     const errors: ErrorDetail[] = [];
     // Every passenger goes to checkPassengers (it reports by position). An
@@ -274,7 +278,7 @@ export class FlightQuoteService {
           maxExtraBagsPerPassenger: maxExtraBags(airline),
           maxBagWeightKg: cabin.maxBagWeightKg,
         })),
-        toDateOnly(legs[0].flight.departureLocalDate),
+        passengerTravelDate ?? toDateOnly(legs[0].flight.departureLocalDate),
         today,
       ),
     ];

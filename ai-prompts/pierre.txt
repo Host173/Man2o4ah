@@ -2284,6 +2284,42 @@ Merged latest origin/develop (20296f3, including merged #319) into #321's isolat
 Date: 2026-12-01
 Student: Pierre
 Tool: Copilot SDK in VS Code
+Related Requirement: FLT-27
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+PR #316 only: added payment, expiry, birthday and index-upgrade regressions in test commits da74e32 and eafd348; fixed flight-change/payment services, added the controlled index migration and package script, and updated docs/database/data-model.md in 3510837.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-27
+
+Prompt:
+ok fix it
+
+How the output was used:
+PR #316: integrated develop in 7cfb37d, committed failing regressions first in 2f6d904, then updated flight-bookings/payments services, response DTOs, tests/fake and refund-contract docs to fix cancellation races, stale reschedule snapshots, hidden change refunds and the false age-validation comment.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-27
+
+Prompt:
+Implement the additive changeRefund design; shared-owner/team-leader agreement is confirmed
+
+How the output was used:
+Added the shared PaymentsService.getChangeRefund contract and matching real/fake behavior, exposed nullable changeRefund separately from the unchanged refund field in flight cancellation/details responses, and recorded the requester's confirmed agreement in docs/DECISIONS.md and docs/database/data-model.md.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
 Related Requirement: GEN-17
 
 Prompt:

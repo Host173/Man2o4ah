@@ -3,6 +3,8 @@ import type { Paginated } from '../../src/common/pagination/paginated.js';
 import type { HotelBookingsService } from '../../src/modules/hotel-bookings/hotel-bookings.service.js';
 import type {
   AdminHotelReservationQuery,
+  HotelProviderSummaryQuery,
+  HotelProviderSummaryRow,
   HotelReservationAdminView,
 } from '../../src/modules/hotel-bookings/hotel-bookings.types.js';
 import type { PublicApi } from './public-api.js';
@@ -35,5 +37,47 @@ export class FakeHotelBookingsService implements PublicApi<HotelBookingsService>
     return Promise.resolve(
       toPage(structuredClone(items), matching.length, page, limit),
     );
+  }
+
+  summarizeByProvider(
+    query: HotelProviderSummaryQuery,
+  ): Promise<HotelProviderSummaryRow[]> {
+    if (query.statuses.length === 0) return Promise.resolve([]);
+
+    const statusSet = new Set(query.statuses);
+    const grouped = new Map<string, HotelProviderSummaryRow>();
+
+    for (const booking of this.bookings) {
+      if (!statusSet.has(booking.status)) continue;
+      if (query.from !== undefined && booking.createdAt < query.from) continue;
+      if (query.to !== undefined && booking.createdAt > query.to) continue;
+
+      const key = `${booking.providerId}:${booking.status}`;
+      let row = grouped.get(key);
+      if (!row) {
+        row = {
+          providerId: booking.providerId,
+          status: booking.status,
+          count: 0,
+          totalMinor: 0,
+        };
+        grouped.set(key, row);
+      }
+      row.count += 1;
+      row.totalMinor += booking.totalMinor;
+    }
+
+    const rows = [...grouped.values()].sort((a, b) =>
+      a.providerId < b.providerId
+        ? -1
+        : a.providerId > b.providerId
+          ? 1
+          : a.status < b.status
+            ? -1
+            : a.status > b.status
+              ? 1
+              : 0,
+    );
+    return Promise.resolve(rows);
   }
 }

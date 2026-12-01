@@ -2255,3 +2255,28 @@ of fixit
 How the output was used:
 Added five failing integration/API departure-boundary and mid-write flight-status regressions in test commit 1f7386d before changing backend/src/modules/flights/seat-selection.service.ts. The service now revalidates the flight and booking after saving and removes rejected assignments while propagating errors. All 62 focused tests and backend npm run verify passed: 3640 tests, 48 E2E tests, format, lint, typecheck, coverage and build. The implementation and this entry are committed together for the existing #319 branch; no PR merge performed.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BON-01
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Verified PR #321 review findings against the existing aggregation fix and regression tests; corrected its stale PR description and recorded the requester's confirmation of owner approval; appended ai-prompts/pierre.txt.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BON-01
+
+Prompt:
+ok make them
+
+How the output was used:
+Merged latest origin/develop (20296f3, including merged #319) into #321's isolated branch; resolved conflicts only in ai-prompts/mostafa.txt and ai-prompts/pierre.txt by preserving the upstream logs as exact prefixes and appending every complete branch-only entry unchanged. Verified all 19 branch-only and 56 incoming-only files remained byte-identical to their parent versions, including analytics code/tests and the prior overcount fix. All 71 focused tests and backend npm run verify passed: 3671 tests, 48 E2E tests, format, lint, typecheck, per-service coverage and build. This entry is committed with the conflict-resolution merge for the existing PR branch; no PR merge performed.
+================================================

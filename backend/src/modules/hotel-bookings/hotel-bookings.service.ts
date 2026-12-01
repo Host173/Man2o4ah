@@ -5,6 +5,8 @@ import { paginate } from '../../common/pagination/paginate.js';
 import type { Paginated } from '../../common/pagination/paginated.js';
 import type {
   AdminHotelReservationQuery,
+  HotelProviderSummaryQuery,
+  HotelProviderSummaryRow,
   HotelReservationAdminView,
 } from './hotel-bookings.types.js';
 import {
@@ -72,6 +74,52 @@ export class HotelBookingsService {
         toAdminView(item as unknown as LeanAdminReservation),
       ),
     };
+  }
+
+  /**
+   * BON-01: aggregates hotel reservations by `hotelId` and status over the
+   * same `createdAt` bounds as `listForAdmin`.
+   */
+  async summarizeByProvider(
+    query: HotelProviderSummaryQuery,
+  ): Promise<HotelProviderSummaryRow[]> {
+    if (query.statuses.length === 0) return [];
+
+    const match: QueryFilter<HotelReservation> = {
+      status: { $in: [...query.statuses] },
+    };
+    if (query.from !== undefined || query.to !== undefined) {
+      match.createdAt = {
+        ...(query.from !== undefined ? { $gte: query.from } : {}),
+        ...(query.to !== undefined ? { $lte: query.to } : {}),
+      };
+    }
+
+    const rows = await this.reservations.aggregate<{
+      _id: { providerId: Types.ObjectId; status: HotelReservationStatus };
+      count: number;
+      totalMinor: number;
+    }>([
+      { $match: match },
+      {
+        $group: {
+          _id: {
+            providerId: '$hotelId',
+            status: '$status',
+          },
+          count: { $sum: 1 },
+          totalMinor: { $sum: '$totalMinor' },
+        },
+      },
+      { $sort: { '_id.providerId': 1, '_id.status': 1 } },
+    ]);
+
+    return rows.map((row) => ({
+      providerId: row._id.providerId.toHexString(),
+      status: row._id.status,
+      count: row.count,
+      totalMinor: row.totalMinor,
+    }));
   }
 }
 

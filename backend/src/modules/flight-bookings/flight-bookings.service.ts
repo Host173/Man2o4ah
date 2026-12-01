@@ -6,6 +6,8 @@ import type { Paginated } from '../../common/pagination/paginated.js';
 import type {
   AdminFlightBookingQuery,
   FlightBookingAdminView,
+  FlightProviderSummaryQuery,
+  FlightProviderSummaryRow,
 } from './flight-bookings.types.js';
 import {
   FlightBooking,
@@ -72,6 +74,52 @@ export class FlightBookingsService {
         toAdminView(item as unknown as LeanAdminBooking),
       ),
     };
+  }
+
+  /**
+   * BON-01: aggregates flight bookings by outbound airline (`segments[0].airlineId`)
+   * and status over the same `createdAt` bounds as `listForAdmin`.
+   */
+  async summarizeByProvider(
+    query: FlightProviderSummaryQuery,
+  ): Promise<FlightProviderSummaryRow[]> {
+    if (query.statuses.length === 0) return [];
+
+    const match: QueryFilter<FlightBooking> = {
+      status: { $in: [...query.statuses] },
+    };
+    if (query.from !== undefined || query.to !== undefined) {
+      match.createdAt = {
+        ...(query.from !== undefined ? { $gte: query.from } : {}),
+        ...(query.to !== undefined ? { $lte: query.to } : {}),
+      };
+    }
+
+    const rows = await this.bookings.aggregate<{
+      _id: { providerId: Types.ObjectId; status: FlightBookingStatus };
+      count: number;
+      totalMinor: number;
+    }>([
+      { $match: match },
+      {
+        $group: {
+          _id: {
+            providerId: { $arrayElemAt: ['$segments.airlineId', 0] },
+            status: '$status',
+          },
+          count: { $sum: 1 },
+          totalMinor: { $sum: '$pricing.totalMinor' },
+        },
+      },
+      { $sort: { '_id.providerId': 1, '_id.status': 1 } },
+    ]);
+
+    return rows.map((row) => ({
+      providerId: row._id.providerId.toHexString(),
+      status: row._id.status,
+      count: row.count,
+      totalMinor: row.totalMinor,
+    }));
   }
 }
 

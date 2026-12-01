@@ -918,6 +918,8 @@ No cycles. When a module needs something from a module "above" it, it defines a 
 
 A URL path does not decide the module. Endpoints that combine provider data with booking data live in the **booking** module, because only it may depend on both: `GET /api/flights/:id/bookings` and `/passengers/export` (FLT-29) in flight-bookings; `GET /api/hotels/:id/availability` (HTL-08) and `/reservations` (HTL-22) in hotel-bookings.
 
+**Refund reads (FLT-27/PAY-03).** Payments owns refund records. `PaymentsService.getRefund(bookingType, bookingId)` retains the original cancellation/late-payment lookup, excluding any `changeId`. `getChangeRefund(bookingType, bookingId, changeId)` returns only that change's plain `RefundView`, or null. Flight cancellation responses and owned booking details retain `refund` and add a separate nullable `changeRefund`, so one refunded payment cannot hide the other's pending/failed status. Booking details also show a lower-fare change's refund through `changeRefund`. This additive read contract was confirmed by the requester with shared-owner/team-leader agreement on 1 Dec; no schema or index changes.
+
 ### 6.2 Ports
 | Port (owned by) | Implemented by | Methods |
 |---|---|---|

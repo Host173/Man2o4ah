@@ -214,6 +214,7 @@ describe('a flight change after it is requested (FLT-27)', () => {
     flights.data.addFlight({
       id: BACK,
       airlineId: AIRLINE,
+      flightNumber: 'MS006',
       departureAirportId: 'DXB',
       arrivalAirportId: 'CAI',
       departureAt,

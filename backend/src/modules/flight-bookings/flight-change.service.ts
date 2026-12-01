@@ -109,8 +109,8 @@ export class FlightChangeService {
    * way a hold checks it, by quoting it alone for the booking's passengers
    * (flight and airline bookable, seats for everyone, the 10-minute rule, bag
    * limits, ages). The price difference uses the booking's snapshot fares for
-   * the segment that stays. Known limit: for a return change, ages are checked
-   * on the return date, not the outbound date.
+   * the segment that stays. Passenger ages use the outbound flight's local
+   * departure date, including when changing the return flight.
    */
   async preview(
     id: string,
@@ -132,7 +132,7 @@ export class FlightChangeService {
    * - Higher fare: the change is stored as `pendingChange` and the new seats
    *   are held for HOLD_MINUTES, like a seat hold. Nothing else changes until
    *   the difference is paid; `FlightChangeExpiryJob` drops it if unpaid.
-   * The update only matches the booking as it was priced (same segment `_id`
+   * The update only matches the booking as it was priced (same segment snapshots
    * and total, no pending change), so of two parallel changes exactly one wins
    * and the other answers 409, even when the transaction is retried.
    */
@@ -208,6 +208,7 @@ export class FlightChangeService {
             pendingChange: { $exists: false },
             // One change per booking, even against a parallel request.
             'changes.0': { $exists: false },
+            segments: booking.segments,
             [`segments.${index}._id`]: old._id,
             'pricing.totalMinor': booking.pricing.totalMinor,
           },

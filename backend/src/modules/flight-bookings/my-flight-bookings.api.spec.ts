@@ -483,6 +483,9 @@ describe('my flight bookings (FLT-25)', () => {
     expect(
       document.components?.schemas?.MyFlightBookingResponseDto,
     ).toHaveProperty('properties.refund');
+    expect(
+      document.components?.schemas?.MyFlightBookingResponseDto,
+    ).toHaveProperty('properties.changeRefund');
   });
 
   it('documents 400 for a malformed ID on every booking :id route', () => {

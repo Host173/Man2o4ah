@@ -55,6 +55,14 @@ export class FakePaymentsService implements PublicApi<PaymentsService> {
     return Promise.resolve(this.find(bookingType, bookingId) ?? null);
   }
 
+  getChangeRefund(
+    bookingType: BookingType,
+    bookingId: string,
+    changeId: string,
+  ): Promise<RefundView | null> {
+    return Promise.resolve(this.find(bookingType, bookingId, changeId) ?? null);
+  }
+
   /** Moves a refund to another status, as the Stripe webhook would. */
   setStatus(refundId: string, status: RefundStatus): void {
     const view = this.refunds.find((refund) => refund.refundId === refundId);

@@ -184,38 +184,57 @@ export class FlightProviderCancellationService {
 
       let skippedInBatch = 0;
       for (const booking of batch) {
-        let outcome = await this.handle(booking, now);
+        let outcome = await this.handle(booking, flightId, now);
         // S-08: flight.cancelled is never redelivered; try once more now.
-        if (outcome === 'failed') outcome = await this.handle(booking, now);
+        if (outcome === 'failed')
+          outcome = await this.handle(booking, flightId, now);
         if (outcome === 'done') handled += 1;
         if (outcome === 'failed') failed.push(booking._id);
         if (outcome === 'skipped') skippedInBatch += 1;
       }
 
-      // A skipped booking changed status after the scan (e.g. a payment
-      // confirmed it), so scan again: it is found with its new status unless it
-      // is finished. This ends: a skip means the booking moved forward in GEN-11
-      // (at most two steps), and `failed` ones stay out of the scan.
+      // A skipped booking changed status or itinerary after the scan. Rescan
+      // for newly confirmed bookings; finished/unrelated ones no longer match,
+      // and failed ones stay excluded.
       if (batch.length < BATCH_SIZE && skippedInBatch === 0) return handled;
     }
   }
 
-  private async handle(booking: ActiveBooking, now: Date): Promise<Outcome> {
-    const confirmed = booking.status === FlightBookingStatus.CONFIRMED;
-    const items = booking.segments.map((segment) => ({
-      flightId: segment.flightId.toString(),
-      cabinId: segment.cabinId.toString(),
-      seats: booking.seatCount,
-    }));
+  private async handle(
+    scanned: ActiveBooking,
+    flightId: string,
+    now: Date,
+  ): Promise<Outcome> {
     const session = await this.connection.startSession();
     let droppedChange = false;
+    let booking: ActiveBooking | null;
     try {
-      await session.withTransaction(async () => {
+      booking = await session.withTransaction(async () => {
         droppedChange = false; // the callback may run again after a transient error
+        const current = await this.bookings
+          .findOne({
+            _id: scanned._id,
+            'segments.flightId': new Types.ObjectId(flightId),
+            status: {
+              $in: [
+                FlightBookingStatus.CONFIRMED,
+                FlightBookingStatus.PENDING_PAYMENT,
+              ],
+            },
+          })
+          .session(session)
+          .lean<ActiveBooking>();
+        if (!current) return null;
+        const items = current.segments.map((segment) => ({
+          flightId: segment.flightId.toString(),
+          cabinId: segment.cabinId.toString(),
+          seats: current.seatCount,
+        }));
+        const confirmed = current.status === FlightBookingStatus.CONFIRMED;
         if (confirmed) {
           await transitionStatus(
             this.bookings,
-            booking._id,
+            current._id,
             FlightBookingStatus.CONFIRMED,
             FlightBookingStatus.CANCELLED,
             {
@@ -223,7 +242,7 @@ export class FlightProviderCancellationService {
                 cancelledAt: now,
                 cancelledBy: 'provider',
                 refundPercent: 100,
-                refundAmountMinor: booking.pricing.totalMinor,
+                refundAmountMinor: current.pricing.totalMinor,
               },
             },
             { session },
@@ -233,13 +252,13 @@ export class FlightProviderCancellationService {
           droppedChange = await dropPendingChange(
             this.bookings,
             this.seatInventory,
-            booking,
+            current,
             session,
           );
         } else {
           await transitionStatus(
             this.bookings,
-            booking._id,
+            current._id,
             FlightBookingStatus.PENDING_PAYMENT,
             FlightBookingStatus.EXPIRED,
             { expiredAt: now },
@@ -247,12 +266,13 @@ export class FlightProviderCancellationService {
           );
           await this.seatInventory.release(items, { session });
         }
+        return current;
       });
     } catch (error) {
       // Lost a race (the user cancelled, a payment confirmed it, the expiry job ran).
       if (isInvalidTransition(error)) return 'skipped';
       this.logger.error(
-        `Could not ${confirmed ? 'cancel' : 'expire'} flight booking ${booking._id.toString()}`,
+        `Could not cancel or expire flight booking ${scanned._id.toString()}`,
         error instanceof Error ? error.stack : undefined,
       );
       return 'failed';
@@ -261,6 +281,8 @@ export class FlightProviderCancellationService {
     }
 
     // After the commit: a refund or an event can't be rolled back.
+    if (!booking) return 'skipped';
+    const confirmed = booking.status === FlightBookingStatus.CONFIRMED;
     const bookingId = booking._id.toString();
     const userId = booking.userId.toString();
     if (!confirmed) {

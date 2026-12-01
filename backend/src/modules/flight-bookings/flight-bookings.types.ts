@@ -187,6 +187,8 @@ export interface CancelledFlightBooking {
   };
   /** Null when no positive refund is due. A recorded gateway failure is `failed`. */
   refund: RefundView | null;
+  /** The additional paid-change cancellation refund, independently pending/refunded/failed. */
+  changeRefund: RefundView | null;
 }
 
 /** One flight of a booking in the "my bookings" list (FLT-25). */
@@ -242,5 +244,7 @@ export interface MyFlightBooking {
   cancellation?: Cancellation;
   /** PAY-03: the booking's refund and its status; null when none was issued. */
   refund: RefundView | null;
+  /** FLT-27/PAY-03: the sole applied change's refund; null when none was issued. */
+  changeRefund: RefundView | null;
   createdAt: Date;
 }

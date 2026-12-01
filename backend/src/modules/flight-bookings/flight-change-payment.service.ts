@@ -85,18 +85,29 @@ export class FlightChangePaymentService {
       return;
     }
 
-    const index = booking.segments.findIndex(
-      (s) => s.direction === pending.direction,
-    );
-    const old = booking.segments[index];
-    const segmentsAfter = booking.segments.map((s, i) =>
-      i === index ? pending.segment : s,
-    );
-    const seats = booking.seatCount;
-
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const current = await this.bookings
+          .findById(bookingId)
+          .session(session)
+          .lean();
+        if (
+          !current ||
+          current.changes?.some((c) => c._id.toString() === changeId)
+        )
+          return;
+        const pending = current.pendingChange;
+        if (!pending || pending._id.toString() !== changeId)
+          throw new LostRace();
+        const index = current.segments.findIndex(
+          (s) => s.direction === pending.direction,
+        );
+        const old = current.segments[index];
+        const segmentsAfter = current.segments.map((s, i) =>
+          i === index ? pending.segment : s,
+        );
+        const seats = current.seatCount;
         const now = new Date();
         const result = await this.bookings.updateOne(
           {
@@ -120,7 +131,7 @@ export class FlightChangePaymentService {
                 direction: pending.direction,
                 previousSegment: old,
                 newFlightId: pending.segment.flightId,
-                previousTotalMinor: booking.pricing.totalMinor,
+                previousTotalMinor: current.pricing.totalMinor,
                 newTotalMinor: pending.pricing.totalMinor,
                 differenceMinor: pending.differenceMinor,
                 changedAt: now,

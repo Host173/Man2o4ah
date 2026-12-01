@@ -76,7 +76,7 @@ export class FlightCancellationService {
    */
   async cancel(id: string, userId: string): Promise<CancelledFlightBooking> {
     const session = await this.connection.startSession();
-    let cancelled: Omit<CancelledFlightBooking, 'refund'> & {
+    let cancelled: Omit<CancelledFlightBooking, 'refund' | 'changeRefund'> & {
       currency: string;
       /** The booking's paid change (FLT-27): its payment is refunded too. */
       paidChange: { changeId: string; amountMinor: number } | null;
@@ -188,18 +188,19 @@ export class FlightCancellationService {
               reason: 'user_cancellation',
             })
           : null;
-      if (paidChange && split.changePaymentMinor > 0) {
-        await this.payments.refund({
-          bookingType: BookingType.FLIGHT,
-          bookingId: result._id,
-          userId,
-          amountMinor: split.changePaymentMinor,
-          currency,
-          reason: 'user_cancellation',
-          changeId: paidChange.changeId,
-        });
-      }
-      return { ...result, refund };
+      const changeRefund =
+        paidChange && split.changePaymentMinor > 0
+          ? await this.payments.refund({
+              bookingType: BookingType.FLIGHT,
+              bookingId: result._id,
+              userId,
+              amountMinor: split.changePaymentMinor,
+              currency,
+              reason: 'user_cancellation',
+              changeId: paidChange.changeId,
+            })
+          : null;
+      return { ...result, refund, changeRefund };
     } finally {
       // The cancellation is committed, so the user is told even if PAY-03 failed.
       this.events.emit(Events.FlightBookingCancelled, {

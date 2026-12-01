@@ -25,4 +25,13 @@ export class PaymentsService {
   ): Promise<RefundView | null> {
     return this.refunds.getRefund(bookingType, bookingId);
   }
+
+  /** FLT-27/PAY-03: the specified change's refund, or null; never the original cancellation refund. */
+  getChangeRefund(
+    bookingType: BookingType,
+    bookingId: string,
+    changeId: string,
+  ): Promise<RefundView | null> {
+    return this.refunds.getChangeRefund(bookingType, bookingId, changeId);
+  }
 }

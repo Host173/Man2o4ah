@@ -213,6 +213,22 @@ export class RefundsService {
     return refund ? this.toView(refund) : null;
   }
 
+  /** See `PaymentsService.getChangeRefund`. */
+  async getChangeRefund(
+    bookingType: BookingType,
+    bookingId: string,
+    changeId: string,
+  ): Promise<RefundView | null> {
+    const refund = await this.refunds
+      .findOne({
+        bookingType,
+        bookingId: new Types.ObjectId(bookingId),
+        changeId: new Types.ObjectId(changeId),
+      })
+      .lean<RefundRecord>();
+    return refund ? this.toView(refund) : null;
+  }
+
   /** The user's refund; another user's refund is a 404, never a 403. */
   async getOwn(userId: string, refundId: string): Promise<RefundView> {
     const refund = await this.refunds

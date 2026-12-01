@@ -4,3 +4,4 @@ dist
 coverage
 docs/database/diagrams/*.svg
 **/package-lock.json
+frontend/src/lib/api/schema.d.ts

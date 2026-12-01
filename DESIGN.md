@@ -7,26 +7,34 @@ description: "Warm cream surfaces, deep navy frames, and dusk photography with o
 
 **Provenance:** original Voyara proposal by Jana (`janaelmenshawy`) in
 [PR #317](https://github.com/pierreofficial/Man2o4ah/pull/317), carried from its corrected snapshot
-`a32d6868ddcc055d4ae6ddb8bf91459f5fa197ca`. This replacement documentation proposal is tracked by
+`a32d6868ddcc055d4ae6ddb8bf91459f5fa197ca`. The replacement specification was merged in
+[PR #324](https://github.com/pierreofficial/Man2o4ah/pull/324) on 2026-12-01, tracked by
 [GEN-17, issue #323](https://github.com/pierreofficial/Man2o4ah/issues/323). The original generation
-prompt is unavailable; this handoff does not reconstruct it or imply design approval.
+prompt is unavailable; this handoff does not reconstruct it.
 
-Visual specification for review: how Voyara looks, behaves and is built on the frontend, based on the
+Visual specification: how Voyara looks, behaves and is built on the frontend, based on the
 Voyara mockups (six screens: Home, Search results, Destination details, Plan your trip, Booking
-summary, My trips). Appendix A specifies the CSS tokens; no token stylesheet is implemented in
-this PR. If a rule you need is missing, ask the team lead, then add it here in the same PR.
+summary, My trips). Appendix A specifies the CSS tokens; implementation of the token stylesheet
+and shared controls belongs to [FE-52, issue #292](https://github.com/pierreofficial/Man2o4ah/issues/292).
+If a rule you need is missing, follow section 18.
 
-Companion documents: _Frontend pages and flows_ (pages P01 to P52, features X01 to X10, flows) and
-_Frontend diagrams_. This file says how pages look. It never changes what they contain.
+Companion documents: _Frontend pages and flows_ (pages P01 to P52, features X01 to X10, flows),
+_Frontend diagrams_ and _Wireframes_. This file says how pages look. It never changes what they contain.
+
+**Companion document access (2026-12-01):** these team documents are not committed in this repository,
+and their authoritative links or files have not yet been provided for this handoff. Ask the team
+lead for the current versions before implementing work that depends on them. Do not invent missing
+page content, routes or flows from the visual recipes in this file.
 
 **Scope rule:** this file only describes what the mockups show, plus the form and feedback controls
 every page needs, drawn from the same tokens. Anything the pages document asks for that is not
 specified here needs a design review under section 18 before implementation. Section 17 records
 the decisions and implementation follow-ups. Nobody invents a component in the meantime.
 
-**Status:** specification prepared for review; mobile typography is defined in section 4 and stack
-approval was relayed by Pierre (section 17). Nothing is built yet. The relayed approval is not a
-formal GitHub review; team lead review is still required before merge.
+**Status (2026-12-01):** merged specification, not implemented UI. Mobile typography is defined in
+section 4; stack approval was relayed by Pierre (section 17). PR #324 has no approving GitHub review
+recorded as of this date; its merge must not be described as a formal design approval. Implementation
+remains separate under FE-52. Future design changes follow section 18.
 
 ---
 
@@ -745,10 +753,10 @@ scale on narrow screens. The display and page title keep their distinct weights 
 The YAML in section 4 is authoritative; the conflicting alternatives are no longer specifications.
 
 **Icon organization follow-up:** the requester answered "Not decided" for the wrapper location.
-No exact file or exports are chosen here, and no canonical wrapper exists in this PR. FE-52 chooses
+No exact file or exports are chosen here; this specification does not implement a canonical wrapper. FE-52 chooses
 the implementation under `frontend/src/components/ui/` with kebab-case filenames, following
 `docs/ai/skills/travel-platform/references/frontend.md` §§2 and 9. This does not add a new public
-component API or require another visual-design decision before document review.
+component API; wrapper organization remains an implementation follow-up.
 
 ## 18. Governance
 
@@ -866,17 +874,18 @@ html { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; color: 
 
 | Concern             | Choice                                                         | Status                       |
 | ------------------- | -------------------------------------------------------------- | ---------------------------- |
-| Framework           | As set in `frontend.md`                                        | Confirmed by the shell ticket |
+| Framework           | As set in [frontend.md](docs/ai/skills/travel-platform/references/frontend.md) | Fixed project stack |
 | Component tests     | Vitest + Testing Library + jsdom                               | Confirmed                    |
 | Styling             | CSS Modules + the variables in Appendix A                      | Approval relayed by Pierre (§17) |
 | Fonts               | Cormorant Garamond (500, 600) and Plus Jakarta Sans (400, 500, 600, 700) via the font loader | Approval relayed by Pierre (§17) |
 | Icons               | lucide-react; wrapper organization follows the existing shared-component convention, with no exact file or exports specified here | Stack approval relayed by Pierre (§17); dependency added by implementation ticket |
 | Currency display    | Flight/hotel prices, payments and refunds stay in USD (PAY-04); itinerary budgets use the supported currencies and conversion rules in ITN-18 | Required by PAY-04 / ITN-18 |
 
-## Components
+## Implementation boundary
 
-This PR contains specifications only, not component implementations or HTML sticker sheets.
+This document contains specifications only, not component implementations or HTML sticker sheets.
 Shared primitives belong in `frontend/src/components/ui/`, as defined by
-`docs/ai/skills/travel-platform/references/frontend.md` §§2 and 9. FE-52 (issue #292) implements
-the shared controls after the design is decided; it is not the ticket for this design proposal.
+[frontend.md](docs/ai/skills/travel-platform/references/frontend.md) §§2 and 9.
+[FE-52, issue #292](https://github.com/pierreofficial/Man2o4ah/issues/292) implements the shared controls
+with their tests and development-only preview. Merging this specification does not implement those controls.
 Do not import nonexistent `components/*.html` files or treat this document as implemented code.

@@ -242,6 +242,64 @@
         ]
       }
     },
+    "/api/auth/forgot-password": {
+      "post": {
+        "description": "Accepts the request without waiting for account lookup, token persistence or email delivery. Active accounts receive a single-use link valid for 30 minutes; a newer request replaces the older link. Always 204 for a valid email. In-process failures are logged privately; delivery is not guaranteed and users can request again. Email uses the GEN-01-B SMTP settings (the test inbox outside production); when SMTP is disabled, nothing is sent.",
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Request accepted. A link is emailed only if an active account has this email."
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: email missing or malformed"
+          }
+        },
+        "summary": "ACC-07 Request a password reset link (bonus)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "description": "Uses the token from the emailed link. Stores the new password, clears a forced change and a lockout, revokes every session and clears both authentication cookies; log in again with the new password.",
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password reset."
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: on token when the link is unknown, expired (30 minutes), already used or replaced by a newer request; on newPassword when it breaks the password rule"
+          }
+        },
+        "summary": "ACC-07 Set a new password from a reset link (bonus)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/users/me": {
       "get": {
         "operationId": "UsersController_get",
@@ -8434,6 +8492,39 @@
         },
         "required": [
           "currentPassword",
+          "newPassword"
+        ]
+      },
+      "ForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "aisha@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "q3Jx0dB5yR8lW2nT6vZ1kM4pS7uC9eG0hI3jK5lN8oQ",
+            "description": "The token from the reset link"
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "journey2027",
+            "description": "8 to 72 characters, including at least one letter and one digit.",
+            "minLength": 8,
+            "maxLength": 72
+          }
+        },
+        "required": [
+          "token",
           "newPassword"
         ]
       },

@@ -12,6 +12,14 @@ const OLD = 'travel2026';
 const NEW = 'journey2027';
 const LATEST = 'voyage2028';
 
+function nextDelivery() {
+  let resolve!: (message: EmailMessage) => void;
+  const promise = new Promise<EmailMessage>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 /**
  * ACC-07 end to end, only over HTTP: register, log in, forget the password,
  * follow the emailed link and log in again. The SMTP adapter is the only fake;
@@ -22,6 +30,7 @@ describe(
   { timeout: JOURNEY_TIMEOUT },
   () => {
     let t: TestApp;
+    let delivery: ReturnType<typeof nextDelivery>;
     const send = vi.fn<(message: EmailMessage) => Promise<void>>();
 
     beforeAll(async () => {
@@ -35,7 +44,10 @@ describe(
     beforeEach(async () => {
       await clearCollections(t.connection);
       send.mockReset();
-      send.mockResolvedValue(undefined);
+      delivery = nextDelivery();
+      send.mockImplementation(async (message) => {
+        delivery.resolve(message);
+      });
     });
 
     const register = (email: string) =>
@@ -56,12 +68,13 @@ describe(
 
     /** Asks for a link and opens the last email, like the user would. */
     async function emailedLink(email: string): Promise<URL> {
+      delivery = nextDelivery();
       await t
         .http()
         .post('/api/auth/forgot-password')
         .send({ email })
         .expect(204);
-      const message = send.mock.lastCall?.[0];
+      const message = await delivery.promise;
       expect(message?.to).toBe(email);
       const link = message && /https?:\/\/\S+/.exec(message.text)?.[0];
       if (!link) throw new Error('No reset link was emailed');
@@ -137,6 +150,7 @@ describe(
         .http()
         .post('/api/auth/forgot-password')
         .send({ email: 'known@example.com' });
+      await delivery.promise;
       const unknown = await t
         .http()
         .post('/api/auth/forgot-password')

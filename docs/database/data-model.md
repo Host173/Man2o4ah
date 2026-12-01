@@ -238,6 +238,7 @@ Rules
 
 #### `password_reset_tokens` (ACC-07)
 The account's current "forgot password" link. At most one per account.
+Kareem's same-PR frozen-model exception and affected-owner agreements for PR #334 were confirmed by Pierre on 2026-12-01 (requester-relayed, not direct GitHub approvals; DECISIONS §3).
 
 | Field | Type | Req | Rules |
 |---|---|---|---|
@@ -251,7 +252,8 @@ Rules
 - Only an `active` account gets a token and an email. Unknown emails and suspended or deactivated accounts get nothing, with the same `204` response.
 - A new request overwrites the account's token in one upsert on `userId`, so an older link stops working and the 30 minutes restart.
 - A reset finds the token with `expiresAt > now` (TTL deletion can lag ~60 s) and deletes it (`findOneAndDelete`), so a link works once. In the same transaction it stores the new hash, clears `mustChangePassword`, `failedLoginAttempts` and `lockedUntil` (conditional on `status: active`), and deletes all of the user's sessions.
-- The email goes directly through the notifications module's exported `SmtpMailer` (not `email_deliveries`, which never stores secrets such as the link). It is not awaited or retried; a failure is logged without the address or token, and the user can ask again.
+- The acknowledgement does not wait for account lookup, token persistence or SMTP. Accepted work runs in-process and drains on graceful shutdown; it is not durably retried. Lookup, persistence and delivery failures are logged without addresses, tokens or raw infrastructure errors; the user can ask again. This removes account-dependent I/O from the response, not every possible timing difference.
+- The background task awaits token persistence before emailing through Notifications' exported `SmtpMailer` (not `email_deliveries`, which never stores secrets such as the link). Acknowledgement does not guarantee delivery.
 
 ---
 
@@ -952,7 +954,7 @@ pending_payment ──payment succeeded──▶ confirmed ──end of trip/sta
 | Module | May call services of |
 |---|---|
 | reference-data, storage, notifications, audit | — |
-| accounts | reference-data, notifications (registers `EmailRecipientLookup`; queues ACC-02 through exported `EmailDeliveryService`) |
+| accounts | reference-data, notifications (registers `EmailRecipientLookup`; queues ACC-02 through exported `EmailDeliveryService`; sends ACC-07 through exported `SmtpMailer`, approved exception in DECISIONS §3) |
 | fx | reference-data |
 | flights | reference-data, storage |
 | hotels | reference-data, storage |

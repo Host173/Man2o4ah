@@ -13,6 +13,7 @@ import type { EmailMessage } from '../../notifications/smtp-mailer.js';
 import { PasswordResetToken } from '../schemas/password-reset-token.schema.js';
 import { User, UserRole, UserStatus } from '../schemas/user.schema.js';
 import { AuthController } from './auth.controller.js';
+import { PasswordResetService } from './password-reset.service.js';
 
 const FORGOT = '/api/auth/forgot-password';
 const RESET = '/api/auth/reset-password';
@@ -20,10 +21,19 @@ const OLD = 'abcdefg1';
 const NEW = 'hijklmn2';
 const MINUTE = 60_000;
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () => {
   let t: TestApp;
   let users: Model<User>;
   let tokens: Model<PasswordResetToken>;
+  let resets: PasswordResetService;
   const send = vi.fn<(message: EmailMessage) => Promise<void>>();
 
   beforeAll(async () => {
@@ -32,6 +42,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
     });
     users = t.connection.model<User>(User.name);
     tokens = t.connection.model<PasswordResetToken>(PasswordResetToken.name);
+    resets = t.moduleRef.get(PasswordResetService);
   }, HOOK_TIMEOUT);
 
   afterAll(() => t.close(), HOOK_TIMEOUT);
@@ -42,7 +53,8 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
     send.mockResolvedValue(undefined);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await resets.onModuleDestroy();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -63,6 +75,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
   async function requestToken(email: string): Promise<string> {
     const res = await t.http().post(FORGOT).send({ email });
     expect(res.status).toBe(204);
+    await resets.onModuleDestroy();
     const message = send.mock.lastCall?.[0];
     const link = message && /https?:\/\/\S+/.exec(message.text)?.[0];
     const token = link && new URL(link).searchParams.get('token');
@@ -91,11 +104,92 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
   };
 
   describe('POST /api/auth/forgot-password', () => {
+    it('returns HTTP 204 for known and unknown emails while a token write is blocked', async () => {
+      const u = await account();
+      const writing = deferred();
+      const release = deferred();
+      const update = tokens.collection.updateOne.bind(tokens.collection);
+      let completed = false;
+      let drained = false;
+      let draining: Promise<void> | undefined;
+      vi.spyOn(tokens.collection, 'updateOne').mockImplementationOnce(
+        async (...args) => {
+          writing.resolve();
+          await release.promise;
+          const result = await update(...args);
+          completed = true;
+          return result;
+        },
+      );
+
+      try {
+        const known = await t.http().post(FORGOT).send({ email: u.email });
+        await writing.promise;
+        draining = resets.onModuleDestroy().then(() => {
+          drained = true;
+        });
+        const unknown = await t
+          .http()
+          .post(FORGOT)
+          .send({ email: 'unknown@example.com' });
+
+        expect(known.status).toBe(204);
+        expect(unknown.status).toBe(204);
+        expect(unknown.text).toBe(known.text);
+        expect(completed).toBe(false);
+        expect(drained).toBe(false);
+        expect(send).not.toHaveBeenCalled();
+      } finally {
+        release.resolve();
+        await draining;
+        await resets.onModuleDestroy();
+      }
+      expect(completed).toBe(true);
+      expect(drained).toBe(true);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('acknowledges HTTP requests while SMTP is pending and privately logs its failure', async () => {
+      const u = await account();
+      const sending = deferred();
+      const release = deferred();
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      send.mockImplementationOnce(async (message) => {
+        sending.resolve();
+        await release.promise;
+        throw new Error(`${message.to} ${message.text}`);
+      });
+
+      try {
+        const known = await t.http().post(FORGOT).send({ email: u.email });
+        await sending.promise;
+        const unknown = await t
+          .http()
+          .post(FORGOT)
+          .send({ email: 'unknown@example.com' });
+        expect(known.status).toBe(204);
+        expect(unknown.status).toBe(204);
+        expect(unknown.text).toBe(known.text);
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        release.resolve();
+        await resets.onModuleDestroy();
+      }
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).not.toContain(u.email);
+      expect(logged).not.toContain(send.mock.calls[0][0].text);
+      expect(await tokens.countDocuments()).toBe(1);
+    });
+
     it('acknowledges at the real controller boundary before account-dependent persistence', async () => {
       const u = await account();
-      const writing = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
-      const mailed = Promise.withResolvers<void>();
+      const writing = deferred();
+      const release = deferred();
+      const mailed = deferred();
       send.mockImplementationOnce(async () => mailed.resolve());
       const update = tokens.collection.updateOne.bind(tokens.collection);
       vi.spyOn(tokens.collection, 'updateOne').mockImplementationOnce(
@@ -127,7 +221,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
       'answers 204 and privately logs a downstream %s failure',
       async (stage) => {
         const u = await account();
-        const warned = Promise.withResolvers<void>();
+        const warned = deferred();
         const warn = vi
           .spyOn(Logger.prototype, 'warn')
           .mockImplementation(() => warned.resolve());
@@ -163,6 +257,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
 
       expect(res.status).toBe(204);
       expect(res.body).toEqual({});
+      await resets.onModuleDestroy();
       expect(send).toHaveBeenCalledTimes(1);
       expect(send.mock.calls[0][0].to).toBe(u.email);
       expect(send.mock.calls[0][0].text).toContain(
@@ -179,6 +274,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
         .send({ email: `  ${u.email.toUpperCase()} ` });
 
       expect(res.status).toBe(204);
+      await resets.onModuleDestroy();
       expect(send).toHaveBeenCalledTimes(1);
     });
 
@@ -194,6 +290,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
       expect(unknown.status).toBe(known.status);
       expect(unknown.body).toEqual(known.body);
       expect(unknown.text).toBe(known.text);
+      await resets.onModuleDestroy();
       expect(send).toHaveBeenCalledTimes(1);
     });
 
@@ -205,6 +302,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
         const res = await t.http().post(FORGOT).send({ email: u.email });
 
         expect(res.status).toBe(204);
+        await resets.onModuleDestroy();
         expect(send).not.toHaveBeenCalled();
         expect(await tokens.countDocuments()).toBe(0);
       },

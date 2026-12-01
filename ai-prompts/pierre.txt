@@ -2468,3 +2468,29 @@ Prompt:
 How the output was used:
 Merged develop into PR #333, preserving both histories in ai-prompts/pierre.txt, both approved contracts in docs/DECISIONS.md, references/modules.md and docs/database/data-model.md, and regenerated docs/api/openapi.json.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-07
+
+Prompt:
+fix them
+
+How the output was used:
+Repaired PR #334 reset acknowledgement, tests and API documentation; merged develop (af9fcb5) and committed failing regressions first (4470351).
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-07
+
+Prompt:
+All affected-owner agreements and Kareem's same-PR model exception are confirmed; fix and record them
+
+How the output was used:
+Recorded requester-relayed affected-owner agreements and Kareem's same-PR model exception in docs/DECISIONS.md, docs/database/data-model.md, references/modules.md and PR #334.
+================================================

@@ -72,7 +72,8 @@ describe('PasswordResetService (integration, ACC-07)', () => {
     vi.setSystemTime(NOW);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await service.onModuleDestroy();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -109,8 +110,13 @@ describe('PasswordResetService (integration, ACC-07)', () => {
   }
 
   async function requestToken(email: string): Promise<string> {
-    await service.requestReset(email);
+    await requestAndDrain(email);
     return lastEmailedToken();
+  }
+
+  async function requestAndDrain(email: string): Promise<void> {
+    await service.requestReset(email);
+    await service.onModuleDestroy();
   }
 
   const storedHash = async (id: Types.ObjectId) =>
@@ -129,7 +135,7 @@ describe('PasswordResetService (integration, ACC-07)', () => {
     it('emails an active account a link to the frontend reset page', async () => {
       const user = await createUser();
 
-      await service.requestReset(user.email);
+      await requestAndDrain(user.email);
 
       expect(send).toHaveBeenCalledTimes(1);
       const message = send.mock.calls[0][0];
@@ -167,7 +173,7 @@ describe('PasswordResetService (integration, ACC-07)', () => {
 
     it('does nothing for an unknown email, without failing', async () => {
       await expect(
-        service.requestReset('nobody@example.com'),
+        requestAndDrain('nobody@example.com'),
       ).resolves.toBeUndefined();
 
       expect(send).not.toHaveBeenCalled();
@@ -179,7 +185,7 @@ describe('PasswordResetService (integration, ACC-07)', () => {
       async (status) => {
         const user = await createUser({ status });
 
-        await expect(service.requestReset(user.email)).resolves.toBeUndefined();
+        await expect(requestAndDrain(user.email)).resolves.toBeUndefined();
 
         expect(send).not.toHaveBeenCalled();
         expect(await tokens.countDocuments()).toBe(0);
@@ -213,15 +219,17 @@ describe('PasswordResetService (integration, ACC-07)', () => {
 
     it('still resolves, and keeps the token, when the email cannot be sent', async () => {
       const user = await createUser();
-      send.mockRejectedValue(new Error('SMTP delivery is disabled'));
+      send.mockImplementation(async (message) => {
+        throw new Error(`${message.to} ${message.text}`);
+      });
       const warn = vi
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
 
-      await expect(service.requestReset(user.email)).resolves.toBeUndefined();
+      await expect(requestAndDrain(user.email)).resolves.toBeUndefined();
 
       expect(await tokens.countDocuments({ userId: user._id })).toBe(1);
-      await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+      expect(warn).toHaveBeenCalledTimes(1);
       const token = lastEmailedToken();
       const logged = JSON.stringify(warn.mock.calls);
       expect(logged).not.toContain(token);

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import bcrypt from 'bcrypt';
@@ -45,8 +46,9 @@ function invalidResetLink() {
  * to accounts (used by `AuthController`).
  */
 @Injectable()
-export class PasswordResetService {
+export class PasswordResetService implements OnModuleDestroy {
   private readonly logger = new Logger(PasswordResetService.name);
+  private readonly pending = new Set<Promise<void>>();
 
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<User>,
@@ -61,14 +63,34 @@ export class PasswordResetService {
   /**
    * Emails an active account a link to `<FRONTEND_URL>/reset-password?token=…`.
    * An unknown email, or a suspended or deactivated account, gets nothing, and
-   * the caller can't tell the difference: this never fails for them. A newer
+   * acknowledgement does not wait for account lookup, persistence or SMTP. A newer
    * request replaces the older token (one per account, overwritten in a single
    * upsert), so the older link stops working.
    *
-   * The email isn't awaited: a slow or failed send must not change the
-   * response or its timing. A failure is logged without the address or token.
+   * Accepted work runs in-process, without durable retries. Failures are logged
+   * without addresses, tokens or raw infrastructure errors; users can retry.
+   * This removes account-dependent I/O from the acknowledgement, not all
+   * possible timing differences.
    */
-  async requestReset(email: string): Promise<void> {
+  requestReset(email: string): Promise<void> {
+    const expiresAt = passwordResetExpiresAt(Date.now());
+    const task = this.deliverReset(email, expiresAt)
+      .catch(() => {
+        this.logger.warn('A password reset request could not be completed.');
+      })
+      .finally(() => {
+        this.pending.delete(task);
+      });
+    this.pending.add(task);
+    return Promise.resolve();
+  }
+
+  /** Finish accepted in-process work before the application's models close. */
+  async onModuleDestroy(): Promise<void> {
+    await Promise.all(this.pending);
+  }
+
+  private async deliverReset(email: string, expiresAt: Date): Promise<void> {
     const user = await this.userModel
       .findOne({ email, status: UserStatus.ACTIVE })
       .select('_id email')
@@ -79,20 +101,16 @@ export class PasswordResetService {
     const tokenHash = hashResetToken(token);
     await this.tokenModel.updateOne(
       { userId: user._id },
-      { $set: { tokenHash, expiresAt: passwordResetExpiresAt(Date.now()) } },
+      { $set: { tokenHash, expiresAt } },
       { upsert: true },
     );
 
-    void this.mailer
-      .send({
-        deliveryKey: `password-reset:${tokenHash}`,
-        to: user.email,
-        subject: 'Reset your password',
-        text: this.emailText(token),
-      })
-      .catch(() => {
-        this.logger.warn('A password reset email could not be sent.');
-      });
+    await this.mailer.send({
+      deliveryKey: `password-reset:${tokenHash}`,
+      to: user.email,
+      subject: 'Reset your password',
+      text: this.emailText(token),
+    });
   }
 
   /**

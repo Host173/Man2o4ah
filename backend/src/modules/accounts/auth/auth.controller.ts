@@ -223,7 +223,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'ACC-07 Request a password reset link (bonus)',
     description:
-      'Emails an active account a link to the reset page that works once, for 30 minutes; a newer request replaces the older link. Always 204 for a valid email, whether or not an account has it, so the response never reveals which emails are registered. Email uses the GEN-01-B SMTP settings (the test inbox outside production); when SMTP is disabled, nothing is sent.',
+      'Accepts the request without waiting for account lookup, token persistence or email delivery. Active accounts receive a single-use link valid for 30 minutes; a newer request replaces the older link. Always 204 for a valid email. In-process failures are logged privately; delivery is not guaranteed and users can request again. Email uses the GEN-01-B SMTP settings (the test inbox outside production); when SMTP is disabled, nothing is sent.',
   })
   @ApiNoContentResponse({
     description:

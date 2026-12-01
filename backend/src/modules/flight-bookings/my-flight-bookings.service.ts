@@ -82,7 +82,15 @@ export class MyFlightBookingsService {
       BookingType.FLIGHT,
       booking._id.toHexString(),
     );
-    return toDetails(booking, refund);
+    const change = booking.changes?.[0];
+    const changeRefund = change
+      ? await this.payments.getChangeRefund(
+          BookingType.FLIGHT,
+          bookingId,
+          change._id.toHexString(),
+        )
+      : null;
+    return toDetails(booking, refund, changeRefund);
   }
 }
 
@@ -117,6 +125,7 @@ function toSummary(b: LeanBooking): MyFlightBookingSummary {
 function toDetails(
   b: LeanBookingWithTimestamps,
   refund: RefundView | null,
+  changeRefund: RefundView | null,
 ): MyFlightBooking {
   return {
     _id: b._id.toHexString(),
@@ -172,6 +181,7 @@ function toDetails(
       refundAmountMinor: b.cancellation.refundAmountMinor,
     },
     refund,
+    changeRefund,
     createdAt: b.createdAt,
   };
 }

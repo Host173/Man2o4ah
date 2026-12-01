@@ -118,6 +118,7 @@ Comments and reviews of a deactivated user stay visible but show **"Deleted user
 | 28 | `post_image_cleanups` | blog | Durable file cleanup for deleted posts (BLG-10) |
 | 29 | `email_deliveries` | notifications | Persistent email delivery/retry identities (GEN-01-B) |
 | 30 | `flight_seat_assignments` | flights | Chosen passenger seats; does not change inventory (FLT-28) |
+| 31 | `password_reset_tokens` | accounts | The current "forgot password" link per account (ACC-07) |
 
 `admin` owns no collection. `storage` owns no collection (files on disk). `common` owns no collection.
 
@@ -226,8 +227,25 @@ Rules
 - Every authenticated request checks the session exists, `expiresAt > now` and `absoluteExpiresAt > now` (TTL deletion can lag ~60 s), then slides `lastActivityAt`/`expiresAt` (at most once per minute per session), never beyond `absoluteExpiresAt`.
 - The absolute deadline is fixed from the role at login, including the refresh cookie's max age; refresh and role changes never extend it. Existing sessions without this field require a new login; no Atlas data migration is needed.
 - Logout is public and idempotent: delete the authenticated session, or use the refresh token's hash if the access cookie cannot authenticate, then clear both cookies and return 204. Missing or already-revoked credentials still clear the cookies. Other sessions are unaffected.
-- Password change, admin password reset, suspension and deactivation delete **all** of the user's sessions.
+- Password change, admin password reset, a reset by email (ACC-07), suspension and deactivation delete **all** of the user's sessions.
 - Tokens travel only in httpOnly, Secure, SameSite cookies (ACC-19).
+
+#### `password_reset_tokens` (ACC-07)
+The account's current "forgot password" link. At most one per account.
+
+| Field | Type | Req | Rules |
+|---|---|---|---|
+| `userId` | ObjectId → users | ✓ | **unique**: one token per account |
+| `tokenHash` | string | ✓ | SHA-256 of the 32-byte random token in the link; the token itself is never stored; **unique** |
+| `expiresAt` | Date | ✓ | request time + 30 minutes |
+
+Indexes: `{ userId: 1 }` unique · `{ tokenHash: 1 }` unique · `{ expiresAt: 1 }` **TTL** (`expireAfterSeconds: 0`)
+
+Rules
+- Only an `active` account gets a token and an email. Unknown emails and suspended or deactivated accounts get nothing, with the same `204` response.
+- A new request overwrites the account's token in one upsert on `userId`, so an older link stops working and the 30 minutes restart.
+- A reset finds the token with `expiresAt > now` (TTL deletion can lag ~60 s) and deletes it (`findOneAndDelete`), so a link works once. In the same transaction it stores the new hash, clears `mustChangePassword`, `failedLoginAttempts` and `lockedUntil` (conditional on `status: active`), and deletes all of the user's sessions.
+- The email goes directly through the notifications module's exported `SmtpMailer` (not `email_deliveries`, which never stores secrets such as the link). It is not awaited or retried; a failure is logged without the address or token, and the user can ask again.
 
 ---
 

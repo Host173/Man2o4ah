@@ -26,6 +26,7 @@ classDiagram
   namespace accounts {
     class users
     class sessions
+    class password_reset_tokens
   }
   namespace flights {
     class airlines
@@ -78,6 +79,7 @@ classDiagram
   attractions --> cities
   countries --> currencies
   sessions --> users
+  password_reset_tokens --> users
   flights_ --> airlines
   flight_seat_assignments --> flights_ : flightId and cabinId
   flight_seat_assignments ..> flight_bookings_ : bookingId and passengerId
@@ -167,6 +169,11 @@ classDiagram
       expiresAt : Date (TTL)
       absoluteExpiresAt : Date (immutable)
     }
+    class PasswordResetToken {
+      userId : ObjectId (unique)
+      tokenHash : string (unique)
+      expiresAt : Date (TTL)
+    }
   }
   City --> Country : countryCode
   Airport --> City : cityId
@@ -175,6 +182,7 @@ classDiagram
   User *-- "0..1" ModeratorOf
   User ..> Currency : preferredCurrency
   Session "*" --> "1" User : userId
+  PasswordResetToken "0..1" --> "1" User : userId
 ```
 
 ## Flights

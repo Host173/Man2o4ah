@@ -13,6 +13,7 @@ classDiagram
   namespace accounts {
     class users
     class sessions
+    class password_reset_tokens
   }
   namespace flights {
     class airlines
@@ -65,6 +66,7 @@ classDiagram
   attractions --> cities
   countries --> currencies
   sessions --> users
+  password_reset_tokens --> users
   flights_ --> airlines
   flight_seat_assignments --> flights_ : flightId and cabinId
   flight_seat_assignments ..> flight_bookings_ : bookingId and passengerId

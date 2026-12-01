@@ -42,6 +42,7 @@ import type {
   HotelSearchResult,
   HotelTransactionOptions,
   HotelView,
+  PublicHotelSummary,
   RoomDateRange,
   RoomNightView,
   RoomView,
@@ -231,6 +232,44 @@ export class HotelsService {
     const hotel = await this.getHotel(hotelId);
     if (!hotel) throw this.notFound();
     return hotel;
+  }
+
+  /**
+   * BON-02: batched public summary lookup for active hotels only.
+   * Inactive, unknown, and malformed IDs are omitted from the returned map.
+   */
+  async getPublicViewsByIds(
+    hotelIds: readonly string[],
+  ): Promise<Map<string, PublicHotelSummary>> {
+    const uniqueValidIds = [
+      ...new Set(hotelIds.filter((id) => Types.ObjectId.isValid(id))),
+    ];
+    if (uniqueValidIds.length === 0) return new Map();
+
+    const objectIds = uniqueValidIds.map((id) => new Types.ObjectId(id));
+    const docs = await this.hotelModel
+      .find(
+        { _id: { $in: objectIds }, isActive: true },
+        { name: 1, cityId: 1, countryCode: 1 },
+      )
+      .lean<
+        (Pick<Hotel, 'name' | 'cityId' | 'countryCode'> & {
+          _id: Types.ObjectId;
+        })[]
+      >()
+      .exec();
+
+    const result = new Map<string, PublicHotelSummary>();
+    for (const doc of docs) {
+      const id = doc._id.toHexString();
+      result.set(id, {
+        id,
+        name: doc.name,
+        cityId: doc.cityId,
+        countryCode: doc.countryCode,
+      });
+    }
+    return result;
   }
 
   /** Offset-based hotel list ordered by name asc then `_id` asc (BE-01). */

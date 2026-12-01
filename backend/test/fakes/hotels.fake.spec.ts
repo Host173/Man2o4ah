@@ -1556,6 +1556,39 @@ describe('FakeRoomNightInventory', () => {
   });
 });
 
+describe('FakeHotelsService getPublicViewsByIds (BON-02)', () => {
+  it('returns active hotels keyed by id and omits inactive, unknown, and malformed ids', async () => {
+    const fake = new FakeHotelsService({
+      hotels: [
+        hotel(ids.hotel1, { name: 'Active Inn', isActive: true }),
+        hotel(ids.hotel2, { name: 'Inactive Inn', isActive: false }),
+      ],
+    });
+
+    expect(await fake.getPublicViewsByIds([])).toEqual(new Map());
+
+    const views = await fake.getPublicViewsByIds([
+      ids.hotel1,
+      ids.hotel1,
+      ids.hotel2,
+      ids.missing,
+      'bad-id',
+    ]);
+
+    expect([...views.entries()]).toEqual([
+      [
+        ids.hotel1,
+        {
+          id: ids.hotel1,
+          name: 'Active Inn',
+          cityId: 'cairo',
+          countryCode: 'EG',
+        },
+      ],
+    ]);
+  });
+});
+
 describe('FakeHotelsService listHotels (BE-01)', () => {
   it('filters by status and q (literal regex), orders by name then id, and slices with skip/limit', async () => {
     const fake = new FakeHotelsService({

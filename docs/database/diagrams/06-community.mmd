@@ -1,5 +1,5 @@
 ---
-title: blog, moderation, notifications and audit
+title: blog, moderation, notifications, audit and favourites
 ---
 classDiagram
   direction LR
@@ -81,6 +81,20 @@ classDiagram
   namespace itineraries {
     class Itinerary
   }
+  namespace accounts {
+    class User
+  }
+  namespace hotels {
+    class Hotel
+  }
+  namespace favourites {
+    class Favourite {
+      userId : ObjectId
+      targetType : hotel/itinerary
+      targetId : ObjectId
+      createdAt : Date
+    }
+  }
   Comment "*" --> "1" Post : postId
   Post "*" ..> "0..1" Itinerary : itineraryId (BLG-13)
   Like "*" --> "1" Post : postId (unique postId+userId)
@@ -88,3 +102,7 @@ classDiagram
   Report ..> Post : targetType + targetId
   Report ..> Comment : targetType + targetId
   EmailDelivery "*" --> "0..1" Notification : notificationId
+  Favourite "*" ..> "1" User : userId
+  Favourite ..> Hotel : targetId when hotel
+  Favourite ..> Itinerary : targetId when itinerary
+  note for Favourite "Unique userId + targetType + targetId<br/>List index userId + createdAt DESC + _id DESC"

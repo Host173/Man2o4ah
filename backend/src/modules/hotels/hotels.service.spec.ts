@@ -2241,4 +2241,37 @@ describe('HotelsService (HTL-01 / HTL-03 / HTL-06 integration)', () => {
       expect(paged.items.map((i) => i.id)).toEqual(expectedAlphaIds);
     });
   });
+
+  describe('getPublicViewsByIds (BON-02)', () => {
+    it('returns active hotels keyed by id and omits inactive, unknown, and malformed ids', async () => {
+      const active = await service.create({ ...profile, name: 'Active Inn' });
+      const inactive = await service.create({
+        ...profile,
+        name: 'Inactive Inn',
+      });
+      await service.setActive(inactive.id, false);
+
+      expect(await service.getPublicViewsByIds([])).toEqual(new Map());
+
+      const views = await service.getPublicViewsByIds([
+        active.id,
+        active.id,
+        inactive.id,
+        new Types.ObjectId().toHexString(),
+        'bad-id',
+      ]);
+
+      expect([...views.entries()]).toEqual([
+        [
+          active.id,
+          {
+            id: active.id,
+            name: 'Active Inn',
+            cityId: 'cairo',
+            countryCode: 'EG',
+          },
+        ],
+      ]);
+    });
+  });
 });

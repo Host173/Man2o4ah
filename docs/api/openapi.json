@@ -2108,6 +2108,143 @@
         ]
       }
     },
+    "/api/flight-bookings/{id}/change-preview": {
+      "get": {
+        "description": "Prices the booking with the new flight (same route, same cabin class) against what was paid. A positive difference is paid by card, a negative one refunded in full. Nothing is changed.",
+        "operationId": "FlightBookingsController_changePreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": true,
+            "in": "query",
+            "description": "The segment to replace",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "outbound",
+                "return"
+              ]
+            }
+          },
+          {
+            "name": "flightId",
+            "required": true,
+            "in": "query",
+            "description": "The new flight, same route; the same cabin class is used",
+            "schema": {
+              "example": "6553a1f0c2b4e8a9d0f1b004",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightChangePreviewResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed ID or query, no such direction, or a new flight that is unknown, the same, on another route, without the cabin class, not bookable, or out of order with the other flight"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE: users only"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or another user’s"
+          },
+          "409": {
+            "description": "INVALID_STATUS_TRANSITION: not confirmed, a change already waits for payment, or that flight has departed. SEATS_UNAVAILABLE: not enough seats on the new flight"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "FLT-27 Preview changing one flight of my booking",
+        "tags": [
+          "flight-bookings"
+        ]
+      }
+    },
+    "/api/flight-bookings/{id}/change-flight": {
+      "patch": {
+        "description": "Moves one direction to another flight on the same route, in the same cabin class, and moves the seats. A lower fare is refunded in full; the same fare moves no money. A higher fare waits for payment: the new seats are held for 10 minutes (applied: false) and the change applies once the difference is paid with POST /api/payments and the changeId. The body accepts the new flight’s policies (acceptPolicies: true). A booking can be changed once.",
+        "operationId": "FlightBookingsController_changeFlight",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlightChangeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedFlightBookingResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed ID or body, no such direction, or a new flight that is unknown, the same, on another route, without the cabin class, not bookable, or out of order with the other flight"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE: users only"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or another user’s"
+          },
+          "409": {
+            "description": "INVALID_STATUS_TRANSITION: not confirmed, a change already waits for payment, or that flight has departed. SEATS_UNAVAILABLE: not enough seats on the new flight. CONCURRENT_CHANGE: the booking changed meanwhile"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "FLT-27 Change one flight of my booking",
+        "tags": [
+          "flight-bookings"
+        ]
+      }
+    },
     "/api/flight-bookings/{id}/cancel": {
       "post": {
         "description": "After viewing the refund preview, confirm with an empty body. The refund is recalculated at this moment. The status change and the seats returning to inventory happen in one transaction; a positive refund is then requested (PAY-03) and the user is notified.",
@@ -9961,7 +10098,8 @@
             "enum": [
               "user_cancellation",
               "provider_cancellation",
-              "late_payment"
+              "late_payment",
+              "booking_change"
             ]
           },
           "status": {
@@ -10061,6 +10199,16 @@
               }
             ]
           },
+          "changeRefund": {
+            "nullable": true,
+            "description": "FLT-27 change refund with its independent status; null when none was issued",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightRefundResponseDto"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -10076,6 +10224,7 @@
           "pricing",
           "holdExpiresAt",
           "refund",
+          "changeRefund",
           "createdAt"
         ]
       },
@@ -10100,6 +10249,150 @@
           "percent",
           "amountMinor",
           "currency"
+        ]
+      },
+      "FlightChangePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "return"
+            ]
+          },
+          "segment": {
+            "$ref": "#/components/schemas/QuotedSegmentResponseDto"
+          },
+          "pricing": {
+            "description": "The booking’s pricing once the change is applied",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuotePricingResponseDto"
+              }
+            ]
+          },
+          "differenceMinor": {
+            "type": "number",
+            "example": 10000,
+            "description": "New total − paid total, minor units: > 0 to pay, < 0 refunded in full, 0 nothing moves"
+          }
+        },
+        "required": [
+          "direction",
+          "segment",
+          "pricing",
+          "differenceMinor"
+        ]
+      },
+      "FlightChangeRequestDto": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "return"
+            ],
+            "description": "The segment to replace"
+          },
+          "flightId": {
+            "type": "string",
+            "example": "6553a1f0c2b4e8a9d0f1b004",
+            "description": "The new flight, same route; the same cabin class is used"
+          },
+          "acceptPolicies": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "example": true,
+            "description": "Accepts the new flight’s policies (shown by the preview)"
+          }
+        },
+        "required": [
+          "direction",
+          "flightId",
+          "acceptPolicies"
+        ]
+      },
+      "ChangedFlightBookingResponseDto": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "return"
+            ]
+          },
+          "segment": {
+            "$ref": "#/components/schemas/QuotedSegmentResponseDto"
+          },
+          "pricing": {
+            "description": "The booking’s pricing once the change is applied",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuotePricingResponseDto"
+              }
+            ]
+          },
+          "differenceMinor": {
+            "type": "number",
+            "example": 10000,
+            "description": "New total − paid total, minor units: > 0 to pay, < 0 refunded in full, 0 nothing moves"
+          },
+          "bookingId": {
+            "type": "string",
+            "example": "6553a1f0c2b4e8a9d0f1a2b3"
+          },
+          "reference": {
+            "type": "string",
+            "example": "FBABC123"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed"
+            ]
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "True when applied now (same or lower fare); false when it waits for payment"
+          },
+          "holdExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the held seats are released if unpaid; null when applied"
+          },
+          "changeId": {
+            "type": "string",
+            "description": "The change’s id in the booking’s history"
+          },
+          "refund": {
+            "nullable": true,
+            "description": "The lower fare refunded in full; null when the fare is the same",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightRefundResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "direction",
+          "segment",
+          "pricing",
+          "differenceMinor",
+          "bookingId",
+          "reference",
+          "status",
+          "applied",
+          "holdExpiresAt",
+          "changeId",
+          "refund"
         ]
       },
       "CancelFlightBookingDto": {
@@ -10164,6 +10457,16 @@
                 "$ref": "#/components/schemas/FlightRefundResponseDto"
               }
             ]
+          },
+          "changeRefund": {
+            "nullable": true,
+            "description": "Additional paid-change cancellation refund and its independent status; null when none is due",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightRefundResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -10171,7 +10474,8 @@
           "reference",
           "status",
           "cancellation",
-          "refund"
+          "refund",
+          "changeRefund"
         ]
       },
       "FlightModeratorBookingResponseDto": {
@@ -10347,6 +10651,11 @@
           "bookingId": {
             "type": "string",
             "example": "6553a1f0c2b4e8a9d0f1a2b3"
+          },
+          "changeId": {
+            "type": "string",
+            "example": "6553a1f0c2b4e8a9d0f1a2b9",
+            "description": "FLT-27: pay the flight change waiting for payment (the changeId from PATCH change-flight) instead of the booking"
           }
         },
         "required": [
@@ -10683,7 +10992,8 @@
             "enum": [
               "user_cancellation",
               "provider_cancellation",
-              "late_payment"
+              "late_payment",
+              "booking_change"
             ]
           },
           "status": {

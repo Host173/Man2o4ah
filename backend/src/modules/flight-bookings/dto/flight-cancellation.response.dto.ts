@@ -52,7 +52,12 @@ export class FlightRefundResponseDto implements RefundView {
   currency!: string;
 
   @ApiProperty({
-    enum: ['user_cancellation', 'provider_cancellation', 'late_payment'],
+    enum: [
+      'user_cancellation',
+      'provider_cancellation',
+      'late_payment',
+      'booking_change',
+    ],
   })
   reason!: RefundView['reason'];
 
@@ -79,4 +84,12 @@ export class CancelledFlightBookingResponseDto implements CancelledFlightBooking
     description: 'Null when no refund is due (0%)',
   })
   refund!: RefundView | null;
+
+  @ApiProperty({
+    type: FlightRefundResponseDto,
+    nullable: true,
+    description:
+      'Additional paid-change cancellation refund and its independent status; null when none is due',
+  })
+  changeRefund!: RefundView | null;
 }

@@ -2171,3 +2171,27 @@ solve conflict in 324
 How the output was used:
 Merged the latest origin/develop into PR #324's isolated design branch; resolved only the prompt-log conflict by preserving develop's complete history and appending both existing design entries unchanged. DESIGN.md and all application code remain unchanged.
 ================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BE-01
+
+Prompt:
+read the comment on every opend pr and if these bugs is real issues fix them and make sure the pr is ready to merge and tell me what was the problem and what has been fixed .. make every pr in sub session
+
+How the output was used:
+Updated PR #318's description to record the confirmed affected-owner agreement; appended ai-prompts/pierre.txt in the BE-01 review-follow-up commit; no application files changed.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BE-01
+
+Prompt:
+resolve in 318
+
+How the output was used:
+Merged the latest origin/develop into PR #318's isolated branch; resolved only the prompt-log conflict by retaining all upstream history and the prior BE-01 entry unchanged. Imported the already-merged design document without edits; application code remains unchanged.
+================================================

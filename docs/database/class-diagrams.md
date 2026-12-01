@@ -30,6 +30,7 @@ classDiagram
   namespace flights {
     class airlines
     class flights_["flights"]
+    class flight_seat_assignments
   }
   namespace flight_bookings {
     class flight_bookings_["flight_bookings"]
@@ -78,6 +79,9 @@ classDiagram
   countries --> currencies
   sessions --> users
   flights_ --> airlines
+  flight_seat_assignments --> flights_ : flightId and cabinId
+  flight_seat_assignments ..> flight_bookings_ : bookingId and passengerId
+  flight_seat_assignments ..> users : userId
   flights_ ..> airports
   rooms --> hotels_
   room_nights --> rooms
@@ -210,6 +214,14 @@ classDiagram
       hasBookings : boolean
       cabins : Cabin[]
     }
+    class SeatAssignment {
+      flightId : ObjectId
+      cabinId : ObjectId
+      seatNumber : string
+      bookingId : ObjectId
+      passengerId : ObjectId
+      userId : ObjectId
+    }
     class Cabin {
       <<embedded>>
       cabinClass : economy/premium_economy/business/first
@@ -291,6 +303,8 @@ classDiagram
   Airline *-- "0..*" CancellationTier
   Flight "*" --> "1" Airline : airlineId
   Flight *-- "0..4" Cabin
+  SeatAssignment --> Flight : flightId and cabinId
+  SeatAssignment ..> FlightBooking : bookingId and passengerId
   FlightBooking *-- "1..2" FlightSegment
   FlightBooking *-- "1..*" Passenger
   FlightBooking *-- "0..1" Cancellation

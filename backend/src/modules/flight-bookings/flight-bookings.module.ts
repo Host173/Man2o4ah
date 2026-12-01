@@ -5,6 +5,8 @@ import { PaymentsModule } from '../payments/payments.module.js';
 import { AccountsModule } from '../accounts/accounts.module.js';
 import { FlightActiveBookings } from './flight-active-bookings.js';
 import { FlightBookingsController } from './flight-bookings.controller.js';
+import { FlightSeatSelectionController } from './flight-seat-selection.controller.js';
+import { FlightSeatableBooking } from './flight-seatable-booking.js';
 import { FlightModeratorBookingsController } from './flight-moderator-bookings.controller.js';
 import { FlightModeratorBookingsService } from './flight-moderator-bookings.service.js';
 import { newBookingReference } from './booking-reference.js';
@@ -42,13 +44,18 @@ import {
     PaymentsModule,
     AccountsModule,
   ],
-  controllers: [FlightBookingsController, FlightModeratorBookingsController],
+  controllers: [
+    FlightBookingsController,
+    FlightModeratorBookingsController,
+    FlightSeatSelectionController,
+  ],
   providers: [
     FlightBookingsService,
     FlightActiveBookings,
     FlightQuoteService,
     FlightHoldService,
     FlightPayableBooking,
+    FlightSeatableBooking,
     FlightHoldExpiryJob,
     FlightCompletionJob,
     FlightConfirmationService,

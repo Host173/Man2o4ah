@@ -117,6 +117,7 @@ Comments and reviews of a deactivated user stay visible but show **"Deleted user
 | 27 | `audit_logs` | audit | Append-only log of admin actions |
 | 28 | `post_image_cleanups` | blog | Durable file cleanup for deleted posts (BLG-10) |
 | 29 | `email_deliveries` | notifications | Persistent email delivery/retry identities (GEN-01-B) |
+| 30 | `flight_seat_assignments` | flights | Chosen passenger seats; does not change inventory (FLT-28) |
 
 `admin` owns no collection. `storage` owns no collection (files on disk). `common` owns no collection.
 
@@ -290,6 +291,33 @@ Rules
 - Airports cannot change once `hasBookings` is true. Price changes never touch existing bookings (they keep snapshots).
 
 ---
+
+#### `flight_seat_assignments` (FLT-28)
+
+One chosen seat per passenger per flight. Owned by **flights**; booking ownership and lifecycle data are read through `SeatableBookingSource` (§6.2), never by importing a booking model.
+
+| Field | Type | Req | Rules |
+|---|---|---|---|
+| `flightId` | ObjectId → flights | ✓ | flight in the booking's segments |
+| `cabinId` | ObjectId | ✓ | cabin `_id` in that flight and booked segment |
+| `seatNumber` | string | ✓ | row and uppercase letter, schema pattern `^[1-9]\d{0,3}[A-Z]$`; service validates the derived cabin seat map |
+| `bookingId` | ObjectId → flight_bookings | ✓ | owning booking |
+| `passengerId` | ObjectId | ✓ | passenger `_id` in that booking; infants cannot select seats |
+| `userId` | ObjectId → users | ✓ | booking owner, derived by the backend |
+
+Includes the standard `createdAt`/`updatedAt` timestamps.
+
+Indexes:
+- `{ flightId: 1, cabinId: 1, seatNumber: 1 }` **unique**
+- `{ flightId: 1, bookingId: 1, passengerId: 1 }` **unique**
+- `{ bookingId: 1 }`
+
+Rules:
+- A seat choice identifies an already-held/booked seat; it never changes `SeatInventory` counters.
+- Choosing/changing a seat is a single upsert keyed by flight, booking and passenger. Unique indexes enforce both seat exclusivity and one seat per passenger per flight.
+- Pending bookings are eligible only while `holdExpiresAt > now`; confirmed bookings remain eligible after their former hold deadline. Recheck eligibility after saving and delete the assignment if expiry/cancellation won the race.
+- Booking-seat HTTP endpoints belong to **flight-bookings**, matching the existing endpoint ownership rule. The public seat-map endpoint belongs to flights.
+- `flight-booking.expired` and `flight-booking.cancelled` delete assignments by booking ID; repeated delivery is harmless.
 
 ### 3.4 flight-bookings
 
@@ -896,7 +924,10 @@ A URL path does not decide the module. Endpoints that combine provider data with
 | `PayableBooking` (payments) | flight-bookings, hotel-bookings | `getPayable(bookingId, userId)` → `{ amountMinor, currency, status, holdExpiresAt }`; `getPolicies(bookingId, userId)` |
 | `ReportableContent` (moderation) | blog (post, comment), hotel-bookings (review), itineraries (itinerary) | `exists(id)`, `hide(id)`, `delete(id)` |
 | `ActiveBookingsCheck` (accounts) | flight-bookings, hotel-bookings | `hasUpcomingConfirmed(userId, { session? })` (blocks ACC-12; caller transaction used when supplied) |
+| `SeatableBookingSource` (flights, FLT-28) | flight-bookings | `getSeatable(bookingId, userId)` → `{ id, status, holdExpiresAt, segments: [{ flightId, cabinId }], passengers: [{ id, type }] }`; all IDs are strings, deadline is a UTC `Date`; returns any booking status, throws 404 `NOT_FOUND` for missing/non-owned bookings |
 | `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` returns `{ userId, email }` or null for unknown account; malformed ID is 400 VALIDATION_FAILED; storage errors reject |
+
+**Seat-selection wiring (FLT-28).** Flights owns `SeatableBookingRegistry`; flight-bookings registers its source in `onModuleInit`. No booking document/model crosses the boundary. The registry/contract are published in the model prerequisite; production registration and HTTP behavior are implemented in #319. The frozen-model prerequisite must be reviewed and merged before #319.
 
 `EmailRecipientRegistry` is exported by notifications; `AccountEmailRecipient` registers in `onModuleInit`. Only the Accounts adapter reads users. Suspended/deactivated accounts still receive required alerts; `AccountProfile` continues to exclude email. Notifications never imports Accounts or its model.
 
@@ -915,11 +946,11 @@ Repeatable notification changes carry a required, non-empty opaque `eventId`: ge
 | Event | Payload | Emitted by | Handled by |
 |---|---|---|---|
 | `payment.succeeded` | `{ bookingType, bookingId, changeId? }` | payments | flight-bookings / hotel-bookings → confirm (or late-payment refund); with `changeId`, flight-bookings applies that change (FLT-27) |
-| `flight-booking.expired` | `{ bookingId, userId }` | flight-bookings | payments → cancel the PaymentIntent |
+| `flight-booking.expired` | `{ bookingId, userId }` | flight-bookings | payments → cancel the PaymentIntent; flights → release chosen seats (FLT-28) |
 | `flight-booking.change-expired` | `{ bookingId, userId, changeId }` | flight-bookings | payments → cancel the change's PaymentIntent, or refund it in full if already paid (FLT-27) |
 | `hotel-reservation.expired` | `{ bookingId, userId }` | hotel-bookings | payments → cancel the PaymentIntent |
 | `flight-booking.confirmed` | `{ bookingId, userId, reference }` | flight-bookings | notifications |
-| `flight-booking.cancelled` | `{ bookingId, userId, reference }` | flight-bookings | notifications |
+| `flight-booking.cancelled` | `{ bookingId, userId, reference }` | flight-bookings | notifications; flights → release chosen seats (FLT-28) |
 | `hotel-reservation.confirmed` | `{ bookingId, userId, reference }` | hotel-bookings | notifications |
 | `hotel-reservation.cancelled` | `{ bookingId, userId, reference }` | hotel-bookings | notifications |
 | `refund.updated` | `{ refundId, userId, status }` | payments | notifications |

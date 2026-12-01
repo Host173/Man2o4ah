@@ -34,7 +34,7 @@ Needs that cross packages: use a fake of the other side until it's merged (`test
 |---|---|---|
 | reference-data | Course datasets, read-only | countries, cities, airports, attractions, currencies |
 | accounts | Register, login, lockout, sessions, profile, roles, moderator assignment | users, sessions |
-| flights | Airlines, policies, flights, cabins, seat inventory (`SeatInventory`), flight search | airlines, flights |
+| flights | Airlines, policies, flights, cabins, seat inventory (`SeatInventory`), flight search and chosen seats | airlines, flights, flight_seat_assignments |
 | flight-bookings | Flight bookings, passengers, hold, confirm, cancel, e-ticket, moderator booking views | flight_bookings |
 | hotels | Hotels, rooms, availability, blocks, room-night inventory (`RoomNightInventory`), hotel search | hotels, rooms, room_nights |
 | hotel-bookings | Reservations, hold, confirm, cancel, reviews, room status view | hotel_reservations, reviews |
@@ -96,6 +96,7 @@ When a lower module needs something from a higher one, the lower module owns an 
 | `PayableBooking` (payments) | flight-bookings, hotel-bookings | `getPayable(bookingId, userId)`, `getPolicies(bookingId, userId)` |
 | `ReportableContent` (moderation) | blog (post, comment), hotel-bookings (review), itineraries (itinerary) | `exists(id)`, `hide(id)`, `delete(id)` |
 | `ActiveBookingsCheck` (accounts) | flight-bookings, hotel-bookings | `hasUpcomingConfirmed(userId)` |
+| `SeatableBookingSource` (flights, FLT-28) | flight-bookings | `getSeatable(bookingId, userId)` returns owned plain views including `holdExpiresAt`; 404 for another owner |
 | `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` -> `{ userId, email }` or null; via `EmailRecipientRegistry` |
 
 Ports are registered with injection tokens defined in the owning module; implementers provide them. Until the implementer exists, the owner tests against a fake.

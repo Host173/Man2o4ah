@@ -3,7 +3,7 @@
 Decisions the team has agreed on. Don't change a locked decision without the team leader (Kareem).
 If a question isn't answered here and can't be decided alone, don't assume: ask the team leader.
 
-Last updated: 2026-11-21 (email notifications)
+Last updated: 2026-12-01 (seat-selection model prerequisite)
 
 ---
 
@@ -20,7 +20,7 @@ Last updated: 2026-11-21 (email notifications)
 |---|---|---|
 | reference-data | Course datasets, read-only | countries, cities, airports, attractions, currencies |
 | accounts | Registration, login, lockout, sessions, profiles, roles, moderator assignment (auth lives here) | users (with moderator assignment), sessions |
-| flights | Airline moderator's world | airlines (with policies), flights (with cabins and seat counters) |
+| flights | Airline moderator's world | airlines (with policies), flights (with cabins and seat counters), flight_seat_assignments (FLT-28) |
 | flight-bookings | Traveler's flight bookings | flight bookings (with segments and passengers; a hold is a `pending_payment` booking) |
 | hotels | Hotel moderator's world | hotels (with policies), rooms, room_nights (inventory) |
 | hotel-bookings | Traveler's hotel reservations and reviews | hotel reservations (a hold is a `pending_payment` reservation), reviews |
@@ -229,6 +229,14 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 - Audit derives its ObjectId `_id` from the first 12 bytes of SHA-256 of the event ID. The existing unique `_id` index deduplicates concurrent inserts without changing the frozen schema or indexes; an existing entry is never updated or deleted.
 - Audit details retain only plain objects, arrays and primitive JSON values, with secret-looking keys stripped recursively. Unsupported nested objects are omitted rather than handed to BSON serialization with potentially secret-bearing fields or serialization hooks.
 - This deduplication does not make in-process event delivery durable; an outbox or delivery retry mechanism is not introduced by GEN-07.
+
+## 21. Seat-selection model prerequisite (FLT-28)
+
+- On 2026-12-01, Pierre relayed Kareem's approval to repair #319 in the Copilot session, then explicitly authorized a separate model prerequisite tracked by #325. This is requester-relayed authorization, not a direct GitHub review or permission to merge either PR.
+- Retain the proposed flights-owned `flight_seat_assignments` collection and its two unique indexes plus booking lookup index; document/test the model before merging the feature.
+- Flights owns `SeatableBookingSource`/its registry; flight-bookings supplies plain owned booking views including the existing `holdExpiresAt`. Pending deadlines are checked at point of use before and after a seat write; confirmed bookings are not rejected because their old hold deadline passed.
+- Booking-seat endpoints stay in flight-bookings, as already required by §3; the public flight seat map stays in flights. No cross-module model access or inventory-counter changes.
+- The prerequisite and #319 both require normal CI/review. Merge the prerequisite first; the agent must not merge either PR. Cabin-capacity cuts and the feature's seat-map size cap are not decided by this approval.
 
 ## Open items to discuss
 

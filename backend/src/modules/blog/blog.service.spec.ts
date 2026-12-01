@@ -30,6 +30,7 @@ import { ItinerariesService } from '../itineraries/itineraries.service.js';
 import { Itinerary } from '../itineraries/schemas/itinerary.schema.js';
 import { Flight } from '../flights/schemas/flight.schema.js';
 import { Airline } from '../flights/schemas/airline.schema.js';
+import { SeatAssignment } from '../flights/schemas/seat-assignment.schema.js';
 import { Hotel } from '../hotels/schemas/hotel.schema.js';
 import { Room } from '../hotels/schemas/room.schema.js';
 import { RoomNight } from '../hotels/schemas/room-night.schema.js';
@@ -92,6 +93,9 @@ describe('BlogService (skeleton)', () => {
       .overrideProvider(getModelToken(Flight.name))
       .useValue({})
       .overrideProvider(getModelToken(Airline.name))
+      .useValue({})
+      // FlightsModule stores chosen seats (FLT-28).
+      .overrideProvider(getModelToken(SeatAssignment.name))
       .useValue({})
       .overrideProvider(getModelToken(Hotel.name))
       .useValue({})

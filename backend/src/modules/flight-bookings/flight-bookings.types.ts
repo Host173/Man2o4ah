@@ -21,6 +21,21 @@ export interface AdminFlightBookingQuery {
   limit: number;
 }
 
+/** Input for `FlightBookingsService.summarizeByProvider` (`BON-01`, `CTR-04`). */
+export interface FlightProviderSummaryQuery {
+  statuses: readonly FlightBookingStatus[];
+  from?: Date;
+  to?: Date;
+}
+
+/** One `(providerId, status)` aggregate row returned by `summarizeByProvider` (`BON-01`). */
+export interface FlightProviderSummaryRow {
+  providerId: string;
+  status: FlightBookingStatus;
+  count: number;
+  totalMinor: number;
+}
+
 /** One row of the admin booking list (ACC-17). Read-only; amounts in minor units. */
 export interface FlightBookingAdminView {
   bookingType: 'flight';

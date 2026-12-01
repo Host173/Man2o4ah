@@ -24,7 +24,8 @@ import {
 const OLD = 'abcdefg1';
 const NEW = 'hijklmn2';
 const MINUTE = 60_000;
-const NOW = Date.UTC(2026, 11, 1, 9, 0, 0);
+// In the future, so the TTL monitor (real clock) never removes test tokens.
+const NOW = Date.UTC(2099, 0, 1, 9, 0, 0);
 
 describe('passwordResetExpiresAt (unit, ACC-07)', () => {
   it('is exactly 30 minutes after the request', () => {

@@ -4,6 +4,7 @@ import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
 import { AccountsModule } from '../accounts.module.js';
 import { ActiveBookingsCheckRegistry } from '../ports/active-bookings-check.registry.js';
+import { PasswordResetToken } from '../schemas/password-reset-token.schema.js';
 import { Session } from '../schemas/session.schema.js';
 import { User } from '../schemas/user.schema.js';
 import { SelfDeactivationService } from './self-deactivation.service.js';
@@ -28,6 +29,8 @@ describe('SelfDeactivationService wiring (ACC-12)', () => {
       .overrideProvider(getModelToken(User.name))
       .useValue({})
       .overrideProvider(getModelToken(Session.name))
+      .useValue({})
+      .overrideProvider(getModelToken(PasswordResetToken.name))
       .useValue({})
       .overrideProvider(getModelToken(Notification.name))
       .useValue({})

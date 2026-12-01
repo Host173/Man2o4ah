@@ -19,6 +19,7 @@ import { EventsModule } from '../../common/events/events.module.js';
 import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
 import { AccountsService } from '../accounts/accounts.service.js';
 import { Role, type AuthUser } from '../accounts/auth/auth.types.js';
+import { PasswordResetToken } from '../accounts/schemas/password-reset-token.schema.js';
 import { Session } from '../accounts/schemas/session.schema.js';
 import {
   ProviderType,
@@ -83,6 +84,8 @@ describe('BlogService (skeleton)', () => {
       .overrideProvider(getModelToken(User.name))
       .useValue({})
       .overrideProvider(getModelToken(Session.name))
+      .useValue({})
+      .overrideProvider(getModelToken(PasswordResetToken.name))
       .useValue({})
       .overrideProvider(getModelToken(Notification.name))
       .useValue({})

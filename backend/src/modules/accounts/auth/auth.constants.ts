@@ -44,6 +44,12 @@ export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 /** How long a lockout lasts (ACC-05). */
 export const LOCKOUT_MS = 15 * MINUTE_MS;
 
+/** A "forgot password" link works for 30 minutes (ACC-07). */
+export const PASSWORD_RESET_TTL_MS = 30 * MINUTE_MS;
+
+/** Random bytes in a reset token (43 base64url characters in the link, ACC-07). */
+export const PASSWORD_RESET_TOKEN_BYTES = 32;
+
 /** The guard slides a session's activity at most once per minute (auth.md §3). */
 export const SESSION_SLIDE_INTERVAL_MS = MINUTE_MS;
 

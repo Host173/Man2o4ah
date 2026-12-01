@@ -104,6 +104,49 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
   };
 
   describe('POST /api/auth/forgot-password', () => {
+    it('keeps newer requests behind unfinished earlier work for the same account', async () => {
+      const u = await account();
+      const writing = deferred();
+      const release = deferred();
+      const lookup = vi.spyOn(users, 'findOne');
+      const update = tokens.collection.updateOne.bind(tokens.collection);
+      vi.spyOn(tokens.collection, 'updateOne').mockImplementationOnce(
+        async (...args) => {
+          writing.resolve();
+          await release.promise;
+          return update(...args);
+        },
+      );
+
+      try {
+        await t.http().post(FORGOT).send({ email: u.email }).expect(204);
+        await writing.promise;
+        await t.http().post(FORGOT).send({ email: u.email }).expect(204);
+
+        // The second accepted request must not overtake the blocked first one.
+        expect(lookup).toHaveBeenCalledTimes(1);
+        expect(send).not.toHaveBeenCalled();
+      } finally {
+        release.resolve();
+        await resets.onModuleDestroy();
+      }
+
+      expect(send).toHaveBeenCalledTimes(2);
+      const links = send.mock.calls.map(([message]) => {
+        const link = /https?:\/\/\S+/.exec(message.text)?.[0];
+        if (!link) throw new Error('No reset link was emailed');
+        return new URL(link).searchParams.get('token');
+      });
+      expectInvalidLink(
+        await t.http().post(RESET).send({ token: links[0], newPassword: NEW }),
+      );
+      await t
+        .http()
+        .post(RESET)
+        .send({ token: links[1], newPassword: NEW })
+        .expect(204);
+    });
+
     it('returns HTTP 204 for known and unknown emails while a token write is blocked', async () => {
       const u = await account();
       const writing = deferred();

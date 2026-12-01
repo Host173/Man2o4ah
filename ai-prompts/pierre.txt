@@ -2111,3 +2111,27 @@ read the comment on every opend pr and if these bugs is real issues fix them and
 How the output was used:
 Reviewed every PR #184 comment and review, retained the approved storage-only scope, and merged origin/develop into the isolated HTL-26 branch while preserving both append-only prompt histories; validated the schema/index regressions and backend verification before updating the existing PR.
 ================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+undo the merge
+
+How the output was used:
+Prepared an isolated mainline revert of PR #184 merge 2fb01c9, restoring the pre-merge review schema, feature-specific tests, data model and diagrams while preserving all prompt history; created rollback issue #328 and reopened feature issue #99 with confirmation. Validation and protected revert-PR publication are in progress.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: HTL-26
+
+Prompt:
+publish=Create the revert PR and merge normally if protections allow, reopen_issue=true
+
+How the output was used:
+Authorized publishing the revert PR and attempting a normal protected merge after successful validation, without bypassing required approvals or checks; reopened #99 after confirming #184 automatically closed it.
+================================================

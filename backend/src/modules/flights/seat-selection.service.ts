@@ -149,13 +149,21 @@ export class SeatSelectionService {
     );
     await this.saveSeat(key, cabinId, input.seatNumber, userId);
 
-    // The booking may expire or be cancelled while the seat is being saved.
-    // Its release listener may have run already; recheck both status and the
-    // hold deadline so an overdue hold cannot keep an assignment.
-    const latest = await this.registry.get().getSeatable(bookingId, userId);
-    if (!isSeatable(latest)) {
-      await this.assignments.deleteOne(key).exec();
-      throw notSeatable();
+    // Eligibility can change during the write; rejected seats must not remain.
+    let eligible = false;
+    try {
+      const latest = await this.registry.get().getSeatable(bookingId, userId);
+      await this.assertSeatOnScheduledFlight(
+        key.flightId,
+        cabinId,
+        input.seatNumber,
+      );
+      assertSeatable(latest);
+      eligible = true;
+    } finally {
+      if (!eligible) {
+        await this.assignments.deleteOne(key).exec();
+      }
     }
     return this.listSeats(booking.id);
   }

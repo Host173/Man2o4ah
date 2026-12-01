@@ -2243,3 +2243,15 @@ solve in 319
 How the output was used:
 Merged the latest origin/develop, including the merged #327 prerequisite, into PR #319's isolated branch; resolved the prompt-log conflict by retaining all upstream history and the prior feature entry. Preserved the seat-selection implementation and incoming provider/model changes for validation without merging the PR itself.
 ================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FLT-28
+
+Prompt:
+of fixit
+
+How the output was used:
+Added five failing integration/API departure-boundary and mid-write flight-status regressions in test commit 1f7386d before changing backend/src/modules/flights/seat-selection.service.ts. The service now revalidates the flight and booking after saving and removes rejected assignments while propagating errors. All 62 focused tests and backend npm run verify passed: 3640 tests, 48 E2E tests, format, lint, typecheck, coverage and build. The implementation and this entry are committed together for the existing #319 branch; no PR merge performed.
+================================================

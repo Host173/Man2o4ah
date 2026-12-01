@@ -216,6 +216,14 @@ export class MyFlightBookingResponseDto implements MyFlightBooking {
   })
   refund!: RefundView | null;
 
+  @ApiProperty({
+    type: FlightRefundResponseDto,
+    nullable: true,
+    description:
+      'FLT-27 change refund with its independent status; null when none was issued',
+  })
+  changeRefund!: RefundView | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 }

@@ -29,6 +29,7 @@
     "seed:reference": "nest build && node dist/seed/seed-reference-data.js",
     "seed:admin": "nest build && node dist/seed/seed-admin.js",
     "seed:demo": "nest build && node dist/seed/seed-demo-data.js",
+    "migrate:flight-change-indexes": "nest build && node dist/modules/payments/migrations/run-flight-change-indexes.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:cov && npm run test:e2e && npm run build"
   },

@@ -76,4 +76,41 @@ describe('Accounts email-recipient port (GEN-01-B)', () => {
       response: { code: 'VALIDATION_FAILED' },
     });
   });
+
+  it('ACC-02: the typed verification fake preserves current/obsolete links and lookup errors', async () => {
+    const id = new Types.ObjectId().toHexString();
+    const requestId = 'c8a9aa52-181e-4e16-a94d-f855c74b89d8';
+    const url = 'http://localhost:3000/api/auth/verify-email?token=fake';
+    const registry = new EmailRecipientRegistry();
+    expect(() => registry.getVerificationLink(id, requestId)).toThrow(
+      /No EmailRecipientLookup/,
+    );
+    registry.register(
+      new FakeEmailRecipientLookup(
+        [{ userId: id, email: 'fake@example.test' }],
+        [
+          {
+            userId: id,
+            requestId,
+            link: url,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        ],
+      ),
+    );
+    await expect(registry.getVerificationLink(id, requestId)).resolves.toBe(
+      url,
+    );
+    await expect(
+      registry.getVerificationLink(
+        new Types.ObjectId().toHexString(),
+        requestId,
+      ),
+    ).resolves.toBeNull();
+    await expect(
+      registry.getVerificationLink('bad', requestId),
+    ).rejects.toMatchObject({
+      response: { code: 'INVALID_VERIFICATION_LINK' },
+    });
+  });
 });

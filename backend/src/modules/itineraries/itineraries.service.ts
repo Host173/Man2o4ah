@@ -65,6 +65,7 @@ import type {
   ItineraryDayView,
   ItineraryDetailView,
   ItinerarySummary,
+  PublicItineraryCardSummary,
   PublicItineraryDetailView,
   PublicItineraryQuery,
   PublicItinerarySummary,
@@ -245,6 +246,59 @@ export class ItinerariesService {
       ...(detail.clonedFrom ? { clonedFrom: detail.clonedFrom } : {}),
       budget,
     };
+  }
+
+  /**
+   * BON-02: batched public summary lookup for visible public itineraries
+   * (public, not hidden, author not deactivated). Unavailable or malformed IDs
+   * are omitted from the returned map.
+   */
+  async getPublicViewsByIds(
+    itineraryIds: readonly string[],
+  ): Promise<Map<string, PublicItineraryCardSummary>> {
+    const uniqueValidIds = [
+      ...new Set(itineraryIds.filter((id) => Types.ObjectId.isValid(id))),
+    ];
+    if (uniqueValidIds.length === 0) return new Map();
+
+    const objectIds = uniqueValidIds.map((id) => new Types.ObjectId(id));
+    const docs = await this.itineraryModel
+      .find(
+        {
+          _id: { $in: objectIds },
+          visibility: ItineraryVisibility.PUBLIC,
+          isHidden: false,
+          authorDeactivated: false,
+        },
+        { title: 1, ownerId: 1, dayCount: 1 },
+      )
+      .lean<
+        {
+          _id: Types.ObjectId;
+          title: string;
+          ownerId: Types.ObjectId;
+          dayCount: number;
+        }[]
+      >()
+      .exec();
+
+    if (docs.length === 0) return new Map();
+
+    const ownerIds = [...new Set(docs.map((doc) => doc.ownerId.toHexString()))];
+    const profiles = await this.accounts.getProfiles(ownerIds);
+    const nameByOwner = new Map(profiles.map((p) => [p.id, p.name]));
+
+    const result = new Map<string, PublicItineraryCardSummary>();
+    for (const doc of docs) {
+      const id = doc._id.toHexString();
+      result.set(id, {
+        id,
+        title: doc.title,
+        authorName: nameByOwner.get(doc.ownerId.toHexString()) ?? null,
+        dayCount: doc.dayCount,
+      });
+    }
+    return result;
   }
 
   /** ITN-21: deep-clones a visible public itinerary into a private copy. */

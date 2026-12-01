@@ -8,6 +8,7 @@ import { ErrorCode } from '../../common/errors/error-codes.js';
 import { MAX_BOOKING_TOTAL_MINOR } from '../../common/money/money.js';
 import { getPlatformCurrency } from '../../common/money/platform-currency.js';
 import { HotelsService } from '../hotels/hotels.service.js';
+import { AccountsService } from '../accounts/accounts.service.js';
 import type { RoomView } from '../hotels/hotels.types.js';
 import { RoomNightInventory } from '../hotels/room-night-inventory.js';
 import type { HotelHoldRequestDto } from './dto/hotel-hold.dto.js';
@@ -51,9 +52,11 @@ export class HotelHoldService {
     private readonly hotels: HotelsService,
     private readonly roomNights: RoomNightInventory,
     private readonly expiry: HotelHoldExpiryJob,
+    private readonly accounts: AccountsService,
   ) {}
 
   async hold(request: HotelHoldRequestDto, userId: string): Promise<HotelHold> {
+    await this.accounts.assertEmailVerified(userId);
     const dateErrors: ErrorDetail[] = [];
     const checkInDate = this.parseDate(
       request.checkInDate,

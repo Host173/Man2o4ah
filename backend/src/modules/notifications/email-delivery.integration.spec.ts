@@ -290,8 +290,43 @@ describe('Email delivery integration (GEN-01-B)', () => {
       await expect(
         service.enqueueNotification(BOOKING, USER, { session }),
       ).rejects.toThrow(/active transaction/);
+      await expect(
+        service.enqueueVerification(
+          USER,
+          'c8a9aa52-181e-4e16-a94d-f855c74b89d8',
+          { session },
+        ),
+      ).rejects.toThrow(/active transaction/);
+      await session.withTransaction(async () => {
+        await expect(
+          service.enqueueVerification('bad', 'bad', { session }),
+        ).rejects.toMatchObject({
+          response: { code: 'VALIDATION_FAILED' },
+        });
+      });
     } finally {
       await session.endSession();
+    }
+  });
+
+  it('ACC-02 requires a verification identity only on verification deliveries', async () => {
+    const base = {
+      deliveryKey: 'verification:schema',
+      kind: 'email_verification',
+      userId: USER,
+      verificationRequestId: 'c8a9aa52-181e-4e16-a94d-f855c74b89d8',
+    };
+    await expect(new deliveries(base).validate()).resolves.toBeUndefined();
+    for (const invalid of [
+      { verificationRequestId: undefined },
+      { verificationRequestId: 'bad' },
+      { invitationEventId: 'unexpected' },
+      { notificationId: BOOKING },
+      { kind: 'notification', notificationId: BOOKING },
+    ]) {
+      await expect(
+        new deliveries({ ...base, ...invalid }).validate(),
+      ).rejects.toThrow();
     }
   });
 

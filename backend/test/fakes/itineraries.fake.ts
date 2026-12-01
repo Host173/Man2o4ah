@@ -60,6 +60,7 @@ import type {
   ItineraryDayView,
   ItineraryDetailView,
   ItinerarySummary,
+  PublicItineraryCardSummary,
   PublicItineraryDetailView,
   PublicItineraryQuery,
   PublicItinerarySummary,
@@ -218,6 +219,48 @@ export class FakeItinerariesService implements PublicApi<ItinerariesService> {
         getPlatformCurrency(),
       ),
     };
+  }
+
+  async getPublicViewsByIds(
+    itineraryIds: readonly string[],
+  ): Promise<Map<string, PublicItineraryCardSummary>> {
+    const wanted = new Set(itineraryIds);
+    const result = new Map<string, PublicItineraryCardSummary>();
+    if (wanted.size === 0) return result;
+
+    for (const source of this.owned.values()) {
+      if (
+        wanted.has(source._id) &&
+        source.visibility === ItineraryVisibility.PUBLIC &&
+        !source.isHidden &&
+        !source.authorDeactivated
+      ) {
+        result.set(source._id, {
+          id: source._id,
+          title: source.title,
+          authorName: null,
+          dayCount: source.dayCount,
+        });
+      }
+    }
+    for (const seeded of this.itineraries) {
+      if (
+        wanted.has(seeded.id) &&
+        !result.has(seeded.id) &&
+        (seeded.visibility ?? ItineraryVisibility.PUBLIC) ===
+          ItineraryVisibility.PUBLIC &&
+        !seeded.isHidden &&
+        !seeded.authorDeactivated
+      ) {
+        result.set(seeded.id, {
+          id: seeded.id,
+          title: seeded.title,
+          authorName: null,
+          dayCount: seeded.dayCount,
+        });
+      }
+    }
+    return result;
   }
 
   /** An owner-created itinerary that is public, not hidden, author active. */

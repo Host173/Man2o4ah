@@ -9,7 +9,7 @@ Generated from `data-model.md`. If they disagree, `data-model.md` wins.
 - **Solid arrow = reference by ID inside the same module.**
 - **Dashed arrow = reference by ID to another module's collection.** Only that module's service may read it.
 - `<<embedded>>` marks subdocuments, not collections. Enum values are written `a/b/c`.
-- Rendered SVGs are snapshots in `diagrams/`; use the `.mmd` sources and this file for the current model. The overview/community SVG snapshots predate GEN-01-B.
+- Rendered SVGs are snapshots in `diagrams/`; use the `.mmd` sources and this file for the current model. The accounts/community SVG snapshots predate ACC-02; the overview/community snapshots also predate GEN-01-B and BON-02.
 
 ## Overview
 
@@ -72,6 +72,9 @@ classDiagram
   namespace audit {
     class audit_logs
   }
+  namespace favourites {
+    class favourites_["favourites"]
+  }
 
   cities --> countries
   airports --> cities
@@ -104,6 +107,9 @@ classDiagram
   reports ..> posts : target (post, comment, review, itinerary)
   email_deliveries --> notifications_ : notificationId (optional)
   email_deliveries ..> users : recipient
+  favourites_ ..> users : userId
+  favourites_ ..> hotels_ : targetId when hotel
+  favourites_ ..> itineraries_ : targetId when itinerary
 ```
 
 ## Accounts Reference
@@ -144,6 +150,9 @@ classDiagram
     class User {
       name : string
       email : string unique
+      emailVerifiedAt : Date? (null means pending)
+      emailVerificationId : string?
+      emailVerificationExpiresAt : Date?
       passwordHash : string
       role : user/admin/airline_moderator/hotel_moderator
       status : active/suspended/deactivated
@@ -592,10 +601,11 @@ classDiagram
     }
     class EmailDelivery {
       deliveryKey : string (unique)
-      kind : notification/moderator_invitation
+      kind : notification/moderator_invitation/email_verification
       userId : ObjectId
       notificationId : ObjectId?
       invitationEventId : string?
+      verificationRequestId : string?
       status : pending/sending/sent/failed
       attempts : int
       nextAttemptAt : Date
@@ -617,6 +627,20 @@ classDiagram
   namespace itineraries {
     class Itinerary
   }
+  namespace accounts {
+    class User
+  }
+  namespace hotels {
+    class Hotel
+  }
+  namespace favourites {
+    class Favourite {
+      userId : ObjectId
+      targetType : hotel/itinerary
+      targetId : ObjectId
+      createdAt : Date
+    }
+  }
   Comment "*" --> "1" Post : postId
   Post "*" ..> "0..1" Itinerary : itineraryId (BLG-13)
   Like "*" --> "1" Post : postId (unique postId+userId)
@@ -624,4 +648,8 @@ classDiagram
   Report ..> Post : targetType + targetId
   Report ..> Comment : targetType + targetId
   EmailDelivery "*" --> "0..1" Notification : notificationId
+  Favourite "*" ..> "1" User : userId
+  Favourite ..> Hotel : targetId when hotel
+  Favourite ..> Itinerary : targetId when itinerary
+  note for Favourite "Unique userId + targetType + targetId<br/>List index userId + createdAt DESC + _id DESC"
 ```

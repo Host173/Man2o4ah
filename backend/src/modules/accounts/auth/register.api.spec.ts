@@ -6,6 +6,7 @@ import { HOOK_TIMEOUT } from '../../../../test/support/mongo-memory.js';
 import { createTestApp } from '../../../../test/support/test-app.js';
 import type { TestApp } from '../../../../test/support/test-app.js';
 import { User } from '../schemas/user.schema.js';
+import { EmailDelivery } from '../../notifications/schemas/email-delivery.schema.js';
 
 const URL = '/api/auth/register';
 
@@ -40,6 +41,22 @@ describe('POST /api/auth/register (API, ACC-01, GEN-13)', () => {
   };
 
   describe('success', () => {
+    it('ACC-02 queues verification even with SMTP disabled and keeps the new account pending', async () => {
+      await t.http().post(URL).send(valid).expect(201);
+      const user = await users.findOne().lean();
+      expect(user?.emailVerifiedAt).toBeNull();
+      const queued = await t.connection
+        .model<EmailDelivery>(EmailDelivery.name)
+        .findOne()
+        .lean();
+      expect(queued).toMatchObject({
+        kind: 'email_verification',
+        status: 'pending',
+        attempts: 0,
+      });
+      expect(queued?.userId.toString()).toBe(user?._id.toString());
+    });
+
     it('201 for a guest (no cookie) with the account in the response', async () => {
       const res = await t.http().post(URL).send(valid);
 

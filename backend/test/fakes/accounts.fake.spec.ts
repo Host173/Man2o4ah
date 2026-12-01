@@ -44,6 +44,38 @@ async function codeOf(promise: Promise<unknown>): Promise<unknown> {
 }
 
 describe('FakeAccountsService', () => {
+  it('ACC-02 rejects pending verification but preserves verified/legacy eligibility and keeps the marker private', async () => {
+    const accounts = new FakeAccountsService([
+      ...seed,
+      {
+        id: 'pending',
+        name: 'Pending',
+        email: 'pending@example.test',
+        emailVerifiedAt: null,
+      },
+      {
+        id: 'verified',
+        name: 'Verified',
+        email: 'verified@example.test',
+        emailVerifiedAt: new Date(),
+      },
+    ]);
+    await expect(accounts.assertEmailVerified('pending')).rejects.toMatchObject(
+      {
+        response: { code: ErrorCode.EmailNotVerified },
+      },
+    );
+    await expect(
+      accounts.assertEmailVerified('verified'),
+    ).resolves.toBeUndefined();
+    await expect(accounts.assertEmailVerified('u-1')).resolves.toBeUndefined();
+    expect(
+      (await accounts.listAccounts({ page: 1, limit: 50 })).items.every(
+        (item) => !('emailVerifiedAt' in item),
+      ),
+    ).toBe(true);
+  });
+
   describe('getProfiles', () => {
     it('returns id, name, status and createdAt only, skipping unknown IDs', async () => {
       const accounts = new FakeAccountsService(seed);

@@ -91,6 +91,22 @@ export class EmailDeliveryWorker implements OnModuleInit {
           throw new SmtpDeliveryError(EmailDeliveryError.NOTIFICATION_MISSING);
         subject = notification.title;
         text = notification.message;
+      } else if (claim.kind === EmailDeliveryKind.EMAIL_VERIFICATION) {
+        let link: string | null;
+        try {
+          link = await this.recipients.getVerificationLink(
+            claim.userId,
+            claim.verificationRequestId!,
+          );
+        } catch {
+          throw new SmtpDeliveryError(
+            EmailDeliveryError.RECIPIENT_LOOKUP_FAILED,
+          );
+        }
+        if (!link)
+          throw new SmtpDeliveryError(EmailDeliveryError.VERIFICATION_OBSOLETE);
+        subject = 'Verify your email';
+        text = `Verify your email to book flights and hotels:\n${link}\nThis single-use link expires after 24 hours. If you did not register, ignore this email.`;
       }
       await this.mailer.send({
         deliveryKey: claim.deliveryKey,

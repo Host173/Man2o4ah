@@ -118,6 +118,7 @@ Comments and reviews of a deactivated user stay visible but show **"Deleted user
 | 28 | `post_image_cleanups` | blog | Durable file cleanup for deleted posts (BLG-10) |
 | 29 | `email_deliveries` | notifications | Persistent email delivery/retry identities (GEN-01-B) |
 | 30 | `flight_seat_assignments` | flights | Chosen passenger seats; does not change inventory (FLT-28) |
+| 31 | `favourites` | favourites | Saved hotels and public itineraries per user (BON-02) |
 
 `admin` owns no collection. `storage` owns no collection (files on disk). `common` owns no collection.
 
@@ -190,6 +191,9 @@ The supported currencies (GEN-12, ITN-18) are the distinct `currency` values in 
 |---|---|---|---|
 | `name` | string | ✓ | trimmed, 1–100 chars |
 | `email` | string | ✓ | trimmed, lowercased, valid email, **unique** |
+| `emailVerifiedAt` | Date \| null | | ACC-02: explicit null for new guest registrations until verified; date after verification; absent on legacy/admin-created accounts, which retain booking access |
+| `emailVerificationId` | string | conditional | random request UUID, only while pending; `select: false`; not a bearer token |
+| `emailVerificationExpiresAt` | Date | conditional | request creation + 24 hours UTC, only while pending; `select: false` |
 | `passwordHash` | string | ✓ | salted hash only (GEN-13); `select: false` |
 | `role` | enum `user \| admin \| airline_moderator \| hotel_moderator` | ✓ | default `user` |
 | `status` | enum `active \| suspended \| deactivated` | ✓ | default `active` |
@@ -205,6 +209,8 @@ Indexes: `{ email: 1 }` unique · `{ role: 1, status: 1, createdAt: -1 }` (ACC-1
 
 Rules
 - Admins exist only through the seed (ACC-18). Registration always creates `role: user`.
+- ACC-02 (approved by Kareem/Aisha/Aya as confirmed by Pierre, DECISIONS §3): registration and its verification delivery commit together. Resend rotates the request UUID/deadline transactionally with a new delivery and answers 204 for unknown, verified, legacy and deactivated accounts without queuing. Links contain user ID, request UUID and a domain-separated HMAC-SHA256 using `JWT_ACCESS_SECRET`; they are not access tokens. Accounts generates the current link at send time, never storing the bearer link. Verification checks the signature, exact pending request and `expiresAt > now`, then conditionally sets `emailVerifiedAt` and removes the request fields; concurrent use has one winner. Deactivated accounts cannot verify.
+- ACC-02 blocks both flight and hotel holds with 403 `EMAIL_NOT_VERIFIED` when `emailVerifiedAt` is explicitly null, before inventory or booking writes. Absence of the field preserves legacy/admin-created accounts; no migration is required. Demo users created through guest registration still require verification. Login, quotes and existing bookings are unchanged.
 - Password rules (≥ 8 chars, ≥ 1 letter, ≥ 1 digit) are checked on the plain password before hashing (DTO), not in the schema.
 - Failed login: `$inc failedLoginAttempts` atomically; on reaching 5 set `lockedUntil` and reset the counter. A successful login resets both.
 - `suspended` and `deactivated` users cannot log in (ACC-04, ACC-12, ACC-15, ACC-16). A suspended user's bookings stay valid.
@@ -778,18 +784,19 @@ Approved by Kareem/Aisha, including the same-PR frozen-model exception, as confi
 
 | Field               | Type                                        | Req         | Rules                                                                                                                                                              |
 | ------------------- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `deliveryKey`       | string                                      | yes         | non-empty, unique; `notification:<notificationId>` or `invitation:<eventId>:<userId>`                                                                              |
-| `kind`              | enum `notification \| moderator_invitation` | yes         |                                                                                                                                                                    |
+| `deliveryKey`       | string                                      | yes         | non-empty, unique; `notification:<notificationId>`, `invitation:<eventId>:<userId>` or `verification:<userId>:<requestId>` |
+| `kind`              | enum `notification \| moderator_invitation \| email_verification` | yes | |
 | `userId`            | ObjectId                                    | yes         | recipient, resolved by the Accounts-owned port adapter                                                                                                             |
 | `notificationId`    | ObjectId                                    | conditional | required only for notifications; references this module's notification                                                                                             |
 | `invitationEventId` | string                                      | conditional | non-empty, required only for invitations                                                                                                                           |
+| `verificationRequestId` | string | conditional | request UUID, required only for email verification; never a bearer token |
 | `status`            | enum `pending \| sending \| sent \| failed` | yes         | default `pending`                                                                                                                                                  |
 | `attempts`          | non-negative safe integer                   | yes         | default 0; at most five delivery claims                                                                                                                            |
 | `nextAttemptAt`     | Date                                        | yes         | default now, UTC                                                                                                                                                   |
 | `leaseToken`        | string                                      | conditional | non-empty, only while sending                                                                                                                                      |
 | `leaseExpiresAt`    | Date                                        | conditional | only while sending; 120-second ownership lease                                                                                                                     |
 | `sentAt`            | Date                                        | conditional | only after SMTP acceptance and successful acknowledgement                                                                                                          |
-| `lastError`         | enum                                        |             | `recipient_missing`, `recipient_lookup_failed`, `smtp_transient`, `smtp_rejected`, `smtp_unknown`, `notification_missing`, `attempts_exhausted`; no raw exceptions |
+| `lastError`         | enum                                        |             | `recipient_missing`, `recipient_lookup_failed`, `smtp_transient`, `smtp_rejected`, `smtp_unknown`, `notification_missing`, `verification_obsolete`, `attempts_exhausted`; no raw exceptions |
 
 Indexes: `{ deliveryKey: 1 }` **unique** · `{ status: 1, nextAttemptAt: 1, _id: 1 }` · `{ status: 1, leaseExpiresAt: 1, _id: 1 }`.
 Default ObjectId `_id`, timestamps; no TTL, recipient email, credentials or raw SMTP replies are stored.
@@ -798,6 +805,7 @@ When enabled, notification and queue upsert commit together in a notifications-o
 Claims are conditional on pending/due/attempts; acknowledgement and retry filter on sending and the claim token. Missing recipients/notifications and SMTP 5xx are terminal; lookup/network/SMTP 4xx errors retry after 30, 60, 120 and 240 seconds. Five claims exhaust the record. Expired leases are recovered conditionally; exhausted ones fail explicitly. Sent/failed identities never reset on redelivery.
 The job runs every 30 seconds, processing up to 20 deliveries sequentially. Logging contains only fixed categories and delivery IDs.
 SMTP acceptance followed by process failure before acknowledgement may duplicate mail; a stable Message-ID is not an exactly-once guarantee. In-process source events may be lost before enqueue: this is not a durable source outbox. Disabled email does not queue or backfill historical events.
+ACC-02 verification is a transactional command, not an optional notification event: its delivery identity always commits with registration/resend, including while SMTP is disabled. Delivery starts when SMTP is enabled; expired/replaced/used/deactivated requests fail terminally as `verification_obsolete`. Only Accounts reads verification fields and creates the current link through `EmailRecipientLookup.getVerificationLink`; lookup errors retry. The worker never persists or logs the link.
 
 ---
 
@@ -821,6 +829,23 @@ even when their actor, action and target are identical. No additional field or i
 `action`: `account_suspended`, `account_reactivated`, `moderator_created`, `password_reset`, `provider_deactivated`, `provider_reactivated`, `report_resolved`, `content_hidden`, `content_deleted`.
 
 Indexes: `{ createdAt: -1 }` · `{ actorId: 1, createdAt: -1 }` · `{ 'target.type': 1, 'target.id': 1 }`
+
+---
+
+### 3.14 favourites
+
+#### `favourites`
+Saved hotels and public itineraries for a registered user (BON-02). `createdAt` only (`timestamps: { createdAt: true, updatedAt: false }`).
+
+Owned by package 7 (Mostafa). Requester-relayed owner agreement and Kareem's exception to complete these model artifacts in PR #330 are recorded in `docs/DECISIONS.md` §22 (2026-12-01).
+
+| Field | Type | Req | Rules |
+|---|---|---|---|
+| `userId` | ObjectId → users | ✓ | owner |
+| `targetType` | enum `hotel \| itinerary` | ✓ | |
+| `targetId` | ObjectId | ✓ | → `hotels` or `itineraries`, by `targetType` |
+
+Indexes: `{ userId: 1, targetType: 1, targetId: 1 }` **unique** · `{ userId: 1, createdAt: -1, _id: -1 }`
 
 ---
 
@@ -909,7 +934,7 @@ pending_payment ──payment succeeded──▶ confirmed ──end of trip/sta
 | Module | May call services of |
 |---|---|
 | reference-data, storage, notifications, audit | — |
-| accounts | reference-data, notifications (registers `EmailRecipientLookup` only) |
+| accounts | reference-data, notifications (registers `EmailRecipientLookup`; queues ACC-02 through exported `EmailDeliveryService`) |
 | fx | reference-data |
 | flights | reference-data, storage |
 | hotels | reference-data, storage |
@@ -920,8 +945,11 @@ pending_payment ──payment succeeded──▶ confirmed ──end of trip/sta
 | blog | accounts, itineraries, storage |
 | moderation | — (uses the reportable-content port) |
 | admin | accounts, flights, hotels, flight-bookings, hotel-bookings, moderation, audit |
+| favourites | hotels, itineraries (BON-02; DECISIONS §22) |
 
 No cycles. When a module needs something from a module "above" it, it defines a **port** (an interface it owns) and the other module implements it (dependency inversion).
+
+**Favourites public summaries (BON-02).** When listing saved favourites, the module resolves targets only through `HotelsService.getPublicViewsByIds` and `ItinerariesService.getPublicViewsByIds`, which return plain summaries with string IDs. Inactive hotels and private, hidden or deactivated-author itineraries are omitted by their owner; the saved favourite remains, with `available: false` and a null summary. No cross-module model access is permitted.
 
 A URL path does not decide the module. Endpoints that combine provider data with booking data live in the **booking** module, because only it may depend on both: `GET /api/flights/:id/bookings` and `/passengers/export` (FLT-29) in flight-bookings; `GET /api/hotels/:id/availability` (HTL-08) and `/reservations` (HTL-22) in hotel-bookings.
 
@@ -935,6 +963,7 @@ A URL path does not decide the module. Endpoints that combine provider data with
 | `ActiveBookingsCheck` (accounts) | flight-bookings, hotel-bookings | `hasUpcomingConfirmed(userId, { session? })` (blocks ACC-12; caller transaction used when supplied) |
 | `SeatableBookingSource` (flights, FLT-28) | flight-bookings | `getSeatable(bookingId, userId)` → `{ id, status, holdExpiresAt, segments: [{ flightId, cabinId }], passengers: [{ id, type }] }`; all IDs are strings, deadline is a UTC `Date`; returns any booking status, throws 404 `NOT_FOUND` for missing/non-owned bookings |
 | `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` returns `{ userId, email }` or null for unknown account; malformed ID is 400 VALIDATION_FAILED; storage errors reject |
+| `EmailRecipientLookup` (notifications, ACC-02) | accounts | `getVerificationLink(userId, requestId)` returns the current verification URL, or null for missing/expired/replaced/used/deactivated requests; malformed IDs are 400 INVALID_VERIFICATION_LINK; configuration/storage errors reject |
 | `ItineraryBookingSource` (itineraries, ITN-27) | flight-bookings, hotel-bookings | `bookingType`; `getBooking(bookingId, userId)` → `{ status, amountMinor, currency }` from the persisted booking; IDs are strings, any status returned, 404 `NOT_FOUND` for missing/non-owned bookings |
 
 **Itinerary booking wiring (ITN-27).** Itineraries owns and exports `ItineraryBookingRegistry` through its port-only `ItineraryBookingModule`. Each booking module imports that submodule and registers its adapter in `onModuleInit`; adapters reuse their own owner-scoped persisted-price readers. Itineraries never imports booking modules or models. Missing/duplicate source registration is a wiring error, not an empty/successful response.
@@ -942,6 +971,8 @@ A URL path does not decide the module. Endpoints that combine provider data with
 **Seat-selection wiring (FLT-28).** Flights owns `SeatableBookingRegistry`; flight-bookings registers its source in `onModuleInit`. No booking document/model crosses the boundary. The registry/contract are published in the model prerequisite; production registration and HTTP behavior are implemented in #319. The frozen-model prerequisite must be reviewed and merged before #319.
 
 `EmailRecipientRegistry` is exported by notifications; `AccountEmailRecipient` registers in `onModuleInit`. Only the Accounts adapter reads users. Suspended/deactivated accounts still receive required alerts; `AccountProfile` continues to exclude email. Notifications never imports Accounts or its model.
+
+**ACC-02 booking eligibility.** `AccountsService.assertEmailVerified(userId): Promise<void>` checks only the email restriction for an already authenticated caller. Explicitly pending verification throws 403 `EMAIL_NOT_VERIFIED`; legacy/verified accounts pass. Flight/hotel holds call it before other hold work. `EmailDeliveryService.enqueueVerification(userId, requestId, { session }): Promise<void>` requires an active caller transaction and upserts the verification delivery identity; Accounts uses it for registration/resend.
 
 **ACC-12 serialization.** Before confirming a pending booking, the booking owner calls `AccountsService.tryLockForBookingConfirmation(userId, { session })` with its active transaction. Accounts conditionally increments the existing Mongoose `users.__v` for active or suspended accounts; false means missing/deactivated. Deactivation writes the same user document, then reads both booking checks sequentially with its caller session before deleting sessions. A conflicting transaction retries against current account/booking state. If deactivation wins, hotel confirmation expires the pending reservation and releases its nights together, then requests the full `late_payment` refund after commit. A duplicate event reuses payments' one-refund-per-booking contract. Future flight confirmation must use this same fence and release its held seats when expiry wins.
 

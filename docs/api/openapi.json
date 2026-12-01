@@ -1,6 +1,64 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/auth/verify-email": {
+      "get": {
+        "description": "Single-use link, valid for 24 hours. Does not log in or change existing sessions.",
+        "operationId": "AuthController_verifyEmail",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "description": "The single-use token from the verification email",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Email verified; booking is now allowed."
+          },
+          "400": {
+            "description": "INVALID_VERIFICATION_LINK: expired, replaced, used or invalid link; VALIDATION_FAILED: malformed token."
+          }
+        },
+        "summary": "ACC-02 Verify an email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/resend-verification": {
+      "post": {
+        "description": "Replaces earlier links. Always 204 for a valid email, including unknown and already verified accounts.",
+        "operationId": "AuthController_resendVerification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Verification requested, if the account requires it."
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: invalid email."
+          }
+        },
+        "summary": "ACC-02 Resend email verification",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/register": {
       "post": {
         "description": "Always creates a registered user: admins are seeded and moderators are created by an admin, never self-registered (ACC-18). The backend validates every field and answers 400 VALIDATION_FAILED with one message per invalid field in details (GEN-02, GEN-13). Passwords are stored only as salted hashes (GEN-13).",
@@ -18,7 +76,7 @@
         },
         "responses": {
           "201": {
-            "description": "Account created. The user is not logged in.",
+            "description": "Account created. The user is not logged in. ACC-02: verification email queued; verify before booking.",
             "content": {
               "application/json": {
                 "schema": {
@@ -300,6 +358,167 @@
         "summary": "ACC-12 Deactivate my account",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "NotificationsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedNotificationsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "GEN-01 List my notifications, newest first",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/unread-count": {
+      "get": {
+        "operationId": "NotificationsController_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "GEN-01 Count my unread notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/read-all": {
+      "patch": {
+        "operationId": "NotificationsController_readAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAllResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "GEN-01 Mark all my notifications as read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "patch": {
+        "operationId": "NotificationsController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "6736f0b2c5a1b2c3d4e5f601",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed notification id"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Notification not found"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "GEN-01 Mark one of my notifications as read",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -1538,6 +1757,44 @@
         ]
       }
     },
+    "/api/flights/{id}/seats": {
+      "get": {
+        "description": "Every cabin’s seats, numbered row by row from 1A, with whether each is free. Numbers restart in every cabin.",
+        "operationId": "SeatSelectionController_getSeatMap",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightSeatMapResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed flight ID"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such flight"
+          }
+        },
+        "summary": "FLT-28 Show the seat map of a flight",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
     "/api/flight-bookings": {
       "post": {
         "description": "Validates the passengers and baggage against the selected flights and returns the summary. Nothing is saved; POST /flight-bookings/hold reserves the seats. All prices are in the single platform currency, USD (PAY-04).",
@@ -1686,7 +1943,7 @@
             "description": "Authentication required"
           },
           "403": {
-            "description": "FORBIDDEN_ROLE: users only"
+            "description": "FORBIDDEN_ROLE: users only; EMAIL_NOT_VERIFIED: verify email before booking (ACC-02)"
           },
           "409": {
             "description": "SEATS_UNAVAILABLE"
@@ -1846,6 +2103,143 @@
           }
         ],
         "summary": "FLT-26 Preview the refund for cancelling my flight booking",
+        "tags": [
+          "flight-bookings"
+        ]
+      }
+    },
+    "/api/flight-bookings/{id}/change-preview": {
+      "get": {
+        "description": "Prices the booking with the new flight (same route, same cabin class) against what was paid. A positive difference is paid by card, a negative one refunded in full. Nothing is changed.",
+        "operationId": "FlightBookingsController_changePreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": true,
+            "in": "query",
+            "description": "The segment to replace",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "outbound",
+                "return"
+              ]
+            }
+          },
+          {
+            "name": "flightId",
+            "required": true,
+            "in": "query",
+            "description": "The new flight, same route; the same cabin class is used",
+            "schema": {
+              "example": "6553a1f0c2b4e8a9d0f1b004",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightChangePreviewResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed ID or query, no such direction, or a new flight that is unknown, the same, on another route, without the cabin class, not bookable, or out of order with the other flight"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE: users only"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or another user’s"
+          },
+          "409": {
+            "description": "INVALID_STATUS_TRANSITION: not confirmed, a change already waits for payment, or that flight has departed. SEATS_UNAVAILABLE: not enough seats on the new flight"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "FLT-27 Preview changing one flight of my booking",
+        "tags": [
+          "flight-bookings"
+        ]
+      }
+    },
+    "/api/flight-bookings/{id}/change-flight": {
+      "patch": {
+        "description": "Moves one direction to another flight on the same route, in the same cabin class, and moves the seats. A lower fare is refunded in full; the same fare moves no money. A higher fare waits for payment: the new seats are held for 10 minutes (applied: false) and the change applies once the difference is paid with POST /api/payments and the changeId. The body accepts the new flight’s policies (acceptPolicies: true). A booking can be changed once.",
+        "operationId": "FlightBookingsController_changeFlight",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlightChangeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedFlightBookingResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed ID or body, no such direction, or a new flight that is unknown, the same, on another route, without the cabin class, not bookable, or out of order with the other flight"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE: users only"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or another user’s"
+          },
+          "409": {
+            "description": "INVALID_STATUS_TRANSITION: not confirmed, a change already waits for payment, or that flight has departed. SEATS_UNAVAILABLE: not enough seats on the new flight. CONCURRENT_CHANGE: the booking changed meanwhile"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "FLT-27 Change one flight of my booking",
         "tags": [
           "flight-bookings"
         ]
@@ -2028,6 +2422,116 @@
         "summary": "FLT-29 Export a flight passenger list as CSV",
         "tags": [
           "flight-bookings"
+        ]
+      }
+    },
+    "/api/flight-bookings/{id}/seats": {
+      "get": {
+        "operationId": "FlightSeatSelectionController_getBookingSeats",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingSeatResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed booking ID"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or another user’s"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "FLT-28 Show the seats chosen on my flight booking",
+        "tags": [
+          "flights"
+        ]
+      }
+    },
+    "/api/flight-bookings/{id}/seat": {
+      "patch": {
+        "description": "Only on an unexpired pending or confirmed booking of a scheduled flight before departure. Infants take no seat. `seatNumber: null` releases the seat. Returns all seats of the booking.",
+        "operationId": "FlightSeatSelectionController_selectSeat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectSeatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingSeatResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: malformed body, flight or passenger not in the booking, an infant, or a seat not in the booked cabin"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or another user’s"
+          },
+          "409": {
+            "description": "SEATS_UNAVAILABLE: seat taken; INVALID_STATUS_TRANSITION: booking or flight no longer allows seat selection; CONCURRENT_CHANGE: the same passenger’s seat changed at the same time"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "FLT-28 Choose, change or release a passenger’s seat",
+        "tags": [
+          "flights"
         ]
       }
     },
@@ -3417,7 +3921,7 @@
             "description": "Authentication required"
           },
           "403": {
-            "description": "FORBIDDEN_ROLE: users only"
+            "description": "FORBIDDEN_ROLE: users only; EMAIL_NOT_VERIFIED: verify email before booking (ACC-02)"
           },
           "409": {
             "description": "ROOMS_UNAVAILABLE"
@@ -4368,6 +4872,68 @@
           }
         ],
         "summary": "ITN-14/18 Budget summary in my preferred currency",
+        "tags": [
+          "itineraries"
+        ]
+      }
+    },
+    "/api/itineraries/{id}/bookings": {
+      "post": {
+        "description": "Snapshots the owned confirmed/completed booking total on one day. Flights feed intercity transport; hotels feed accommodation. Later booking changes do not rewrite the snapshot.",
+        "operationId": "ItinerariesController_linkBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkItineraryBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCostResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid itinerary, day, booking ID or type"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Registered-user role required"
+          },
+          "404": {
+            "description": "Itinerary, day or owned booking not found"
+          },
+          "409": {
+            "description": "Booking already linked or not confirmed/completed"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "ITN-27 Link a booked flight or hotel to an itinerary day",
         "tags": [
           "itineraries"
         ]
@@ -6541,6 +7107,190 @@
         ]
       }
     },
+    "/api/favourites": {
+      "post": {
+        "operationId": "FavouritesController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFavouriteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Target was already saved; returns existing favourite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouriteItemResponseDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Favourite saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouriteItemResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid targetType or targetId"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Registered user role required"
+          },
+          "404": {
+            "description": "Target does not exist or is not publicly visible"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "BON-02 Save a hotel or public itinerary to favourites",
+        "tags": [
+          "favourites"
+        ]
+      },
+      "get": {
+        "operationId": "FavouritesController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Optional filter by targetType (hotel or itinerary)",
+            "schema": {
+              "example": "hotel",
+              "type": "string",
+              "enum": [
+                "hotel",
+                "itinerary"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedFavouritesResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter or pagination query"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Registered user role required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "BON-02 List the current user's saved favourites",
+        "tags": [
+          "favourites"
+        ]
+      }
+    },
+    "/api/favourites/{targetType}/{targetId}": {
+      "delete": {
+        "operationId": "FavouritesController_remove",
+        "parameters": [
+          {
+            "name": "targetType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "hotel",
+                "itinerary"
+              ],
+              "type": "string",
+              "example": "hotel"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "6736f0b2c5a1b2c3d4e5f601",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Favourite removed"
+          },
+          "400": {
+            "description": "Invalid targetType or targetId"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Registered user role required"
+          },
+          "404": {
+            "description": "Favourite not found"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "BON-02 Remove a hotel or itinerary from favourites",
+        "tags": [
+          "favourites"
+        ]
+      }
+    },
     "/api/admin/bookings": {
       "get": {
         "operationId": "AdminController_listBookings",
@@ -7099,6 +7849,103 @@
         ]
       }
     },
+    "/api/admin/providers": {
+      "get": {
+        "operationId": "AdminController_listProviders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Filter providers by type",
+            "schema": {
+              "example": "airline",
+              "type": "string",
+              "enum": [
+                "airline",
+                "hotel"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Filter providers by active status",
+            "schema": {
+              "example": "active",
+              "type": "string",
+              "enum": [
+                "active",
+                "inactive"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive literal search matching provider name (or code for airlines)",
+            "schema": {
+              "maxLength": 100,
+              "example": "egypt",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedAdminProvidersResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter or pagination query"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Admin role required"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "BE-01 List airlines and hotels with status and moderator counts",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/moderators": {
       "post": {
         "operationId": "AdminController_createModerator",
@@ -7403,229 +8250,6 @@
           "admin"
         ]
       }
-    },
-    "/api/notifications": {
-      "get": {
-        "operationId": "NotificationsController_list",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 50,
-              "default": 10,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedNotificationsResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed"
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "GEN-01 List my notifications, newest first",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/notifications/unread-count": {
-      "get": {
-        "operationId": "NotificationsController_unreadCount",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnreadCountResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "GEN-01 Count my unread notifications",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/notifications/read-all": {
-      "patch": {
-        "operationId": "NotificationsController_readAll",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadAllResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "GEN-01 Mark all my notifications as read",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/notifications/{id}/read": {
-      "patch": {
-        "operationId": "NotificationsController_markRead",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "example": "6736f0b2c5a1b2c3d4e5f601",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Malformed notification id"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "404": {
-            "description": "Notification not found"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "GEN-01 Mark one of my notifications as read",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/itineraries/{id}/bookings": {
-      "post": {
-        "description": "Snapshots the owned confirmed/completed booking total on one day. Flights feed intercity transport; hotels feed accommodation. Later booking changes do not rewrite the snapshot.",
-        "operationId": "ItinerariesController_linkBooking",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LinkItineraryBookingDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BookingCostResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid itinerary, day, booking ID or type"
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "403": {
-            "description": "Registered-user role required"
-          },
-          "404": {
-            "description": "Itinerary, day or owned booking not found"
-          },
-          "409": {
-            "description": "Booking already linked or not confirmed/completed"
-          }
-        },
-        "security": [
-          {
-            "cookie": []
-          }
-        ],
-        "summary": "ITN-27 Link a booked flight or hotel to an itinerary day",
-        "tags": [
-          "itineraries"
-        ]
-      }
     }
   },
   "info": {
@@ -7645,6 +8269,18 @@
       }
     },
     "schemas": {
+      "ResendVerificationDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "traveler@example.test"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
       "RegisterDto": {
         "type": "object",
         "properties": {
@@ -7894,6 +8530,137 @@
         },
         "required": [
           "confirm"
+        ]
+      },
+      "NotificationEntityDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "flight_booking"
+          },
+          "id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f602"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "NotificationResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f601"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "booking_confirmed",
+              "booking_cancelled",
+              "refund_updated",
+              "flight_schedule_changed",
+              "flight_cancelled",
+              "account_suspended",
+              "account_reactivated",
+              "provider_deactivated",
+              "provider_reactivated"
+            ],
+            "example": "booking_confirmed"
+          },
+          "title": {
+            "type": "string",
+            "example": "Flight booking confirmed"
+          },
+          "message": {
+            "type": "string",
+            "example": "Your flight booking FB-1234 is confirmed."
+          },
+          "entity": {
+            "$ref": "#/components/schemas/NotificationEntityDto"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": null,
+            "description": "null while the notification is unread"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-15T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "_id",
+          "type",
+          "title",
+          "message",
+          "readAt",
+          "createdAt"
+        ]
+      },
+      "PaginatedNotificationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponseDto"
+            }
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 10
+          },
+          "total": {
+            "type": "number",
+            "example": 12
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "total",
+          "totalPages"
+        ]
+      },
+      "UnreadCountResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "ReadAllResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number",
+            "example": 3,
+            "description": "How many notifications were marked as read"
+          }
+        },
+        "required": [
+          "updated"
         ]
       },
       "CountryResponseDto": {
@@ -8807,6 +9574,78 @@
           "tiers"
         ]
       },
+      "SeatResponseDto": {
+        "type": "object",
+        "properties": {
+          "seatNumber": {
+            "type": "string",
+            "example": "12C"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "seatNumber",
+          "available"
+        ]
+      },
+      "CabinSeatMapResponseDto": {
+        "type": "object",
+        "properties": {
+          "cabinId": {
+            "type": "string",
+            "description": "`_id` of the cabin inside the flight"
+          },
+          "cabinClass": {
+            "type": "string",
+            "enum": [
+              "economy",
+              "premium_economy",
+              "business",
+              "first"
+            ]
+          },
+          "seatsPerRow": {
+            "type": "integer"
+          },
+          "seatSelection": {
+            "type": "boolean",
+            "description": "false for a cabin too large for a seat map; `seats` is then empty"
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeatResponseDto"
+            }
+          }
+        },
+        "required": [
+          "cabinId",
+          "cabinClass",
+          "seatsPerRow",
+          "seatSelection",
+          "seats"
+        ]
+      },
+      "FlightSeatMapResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string"
+          },
+          "cabins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CabinSeatMapResponseDto"
+            }
+          }
+        },
+        "required": [
+          "_id",
+          "cabins"
+        ]
+      },
       "FlightSegmentRequestDto": {
         "type": "object",
         "properties": {
@@ -9505,7 +10344,8 @@
             "enum": [
               "user_cancellation",
               "provider_cancellation",
-              "late_payment"
+              "late_payment",
+              "booking_change"
             ]
           },
           "status": {
@@ -9605,6 +10445,16 @@
               }
             ]
           },
+          "changeRefund": {
+            "nullable": true,
+            "description": "FLT-27 change refund with its independent status; null when none was issued",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightRefundResponseDto"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -9620,6 +10470,7 @@
           "pricing",
           "holdExpiresAt",
           "refund",
+          "changeRefund",
           "createdAt"
         ]
       },
@@ -9644,6 +10495,150 @@
           "percent",
           "amountMinor",
           "currency"
+        ]
+      },
+      "FlightChangePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "return"
+            ]
+          },
+          "segment": {
+            "$ref": "#/components/schemas/QuotedSegmentResponseDto"
+          },
+          "pricing": {
+            "description": "The booking’s pricing once the change is applied",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuotePricingResponseDto"
+              }
+            ]
+          },
+          "differenceMinor": {
+            "type": "number",
+            "example": 10000,
+            "description": "New total − paid total, minor units: > 0 to pay, < 0 refunded in full, 0 nothing moves"
+          }
+        },
+        "required": [
+          "direction",
+          "segment",
+          "pricing",
+          "differenceMinor"
+        ]
+      },
+      "FlightChangeRequestDto": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "return"
+            ],
+            "description": "The segment to replace"
+          },
+          "flightId": {
+            "type": "string",
+            "example": "6553a1f0c2b4e8a9d0f1b004",
+            "description": "The new flight, same route; the same cabin class is used"
+          },
+          "acceptPolicies": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "example": true,
+            "description": "Accepts the new flight’s policies (shown by the preview)"
+          }
+        },
+        "required": [
+          "direction",
+          "flightId",
+          "acceptPolicies"
+        ]
+      },
+      "ChangedFlightBookingResponseDto": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "return"
+            ]
+          },
+          "segment": {
+            "$ref": "#/components/schemas/QuotedSegmentResponseDto"
+          },
+          "pricing": {
+            "description": "The booking’s pricing once the change is applied",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuotePricingResponseDto"
+              }
+            ]
+          },
+          "differenceMinor": {
+            "type": "number",
+            "example": 10000,
+            "description": "New total − paid total, minor units: > 0 to pay, < 0 refunded in full, 0 nothing moves"
+          },
+          "bookingId": {
+            "type": "string",
+            "example": "6553a1f0c2b4e8a9d0f1a2b3"
+          },
+          "reference": {
+            "type": "string",
+            "example": "FBABC123"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed"
+            ]
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "True when applied now (same or lower fare); false when it waits for payment"
+          },
+          "holdExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the held seats are released if unpaid; null when applied"
+          },
+          "changeId": {
+            "type": "string",
+            "description": "The change’s id in the booking’s history"
+          },
+          "refund": {
+            "nullable": true,
+            "description": "The lower fare refunded in full; null when the fare is the same",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightRefundResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "direction",
+          "segment",
+          "pricing",
+          "differenceMinor",
+          "bookingId",
+          "reference",
+          "status",
+          "applied",
+          "holdExpiresAt",
+          "changeId",
+          "refund"
         ]
       },
       "CancelFlightBookingDto": {
@@ -9708,6 +10703,16 @@
                 "$ref": "#/components/schemas/FlightRefundResponseDto"
               }
             ]
+          },
+          "changeRefund": {
+            "nullable": true,
+            "description": "Additional paid-change cancellation refund and its independent status; null when none is due",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightRefundResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -9715,7 +10720,8 @@
           "reference",
           "status",
           "cancellation",
-          "refund"
+          "refund",
+          "changeRefund"
         ]
       },
       "FlightModeratorBookingResponseDto": {
@@ -9829,6 +10835,54 @@
           "seatsRemainingPerCabin"
         ]
       },
+      "BookingSeatResponseDto": {
+        "type": "object",
+        "properties": {
+          "flightId": {
+            "type": "string"
+          },
+          "cabinId": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "seatNumber": {
+            "type": "string",
+            "example": "12C"
+          }
+        },
+        "required": [
+          "flightId",
+          "cabinId",
+          "passengerId",
+          "seatNumber"
+        ]
+      },
+      "SelectSeatDto": {
+        "type": "object",
+        "properties": {
+          "flightId": {
+            "type": "string",
+            "description": "A flight of this booking (`segments[].flightId`)"
+          },
+          "passengerId": {
+            "type": "string",
+            "description": "A passenger of this booking (`passengers[]._id`)"
+          },
+          "seatNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "12C",
+            "description": "Row and letter from the seat map (GET /api/flights/:id/seats); `null` releases the passenger’s seat"
+          }
+        },
+        "required": [
+          "flightId",
+          "passengerId",
+          "seatNumber"
+        ]
+      },
       "CreatePaymentDto": {
         "type": "object",
         "properties": {
@@ -9843,6 +10897,11 @@
           "bookingId": {
             "type": "string",
             "example": "6553a1f0c2b4e8a9d0f1a2b3"
+          },
+          "changeId": {
+            "type": "string",
+            "example": "6553a1f0c2b4e8a9d0f1a2b9",
+            "description": "FLT-27: pay the flight change waiting for payment (the changeId from PATCH change-flight) instead of the booking"
           }
         },
         "required": [
@@ -10179,7 +11238,8 @@
             "enum": [
               "user_cancellation",
               "provider_cancellation",
-              "late_payment"
+              "late_payment",
+              "booking_change"
             ]
           },
           "status": {
@@ -12228,6 +13288,40 @@
           "currency"
         ]
       },
+      "BookingCostResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f608"
+          },
+          "bookingType": {
+            "type": "string",
+            "enum": [
+              "flight",
+              "hotel"
+            ]
+          },
+          "bookingId": {
+            "type": "string",
+            "description": "Owner-only; omitted publicly and on cloned costs"
+          },
+          "amountMinor": {
+            "type": "number",
+            "example": 12345
+          },
+          "currency": {
+            "type": "string",
+            "example": "USD"
+          }
+        },
+        "required": [
+          "_id",
+          "bookingType",
+          "amountMinor",
+          "currency"
+        ]
+      },
       "ItineraryDayResponseDto": {
         "type": "object",
         "properties": {
@@ -12945,6 +14039,34 @@
           "cityGroups",
           "transportCosts",
           "budget"
+        ]
+      },
+      "LinkItineraryBookingDto": {
+        "type": "object",
+        "properties": {
+          "dayId": {
+            "type": "string",
+            "description": "A day of this itinerary",
+            "example": "6736f0b2c5a1b2c3d4e5f604"
+          },
+          "bookingType": {
+            "type": "string",
+            "enum": [
+              "flight",
+              "hotel"
+            ],
+            "example": "flight"
+          },
+          "bookingId": {
+            "type": "string",
+            "description": "An owned confirmed or completed booking",
+            "example": "6736f0b2c5a1b2c3d4e5f607"
+          }
+        },
+        "required": [
+          "dayId",
+          "bookingType",
+          "bookingId"
         ]
       },
       "CreateBudgetEntryDto": {
@@ -14039,6 +15161,153 @@
           "itineraries"
         ]
       },
+      "FavouriteHotelSummaryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Nile View Hotel"
+          },
+          "cityId": {
+            "type": "string",
+            "example": "cairo"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "EG"
+          }
+        },
+        "required": [
+          "name",
+          "cityId",
+          "countryCode"
+        ]
+      },
+      "FavouriteItinerarySummaryDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Cairo Weekend"
+          },
+          "authorName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aisha"
+          },
+          "dayCount": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "title",
+          "dayCount"
+        ]
+      },
+      "SaveFavouriteDto": {
+        "type": "object",
+        "properties": {
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "hotel",
+              "itinerary"
+            ],
+            "example": "hotel"
+          },
+          "targetId": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f601"
+          }
+        },
+        "required": [
+          "targetType",
+          "targetId"
+        ]
+      },
+      "FavouriteItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f610"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "hotel",
+              "itinerary"
+            ],
+            "example": "hotel"
+          },
+          "targetId": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f601"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-01T10:00:00.000Z"
+          },
+          "available": {
+            "type": "boolean",
+            "example": true
+          },
+          "summary": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FavouriteHotelSummaryDto"
+              },
+              {
+                "$ref": "#/components/schemas/FavouriteItinerarySummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "_id",
+          "targetType",
+          "targetId",
+          "savedAt",
+          "available"
+        ]
+      },
+      "PaginatedFavouritesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FavouriteItemResponseDto"
+            }
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 10
+          },
+          "total": {
+            "type": "number",
+            "example": 1
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "total",
+          "totalPages"
+        ]
+      },
       "AdminBookingResponseDto": {
         "type": "object",
         "properties": {
@@ -14405,6 +15674,95 @@
           "totalPages"
         ]
       },
+      "AdminProviderResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "example": "6736f0b2c5a1b2c3d4e5f601"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "airline",
+              "hotel"
+            ],
+            "example": "airline"
+          },
+          "name": {
+            "type": "string",
+            "example": "EgyptAir"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "example": "active"
+          },
+          "moderatorCount": {
+            "type": "number",
+            "example": 2
+          },
+          "code": {
+            "type": "string",
+            "example": "MS",
+            "description": "Present for airlines only"
+          },
+          "cityId": {
+            "type": "string",
+            "example": "cairo",
+            "description": "Present for hotels only"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "EG",
+            "description": "Present for hotels only"
+          }
+        },
+        "required": [
+          "_id",
+          "type",
+          "name",
+          "status",
+          "moderatorCount"
+        ]
+      },
+      "PaginatedAdminProvidersResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminProviderResponseDto"
+            }
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 10
+          },
+          "total": {
+            "type": "number",
+            "example": 1
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "total",
+          "totalPages"
+        ]
+      },
       "CreateModeratorDto": {
         "type": "object",
         "properties": {
@@ -14459,199 +15817,6 @@
         },
         "required": [
           "temporaryPassword"
-        ]
-      },
-      "NotificationEntityDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "example": "flight_booking"
-          },
-          "id": {
-            "type": "string",
-            "example": "6736f0b2c5a1b2c3d4e5f602"
-          }
-        },
-        "required": [
-          "type",
-          "id"
-        ]
-      },
-      "NotificationResponseDto": {
-        "type": "object",
-        "properties": {
-          "_id": {
-            "type": "string",
-            "example": "6736f0b2c5a1b2c3d4e5f601"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "booking_confirmed",
-              "booking_cancelled",
-              "refund_updated",
-              "flight_schedule_changed",
-              "flight_cancelled",
-              "account_suspended",
-              "account_reactivated",
-              "provider_deactivated",
-              "provider_reactivated"
-            ],
-            "example": "booking_confirmed"
-          },
-          "title": {
-            "type": "string",
-            "example": "Flight booking confirmed"
-          },
-          "message": {
-            "type": "string",
-            "example": "Your flight booking FB-1234 is confirmed."
-          },
-          "entity": {
-            "$ref": "#/components/schemas/NotificationEntityDto"
-          },
-          "readAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "example": null,
-            "description": "null while the notification is unread"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-11-15T12:00:00.000Z"
-          }
-        },
-        "required": [
-          "_id",
-          "type",
-          "title",
-          "message",
-          "readAt",
-          "createdAt"
-        ]
-      },
-      "PaginatedNotificationsResponseDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NotificationResponseDto"
-            }
-          },
-          "page": {
-            "type": "number",
-            "example": 1
-          },
-          "limit": {
-            "type": "number",
-            "example": 10
-          },
-          "total": {
-            "type": "number",
-            "example": 12
-          },
-          "totalPages": {
-            "type": "number",
-            "example": 2
-          }
-        },
-        "required": [
-          "items",
-          "page",
-          "limit",
-          "total",
-          "totalPages"
-        ]
-      },
-      "UnreadCountResponseDto": {
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": "number",
-            "example": 3
-          }
-        },
-        "required": [
-          "count"
-        ]
-      },
-      "ReadAllResponseDto": {
-        "type": "object",
-        "properties": {
-          "updated": {
-            "type": "number",
-            "example": 3,
-            "description": "How many notifications were marked as read"
-          }
-        },
-        "required": [
-          "updated"
-        ]
-      },
-      "BookingCostResponseDto": {
-        "type": "object",
-        "properties": {
-          "_id": {
-            "type": "string",
-            "example": "6736f0b2c5a1b2c3d4e5f608"
-          },
-          "bookingType": {
-            "type": "string",
-            "enum": [
-              "flight",
-              "hotel"
-            ]
-          },
-          "bookingId": {
-            "type": "string",
-            "description": "Owner-only; omitted publicly and on cloned costs"
-          },
-          "amountMinor": {
-            "type": "number",
-            "example": 12345
-          },
-          "currency": {
-            "type": "string",
-            "example": "USD"
-          }
-        },
-        "required": [
-          "_id",
-          "bookingType",
-          "amountMinor",
-          "currency"
-        ]
-      },
-      "LinkItineraryBookingDto": {
-        "type": "object",
-        "properties": {
-          "dayId": {
-            "type": "string",
-            "description": "A day of this itinerary",
-            "example": "6736f0b2c5a1b2c3d4e5f604"
-          },
-          "bookingType": {
-            "type": "string",
-            "enum": [
-              "flight",
-              "hotel"
-            ],
-            "example": "flight"
-          },
-          "bookingId": {
-            "type": "string",
-            "description": "An owned confirmed or completed booking",
-            "example": "6736f0b2c5a1b2c3d4e5f607"
-          }
-        },
-        "required": [
-          "dayId",
-          "bookingType",
-          "bookingId"
         ]
       }
     }

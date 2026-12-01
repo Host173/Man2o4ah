@@ -10,4 +10,14 @@ export interface EmailRecipientLookup {
    * Suspended/deactivated accounts remain eligible. Storage errors reject.
    */
   getRecipient(userId: string): Promise<EmailRecipient | null>;
+
+  /**
+   * ACC-02: current verification URL, or null for a missing, replaced,
+   * expired, verified or deactivated request. Malformed IDs reject with 400
+   * INVALID_VERIFICATION_LINK; configuration/storage errors reject.
+   */
+  getVerificationLink(
+    userId: string,
+    requestId: string,
+  ): Promise<string | null>;
 }

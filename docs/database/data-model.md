@@ -785,6 +785,21 @@ Indexes: `{ createdAt: -1 }` · `{ actorId: 1, createdAt: -1 }` · `{ 'target.ty
 
 ---
 
+### 3.14 favourites
+
+#### `favourites`
+Saved hotels and public itineraries for a registered user (BON-02). `createdAt` only (`timestamps: { createdAt: true, updatedAt: false }`).
+
+| Field | Type | Req | Rules |
+|---|---|---|---|
+| `userId` | ObjectId → users | ✓ | owner |
+| `targetType` | enum `hotel \| itinerary` | ✓ | |
+| `targetId` | ObjectId | ✓ | → `hotels` or `itineraries`, by `targetType` |
+
+Indexes: `{ userId: 1, targetType: 1, targetId: 1 }` **unique** · `{ userId: 1, createdAt: -1, _id: -1 }`
+
+---
+
 ## 4. Inventory operations
 
 These classes are the **only** code that changes inventory. Each method takes the caller's `session` and runs inside the caller's transaction. A method that cannot apply its change throws a domain error, which aborts the whole transaction. "Fails with" names the `ErrorCode` enum key (PascalCase key, UPPER_SNAKE value: `SeatsUnavailable` = `'SEATS_UNAVAILABLE'`; the enum is in the API contract). `InventoryCorrupted` (500) means the counters' invariant broke, which should never happen.

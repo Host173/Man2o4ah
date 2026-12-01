@@ -16,6 +16,7 @@ import { PaymentsModule } from './modules/payments/payments.module.js';
 import { ItinerariesModule } from './modules/itineraries/itineraries.module.js';
 import { FxModule } from './modules/fx/fx.module.js';
 import { BlogModule } from './modules/blog/blog.module.js';
+import { FavouritesModule } from './modules/favourites/favourites.module.js';
 import { ModerationModule } from './modules/moderation/moderation.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
@@ -45,6 +46,7 @@ import { StorageModule } from './modules/storage/storage.module.js';
     ItinerariesModule,
     FxModule,
     BlogModule,
+    FavouritesModule,
     ModerationModule,
     AdminModule,
     NotificationsModule,

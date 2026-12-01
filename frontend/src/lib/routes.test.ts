@@ -45,6 +45,8 @@ describe('safeNext', () => {
     '',
     'bookings',
     '//evil.com',
+    // Same host as the placeholder base: only the leading-// rule rejects it.
+    '//x/evil',
     '/\\evil.com',
     '/\tevil',
     '/a\nb',

@@ -88,13 +88,16 @@ describe('requireUser', () => {
     );
   });
 
-  it('ignores an unsafe x-current-path (next=/)', async () => {
-    headerValues.set('x-current-path', '//evil.com');
-    fetchMock.mockResolvedValue(err(401, 'NOT_AUTHENTICATED'));
-    await expect(requireUser()).rejects.toThrow(
-      'NEXT_REDIRECT:/login?next=%2F&reason=expired',
-    );
-  });
+  it.each(['//evil.com', '//x/evil'])(
+    'ignores an unsafe x-current-path %s (next=/)',
+    async (spoofed) => {
+      headerValues.set('x-current-path', spoofed);
+      fetchMock.mockResolvedValue(err(401, 'NOT_AUTHENTICATED'));
+      await expect(requireUser()).rejects.toThrow(
+        'NEXT_REDIRECT:/login?next=%2F&reason=expired',
+      );
+    },
+  );
 
   it('sends mustChangePassword users to /change-password', async () => {
     fetchMock.mockResolvedValue(

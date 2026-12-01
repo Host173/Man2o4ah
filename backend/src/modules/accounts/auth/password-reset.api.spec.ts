@@ -108,6 +108,10 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
       const u = await account();
       const writing = deferred();
       const release = deferred();
+      send.mockRejectedValueOnce(new Error('SMTP temporarily unavailable'));
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
       const lookup = vi.spyOn(users, 'findOne');
       const update = tokens.collection.updateOne.bind(tokens.collection);
       vi.spyOn(tokens.collection, 'updateOne').mockImplementationOnce(
@@ -132,6 +136,7 @@ describe('POST /api/auth/forgot-password and /reset-password (API, ACC-07)', () 
       }
 
       expect(send).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledTimes(1);
       const links = send.mock.calls.map(([message]) => {
         const link = /https?:\/\/\S+/.exec(message.text)?.[0];
         if (!link) throw new Error('No reset link was emailed');

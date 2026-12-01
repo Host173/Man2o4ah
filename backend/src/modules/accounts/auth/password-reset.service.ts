@@ -48,7 +48,7 @@ function invalidResetLink() {
 @Injectable()
 export class PasswordResetService implements OnModuleDestroy {
   private readonly logger = new Logger(PasswordResetService.name);
-  private readonly pending = new Set<Promise<void>>();
+  private readonly pending = new Map<string, Promise<void>>();
 
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<User>,
@@ -67,27 +67,30 @@ export class PasswordResetService implements OnModuleDestroy {
    * request replaces the older token (one per account, overwritten in a single
    * upsert), so the older link stops working.
    *
-   * Accepted work runs in-process, without durable retries. Failures are logged
+   * Accepted work runs in-process, in order per email so an earlier task cannot
+   * overwrite a newer link, without durable retries. Failures are logged
    * without addresses, tokens or raw infrastructure errors; users can retry.
    * This removes account-dependent I/O from the acknowledgement, not all
    * possible timing differences.
    */
   requestReset(email: string): Promise<void> {
     const expiresAt = passwordResetExpiresAt(Date.now());
-    const task = this.deliverReset(email, expiresAt)
+    const previous = this.pending.get(email) ?? Promise.resolve();
+    const task = previous
+      .then(() => this.deliverReset(email, expiresAt))
       .catch(() => {
         this.logger.warn('A password reset request could not be completed.');
       })
       .finally(() => {
-        this.pending.delete(task);
+        if (this.pending.get(email) === task) this.pending.delete(email);
       });
-    this.pending.add(task);
+    this.pending.set(email, task);
     return Promise.resolve();
   }
 
   /** Finish accepted in-process work before the application's models close. */
   async onModuleDestroy(): Promise<void> {
-    await Promise.all(this.pending);
+    await Promise.all(this.pending.values());
   }
 
   private async deliverReset(email: string, expiresAt: Date): Promise<void> {

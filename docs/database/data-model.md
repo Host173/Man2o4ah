@@ -252,7 +252,7 @@ Rules
 - Only an `active` account gets a token and an email. Unknown emails and suspended or deactivated accounts get nothing, with the same `204` response.
 - A new request overwrites the account's token in one upsert on `userId`, so an older link stops working and the 30 minutes restart.
 - A reset finds the token with `expiresAt > now` (TTL deletion can lag ~60 s) and deletes it (`findOneAndDelete`), so a link works once. In the same transaction it stores the new hash, clears `mustChangePassword`, `failedLoginAttempts` and `lockedUntil` (conditional on `status: active`), and deletes all of the user's sessions.
-- The acknowledgement does not wait for account lookup, token persistence or SMTP. Accepted work runs in-process and drains on graceful shutdown; it is not durably retried. Lookup, persistence and delivery failures are logged without addresses, tokens or raw infrastructure errors; the user can ask again. This removes account-dependent I/O from the response, not every possible timing difference.
+- The acknowledgement does not wait for account lookup, token persistence or SMTP. Accepted work runs in-process in order per email, so a delayed earlier task cannot overwrite a newer link, and drains on graceful shutdown; it is not durably retried. Lookup, persistence and delivery failures are logged without addresses, tokens or raw infrastructure errors; the user can ask again. This removes account-dependent I/O from the response, not every possible timing difference.
 - The background task awaits token persistence before emailing through Notifications' exported `SmtpMailer` (not `email_deliveries`, which never stores secrets such as the link). Acknowledgement does not guarantee delivery.
 
 ---

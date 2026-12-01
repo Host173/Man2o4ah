@@ -12,6 +12,7 @@ import {
 } from './auth/auth.constants.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
+import { EmailVerificationService } from './auth/email-verification.service.js';
 import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { PasswordResetService } from './auth/password-reset.service.js';
 import { RolesGuard } from './auth/roles.guard.js';
@@ -69,6 +70,7 @@ import { UsersController } from './users/users.controller.js';
     AccountEmailRecipient,
     AuthService,
     PasswordResetService,
+    EmailVerificationService,
     ProfileService,
     SelfDeactivationService,
     RefreshAuthCookiesInterceptor,

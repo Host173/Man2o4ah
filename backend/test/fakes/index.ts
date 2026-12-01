@@ -17,6 +17,8 @@ export { FakeHotelBookingsService } from './hotel-bookings.fake.js';
 export { FakeHotelsService } from './hotels.fake.js';
 export type { HotelDataset } from './hotels.fake.js';
 export { FakeItinerariesService } from './itineraries.fake.js';
+export { FakeItineraryBookingSource } from './itinerary-booking.fake.js';
+export type { FakeItineraryBooking } from './itinerary-booking.fake.js';
 export { FakePayableBooking } from './payable-booking.fake.js';
 export { FakePaymentsService } from './payments.fake.js';
 export type { PublicApi } from './public-api.js';

@@ -65,6 +65,7 @@ import type {
   ItineraryDayView,
   ItineraryDetailView,
   ItinerarySummary,
+  PublicItineraryCardSummary,
   PublicItineraryDetailView,
   PublicItineraryQuery,
   PublicItinerarySummary,
@@ -227,12 +228,77 @@ export class ItinerariesService {
       dayCount: detail.dayCount,
       cityIds: [...record.cityIds],
       updatedAt: detail.updatedAt,
-      days: detail.days,
+      days: detail.days.map((day) => ({
+        ...day,
+        ...(day.bookings?.length
+          ? {
+              bookings: day.bookings.map((booking) => ({
+                _id: booking._id,
+                bookingType: booking.bookingType,
+                amountMinor: booking.amountMinor,
+                currency: booking.currency,
+              })),
+            }
+          : {}),
+      })),
       cityGroups: detail.cityGroups,
       transportCosts: detail.transportCosts,
       ...(detail.clonedFrom ? { clonedFrom: detail.clonedFrom } : {}),
       budget,
     };
+  }
+
+  /**
+   * BON-02: batched public summary lookup for visible public itineraries
+   * (public, not hidden, author not deactivated). Unavailable or malformed IDs
+   * are omitted from the returned map.
+   */
+  async getPublicViewsByIds(
+    itineraryIds: readonly string[],
+  ): Promise<Map<string, PublicItineraryCardSummary>> {
+    const uniqueValidIds = [
+      ...new Set(itineraryIds.filter((id) => Types.ObjectId.isValid(id))),
+    ];
+    if (uniqueValidIds.length === 0) return new Map();
+
+    const objectIds = uniqueValidIds.map((id) => new Types.ObjectId(id));
+    const docs = await this.itineraryModel
+      .find(
+        {
+          _id: { $in: objectIds },
+          visibility: ItineraryVisibility.PUBLIC,
+          isHidden: false,
+          authorDeactivated: false,
+        },
+        { title: 1, ownerId: 1, dayCount: 1 },
+      )
+      .lean<
+        {
+          _id: Types.ObjectId;
+          title: string;
+          ownerId: Types.ObjectId;
+          dayCount: number;
+        }[]
+      >()
+      .exec();
+
+    if (docs.length === 0) return new Map();
+
+    const ownerIds = [...new Set(docs.map((doc) => doc.ownerId.toHexString()))];
+    const profiles = await this.accounts.getProfiles(ownerIds);
+    const nameByOwner = new Map(profiles.map((p) => [p.id, p.name]));
+
+    const result = new Map<string, PublicItineraryCardSummary>();
+    for (const doc of docs) {
+      const id = doc._id.toHexString();
+      result.set(id, {
+        id,
+        title: doc.title,
+        authorName: nameByOwner.get(doc.ownerId.toHexString()) ?? null,
+        dayCount: doc.dayCount,
+      });
+    }
+    return result;
   }
 
   /** ITN-21: deep-clones a visible public itinerary into a private copy. */
@@ -295,6 +361,12 @@ export class ItinerariesService {
               amountMinor: entry.amountMinor,
               currency: entry.currency,
               note: entry.note,
+            })),
+            bookings: (day.bookings ?? []).map((booking) => ({
+              _id: new Types.ObjectId(),
+              bookingType: booking.bookingType,
+              amountMinor: booking.amountMinor,
+              currency: booking.currency,
             })),
           };
         }),
@@ -507,7 +579,8 @@ export class ItinerariesService {
       .findOneAndDelete({
         _id: id,
         ownerId,
-        $expr: { $eq: ['$days', { $literal: itinerary.days }] },
+        // Literal first prevents Mongoose from recasting/reordering the snapshot's embedded fields.
+        $expr: { $eq: [{ $literal: itinerary.days }, '$days'] },
       })
       .lean()
       .exec();
@@ -1438,6 +1511,7 @@ export class ItinerariesService {
         cityId: day.cityId,
         budgetEntries: day.budgetEntries ?? [],
         activities: day.activities ?? [],
+        bookings: day.bookings ?? [],
       })),
       transportCosts: (itinerary.transportCosts ?? []).map((cost) => ({
         dayId: cost.dayId.toHexString(),
@@ -2062,6 +2136,19 @@ export class ItinerariesService {
       budgetEntries: (day.budgetEntries ?? []).map((entry) =>
         this.toBudgetEntryView(entry),
       ),
+      ...(day.bookings?.length
+        ? {
+            bookings: day.bookings.map((booking) => ({
+              _id: booking._id.toHexString(),
+              bookingType: booking.bookingType,
+              amountMinor: booking.amountMinor,
+              currency: booking.currency,
+              ...(booking.bookingId
+                ? { bookingId: booking.bookingId.toHexString() }
+                : {}),
+            })),
+          }
+        : {}),
     };
   }
 

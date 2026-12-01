@@ -21,6 +21,7 @@ export interface EmailDeliveryClaim {
   deliveryKey: string;
   kind: EmailDeliveryKind;
   notificationId?: string;
+  verificationRequestId?: string;
   attempts: number;
   leaseToken: string;
 }
@@ -32,6 +33,37 @@ export class EmailDeliveryService {
     @InjectModel(EmailDelivery.name)
     private readonly deliveries: Model<EmailDelivery>,
   ) {}
+
+  /**
+   * ACC-02: durable verification request, atomically queued with the account.
+   * Stores only its non-secret identity; Accounts generates the bearer link.
+   */
+  async enqueueVerification(
+    userId: string,
+    requestId: string,
+    { session }: { session: ClientSession },
+  ): Promise<void> {
+    if (!session.inTransaction()) {
+      throw new Error('Verification enqueue requires an active transaction');
+    }
+    if (!/^[0-9a-f]{24}$/i.test(userId) || !/^[0-9a-f-]{36}$/.test(requestId)) {
+      throw new BadRequestException({
+        code: ErrorCode.ValidationFailed,
+        message: 'Invalid email verification request',
+      });
+    }
+    await this.deliveries.updateOne(
+      { deliveryKey: `verification:${userId}:${requestId}` },
+      {
+        $setOnInsert: {
+          kind: EmailDeliveryKind.EMAIL_VERIFICATION,
+          userId: new Types.ObjectId(userId),
+          verificationRequestId: requestId,
+        },
+      },
+      { upsert: true, session, setDefaultsOnInsert: true },
+    );
+  }
 
   /** GEN-01-B: queue and in-app notification commit in the caller's transaction. */
   async enqueueNotification(
@@ -124,6 +156,9 @@ export class EmailDeliveryService {
       kind: record.kind,
       attempts: record.attempts,
       leaseToken: record.leaseToken,
+      ...(record.verificationRequestId
+        ? { verificationRequestId: record.verificationRequestId }
+        : {}),
       ...(record.notificationId
         ? { notificationId: record.notificationId.toString() }
         : {}),
@@ -176,6 +211,7 @@ export class EmailDeliveryService {
     const permanent =
       error === EmailDeliveryError.RECIPIENT_MISSING ||
       error === EmailDeliveryError.NOTIFICATION_MISSING ||
+      error === EmailDeliveryError.VERIFICATION_OBSOLETE ||
       error === EmailDeliveryError.SMTP_REJECTED;
     const exhausted = claim.attempts >= EMAIL_MAX_ATTEMPTS;
     const status = !error

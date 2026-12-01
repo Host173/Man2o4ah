@@ -17,6 +17,8 @@ export const ErrorCode = {
   ForbiddenRole: 'FORBIDDEN_ROLE',
   NotFound: 'NOT_FOUND',
   EmailTaken: 'EMAIL_TAKEN',
+  EmailNotVerified: 'EMAIL_NOT_VERIFIED',
+  InvalidVerificationLink: 'INVALID_VERIFICATION_LINK',
   SeatsUnavailable: 'SEATS_UNAVAILABLE',
   RoomsUnavailable: 'ROOMS_UNAVAILABLE',
   CapacityBelowReserved: 'CAPACITY_BELOW_RESERVED',

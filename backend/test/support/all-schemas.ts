@@ -7,6 +7,7 @@ import { CommentSchema } from '../../src/modules/blog/schemas/comment.schema.js'
 import { LikeSchema } from '../../src/modules/blog/schemas/like.schema.js';
 import { PostSchema } from '../../src/modules/blog/schemas/post.schema.js';
 import { PostImageCleanupSchema } from '../../src/modules/blog/schemas/post-image-cleanup.schema.js';
+import { FavouriteSchema } from '../../src/modules/favourites/schemas/favourite.schema.js';
 import { FlightBookingSchema } from '../../src/modules/flight-bookings/schemas/flight-booking.schema.js';
 import { AirlineSchema } from '../../src/modules/flights/schemas/airline.schema.js';
 import { FlightSchema } from '../../src/modules/flights/schemas/flight.schema.js';
@@ -64,4 +65,5 @@ export const ALL_SCHEMAS: Record<string, Schema> = {
   notifications: NotificationSchema,
   email_deliveries: EmailDeliverySchema,
   audit_logs: AuditLogSchema,
+  favourites: FavouriteSchema,
 };

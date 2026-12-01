@@ -50,6 +50,6 @@ import {
   ],
   // SmtpMailer: Accounts sends the ACC-07 password reset link directly,
   // since the link holds a secret that email_deliveries must not store.
-  exports: [EmailRecipientRegistry, SmtpMailer],
+  exports: [EmailRecipientRegistry, EmailDeliveryService, SmtpMailer],
 })
 export class NotificationsModule {}

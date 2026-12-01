@@ -16,4 +16,9 @@ export class EmailRecipientRegistry {
     if (!this.lookup) throw new Error('No EmailRecipientLookup is registered');
     return this.lookup.getRecipient(userId);
   }
+
+  getVerificationLink(userId: string, requestId: string) {
+    if (!this.lookup) throw new Error('No EmailRecipientLookup is registered');
+    return this.lookup.getVerificationLink(userId, requestId);
+  }
 }

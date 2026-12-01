@@ -101,6 +101,16 @@ export class ItineraryPdf {
           );
         }
       }
+      if (day.bookings?.length) {
+        content.push('<h3>Booking costs</h3>');
+        for (const booking of day.bookings) {
+          content.push(
+            line(
+              `${booking.bookingType}: ${booking.amountMinor} ${booking.currency} (minor units)`,
+            ),
+          );
+        }
+      }
     }
     if (itinerary.transportCosts.length > 0) {
       content.push('<h2>Intercity transport</h2>');

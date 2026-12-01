@@ -3,7 +3,7 @@
 Decisions the team has agreed on. Don't change a locked decision without the team leader (Kareem).
 If a question isn't answered here and can't be decided alone, don't assume: ask the team leader.
 
-Last updated: 2026-12-01 (seat-selection model prerequisite)
+Last updated: 2026-12-01 (itinerary booking links; ACC-02 email verification; BON-02 owner agreement and same-PR model exception)
 
 ---
 
@@ -32,12 +32,17 @@ Last updated: 2026-12-01 (seat-selection model prerequisite)
 | notifications | In-app notifications and SMTP email delivery, triggered by events | notifications, email_deliveries |
 | audit | Logs of important admin and moderation actions, triggered by events | audit logs |
 | admin | Admin endpoints; calls other modules' services | **no data** |
+| favourites | Saved hotels and public itineraries (BON-02; package 7) | favourites |
 
 Infrastructure (not domain modules):
 - **storage:** a NestJS module that validates and saves uploaded images (GEN-08). Owns no collection; modules store image references (`{ _id, key }`) on their own documents. Files are stored on the server's disk and served by URL (GEN-08). How uploads persist in the cloud deployment is open (deployment topic).
 - **common:** shared guards (roles, ownership), error filter, pagination helper, decorators. No business logic.
 
 ## 3. Module rules
+
+- **Itinerary booking links (ITN-27, 1 Dec):** Pierre confirmed affected-owner and frozen-model/shared-contract approval for this backend feature. Itineraries owns a booking-source registry; flight-bookings and hotel-bookings register adapters through a port-only submodule, with no reverse imports. An owned confirmed/completed booking links once per itinerary to one chosen day; duplicate links are 409. Its full server-read total/currency is snapshotted there (hotel: accommodation; flight: intercity transport). Only budget display converts the amount; later booking changes/cancellation/refunds do not rewrite the snapshot. Day deletion removes costs. Public responses hide booking IDs; clones retain detached cost snapshots with new IDs and no private booking references. See data model §3.8/§6.2.
+
+- **Email verification (ACC-02, 1 Dec):** Pierre confirmed Aisha/Aya's cross-package agreement and Kareem's approval of the frozen verification fields, auth contracts/error codes and Notifications integration in this feature. Only new guest registrations require verification; pre-existing and admin-created accounts retain booking access. Demo users registered through the guest API require verification too. Links are single-use, expire after 24 hours and are replaced by resend. Registration/resend and the delivery identity commit together; verification deliveries remain queued while SMTP is disabled. Accounts signs a domain-separated HMAC using the existing access secret and a random request UUID, and Notifications resolves the current link through its registered Accounts adapter when sending. No bearer link is stored. Both booking services check Accounts before any hold work. See data model §3.2/§3.12/§6.
 
 - **Account deactivation and payment confirmation (ACC-12, 20 Nov):** the requester confirmed Aisha, Aya and Kareem's approval of the shared changes. Confirmation calls `AccountsService.tryLockForBookingConfirmation(userId, { session })` in its transaction; accounts increments the user's existing Mongoose `__v` to fence writes. Self-deactivation changes the user's status before checking both booking ports on that same transaction snapshot. If deactivation wins, paid pending hotel reservations expire and release inventory transactionally, then request a full `late_payment` refund after commit. This is an approved additional hold-expiry trigger, not a new lifecycle state. Suspension leaves existing bookings valid. Future flight confirmation must use the same fence and inventory/session protocol.
 
@@ -238,6 +243,12 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 - Flights owns `SeatableBookingSource`/its registry; flight-bookings supplies plain owned booking views including the existing `holdExpiresAt`. Pending deadlines are checked at point of use before and after a seat write; confirmed bookings are not rejected because their old hold deadline passed.
 - Booking-seat endpoints stay in flight-bookings, as already required by §3; the public flight seat map stays in flights. No cross-module model access or inventory-counter changes.
 - The prerequisite and #319 both require normal CI/review. Merge the prerequisite first; the agent must not merge either PR. Cabin-capacity cuts and the feature's seat-map size cap are not decided by this approval.
+
+## 22. Favourites owner agreement and model exception (BON-02)
+
+- On 2026-12-01, Pierre (Hotels owner/requester) relayed Mostafa's (Community & Admin) and Mokhtar's (Itineraries) agreement to the repairs in PR #330 and confirmed Kareem's exception permitting completion of the frozen-model artifacts in that same PR, rather than a separate prerequisite. The requester's exact confirmation was: "Owner agreement and Kareem's same-PR model exception are confirmed; fix and record them". This records requester-relayed confirmation, not direct owner GitHub reviews or permission to merge.
+- The scope is the existing favourites collection and its two declared indexes, the missing schema/index regression registration and diagrams, and the existing plain-view `HotelsService.getPublicViewsByIds` / `ItinerariesService.getPublicViewsByIds` contracts and aligned fakes/tests. Hotels remains Pierre's module, Itineraries remains Mokhtar's, and favourites belongs to Mostafa's package 7.
+- Favourites may call only Hotels and Itineraries services for public summaries; it never reads their collections. No new runtime behavior or unrelated model choices are authorized. PR #330 still requires normal CI and team-leader review.
 
 ## Open items to discuss
 

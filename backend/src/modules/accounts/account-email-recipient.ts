@@ -6,6 +6,7 @@ import { ErrorCode } from '../../common/errors/error-codes.js';
 import type { EmailRecipientLookup } from '../notifications/ports/email-recipient.port.js';
 import { EmailRecipientRegistry } from '../notifications/ports/email-recipient.registry.js';
 import { User } from './schemas/user.schema.js';
+import { EmailVerificationService } from './auth/email-verification.service.js';
 
 @Injectable()
 export class AccountEmailRecipient
@@ -14,10 +15,19 @@ export class AccountEmailRecipient
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly registry: EmailRecipientRegistry,
+    private readonly verification: EmailVerificationService,
   ) {}
 
   onModuleInit(): void {
     this.registry.register(this);
+  }
+
+  /** ACC-02: Accounts alone reads verification state and signs the current link. */
+  getVerificationLink(
+    userId: string,
+    requestId: string,
+  ): Promise<string | null> {
+    return this.verification.getLink(userId, requestId);
   }
 
   /** GEN-01-B: address only; status does not suppress required notifications. */

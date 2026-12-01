@@ -132,7 +132,7 @@ const EXPECTED: Record<string, ExpectedIndex[]> = {
   ],
   policy_acceptances: [{ key: { bookingType: 1, bookingId: 1 }, unique: true }],
   stripe_webhook_events: [{ key: { receivedAt: 1 }, ttl: THIRTY_DAYS }],
-  // 3.8 itineraries
+  // 3.8 itineraries: ITN-27 deduplicates within one document atomically, not with a multikey unique index.
   itineraries: [
     { key: { ownerId: 1, updatedAt: -1 } },
     {
@@ -182,6 +182,11 @@ const EXPECTED: Record<string, ExpectedIndex[]> = {
     { key: { actorId: 1, createdAt: -1 } },
     { key: { 'target.type': 1, 'target.id': 1 } },
   ],
+  // 3.14 favourites
+  favourites: [
+    { key: { userId: 1, targetType: 1, targetId: 1 }, unique: true },
+    { key: { userId: 1, createdAt: -1, _id: -1 } },
+  ],
 };
 
 /** A canonical, comparable string for one index. */
@@ -212,11 +217,11 @@ describe('indexes match docs/database/data-model.md', () => {
     await db.stop();
   }, HOOK_TIMEOUT);
 
-  it('covers exactly the 31 collections of the data model', () => {
+  it('covers exactly the 32 collections of the data model', () => {
     expect(Object.keys(ALL_SCHEMAS).sort()).toEqual(
       Object.keys(EXPECTED).sort(),
     );
-    expect(Object.keys(EXPECTED)).toHaveLength(31);
+    expect(Object.keys(EXPECTED)).toHaveLength(32);
   });
 
   it.each(Object.keys(EXPECTED))(

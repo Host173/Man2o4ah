@@ -19,6 +19,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiExtraModels,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -33,7 +34,10 @@ import type { Paginated } from '../../common/pagination/paginated.js';
 import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
 import { PublicSearchQueryDto } from './dto/public-search-query.dto.js';
 import type { AuthUser } from '../accounts/auth/auth.types.js';
-import { CurrentUser, Public } from '../accounts/auth/decorators.js';
+import { CurrentUser, Public, Roles } from '../accounts/auth/decorators.js';
+import { UserRole } from '../accounts/schemas/user.schema.js';
+import { ItineraryBookings } from './itinerary-bookings.js';
+import { LinkItineraryBookingDto } from './dto/link-itinerary-booking.dto.js';
 import { BudgetSummaryResponseDto } from './dto/budget-summary.response.dto.js';
 import { CreateItineraryDto } from './dto/create-itinerary.dto.js';
 import { CreateDayDto } from './dto/create-day.dto.js';
@@ -45,6 +49,7 @@ import { CreateTransportCostDto } from './dto/create-transport-cost.dto.js';
 import { ReorderDaysDto } from './dto/reorder-days.dto.js';
 import {
   BudgetEntryResponseDto,
+  BookingCostResponseDto,
   ItineraryDayResponseDto,
   ItineraryDetailResponseDto,
   PaginatedItinerariesResponseDto,
@@ -84,6 +89,7 @@ export class ItinerariesController {
   constructor(
     private readonly itinerariesService: ItinerariesService,
     private readonly itineraryPdf: ItineraryPdf,
+    private readonly bookingLinks: ItineraryBookings,
   ) {}
 
   @Post()
@@ -173,6 +179,34 @@ export class ItinerariesController {
     @CurrentUser() user: AuthUser,
   ): Promise<BudgetSummaryView> {
     return this.itinerariesService.getBudgetSummary(id.toHexString(), user.id);
+  }
+
+  @Post(':id/bookings')
+  @Roles(UserRole.USER)
+  @ApiOperation({
+    summary: 'ITN-27 Link a booked flight or hotel to an itinerary day',
+    description:
+      'Snapshots the owned confirmed/completed booking total on one day. Flights feed intercity transport; hotels feed accommodation. Later booking changes do not rewrite the snapshot.',
+  })
+  @ApiParam({ name: 'id', type: String })
+  @ApiCreatedResponse({ type: BookingCostResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication required' })
+  @ApiForbiddenResponse({ description: 'Registered-user role required' })
+  @ApiBadRequestResponse({
+    description: 'Invalid itinerary, day, booking ID or type',
+  })
+  @ApiNotFoundResponse({
+    description: 'Itinerary, day or owned booking not found',
+  })
+  @ApiConflictResponse({
+    description: 'Booking already linked or not confirmed/completed',
+  })
+  linkBooking(
+    @Param('id', ParseObjectIdPipe) id: Types.ObjectId,
+    @Body() dto: LinkItineraryBookingDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.bookingLinks.link(id.toHexString(), dto, user.id);
   }
 
   @Post(':id/days/:dayId/budgets')

@@ -14,6 +14,8 @@ import { ItinerariesService } from './itineraries.service.js';
 import { ItineraryPdf } from './itinerary-pdf.js';
 import { ItineraryReportableContent } from './itinerary-reportable-content.js';
 import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema.js';
+import { ItineraryBookingModule } from './ports/itinerary-booking.module.js';
+import { ItineraryBookings } from './itinerary-bookings.js';
 
 @Module({
   imports: [
@@ -30,6 +32,7 @@ import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema.js';
     ReferenceDataModule,
     ModerationModule,
     StorageModule,
+    ItineraryBookingModule,
   ],
   controllers: [
     ItinerariesController,
@@ -37,7 +40,12 @@ import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema.js';
     TransportCostsController,
     BudgetsController,
   ],
-  providers: [ItinerariesService, ItineraryPdf, ItineraryReportableContent],
+  providers: [
+    ItinerariesService,
+    ItineraryPdf,
+    ItineraryReportableContent,
+    ItineraryBookings,
+  ],
   exports: [ItinerariesService],
 })
 export class ItinerariesModule {}

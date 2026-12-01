@@ -79,6 +79,25 @@ describe('accounts schemas', () => {
   });
 
   describe('users', () => {
+    it('ACC-02 preserves the legacy/pending distinction and hides verification request fields', async () => {
+      const legacy = await users.create(userDoc());
+      expect(
+        (await users.findById(legacy._id).lean())?.emailVerifiedAt,
+      ).toBeUndefined();
+      const pending = await users.create(
+        userDoc({
+          email: 'pending@example.test',
+          emailVerifiedAt: null,
+          emailVerificationId: 'c8a9aa52-181e-4e16-a94d-f855c74b89d8',
+          emailVerificationExpiresAt: new Date(Date.now() + 86_400_000),
+        }),
+      );
+      const stored = await users.findById(pending._id).lean();
+      expect(stored?.emailVerifiedAt).toBeNull();
+      expect(stored).not.toHaveProperty('emailVerificationId');
+      expect(stored).not.toHaveProperty('emailVerificationExpiresAt');
+    });
+
     it('uses the users collection', () => {
       expect(users.collection.collectionName).toBe('users');
     });

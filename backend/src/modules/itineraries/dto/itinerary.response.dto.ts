@@ -5,6 +5,7 @@ import type {
   ActivityImageView,
   ActivityView,
   BudgetEntryView,
+  BookingCostView,
   CityGroupView,
   ItineraryDayView,
   ItineraryDetailView,
@@ -16,6 +17,26 @@ import {
   ItineraryVisibility,
   TransportMode,
 } from '../schemas/itinerary.schema.js';
+import { BookingType } from '../../../common/database/booking-type.js';
+
+export class BookingCostResponseDto implements BookingCostView {
+  @ApiProperty({ example: '6736f0b2c5a1b2c3d4e5f608' })
+  _id!: string;
+
+  @ApiProperty({ enum: Object.values(BookingType) })
+  bookingType!: BookingType;
+
+  @ApiPropertyOptional({
+    description: 'Owner-only; omitted publicly and on cloned costs',
+  })
+  bookingId?: string;
+
+  @ApiProperty({ example: 12345 })
+  amountMinor!: number;
+
+  @ApiProperty({ example: 'USD' })
+  currency!: string;
+}
 
 /** Swagger response model for an activity image (GEN-08). */
 export class ActivityImageResponseDto implements ActivityImageView {
@@ -105,6 +126,12 @@ export class ItineraryDayResponseDto implements ItineraryDayView {
 
   @ApiProperty({ type: [BudgetEntryResponseDto] })
   budgetEntries!: BudgetEntryResponseDto[];
+
+  @ApiPropertyOptional({
+    type: [BookingCostResponseDto],
+    description: 'ITN-27 price snapshots; omitted when empty',
+  })
+  bookings?: BookingCostResponseDto[];
 }
 
 /** Swagger response model for a group of consecutive same-city days (ITN-09). */

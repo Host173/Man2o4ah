@@ -1,0 +1,94 @@
+.box {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+}
+
+/* Scrolls sideways on its own so the page body never does. */
+.scroll {
+  overflow-x: auto;
+}
+
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-ink-soft);
+}
+
+.caption {
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  color: var(--color-ink);
+  font-weight: 600;
+  text-align: left;
+}
+
+.th {
+  height: 48px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-page);
+  color: var(--color-ink);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.td {
+  height: 48px;
+  padding: 0 var(--space-4);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.th[data-numeric],
+.td[data-numeric] {
+  text-align: right;
+}
+
+.row {
+  border-bottom: 1px solid var(--color-line);
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row:hover {
+  background: var(--color-surface-sunken);
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-md);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover {
+  background: var(--color-surface-sunken);
+}
+
+.emptyCell {
+  padding: var(--space-6) var(--space-4);
+}
+
+.footer {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-line);
+}

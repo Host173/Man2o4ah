@@ -1,0 +1,64 @@
+/* One row that scrolls sideways on narrow screens instead of wrapping. */
+.tablist {
+  display: flex;
+  gap: var(--space-4);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line);
+  scrollbar-width: thin;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-mute);
+  font-family: var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--duration-fast) ease-out;
+}
+
+/* Inside a scrolling row, keep the ring inside so it is not clipped. */
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.tab:hover {
+  color: var(--color-ink);
+}
+
+.tab::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: transparent;
+}
+
+.tab[aria-selected='true'] {
+  color: var(--color-ink);
+}
+
+.tab[aria-selected='true']::after {
+  background: var(--color-accent);
+}
+
+.count {
+  min-width: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-mute);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}

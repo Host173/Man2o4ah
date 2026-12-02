@@ -1,0 +1,45 @@
+.rating {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.visible {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.star {
+  display: inline-flex;
+}
+
+.value {
+  font-weight: 600;
+}
+
+.light {
+  color: var(--color-ink);
+}
+.light .star {
+  color: var(--color-star);
+}
+.light .count,
+.light .empty {
+  color: var(--color-ink-mute);
+}
+
+.dark {
+  color: var(--color-on-dark);
+}
+.dark .star {
+  color: var(--color-star-on-dark);
+}
+.dark .count,
+.dark .empty {
+  color: var(--color-on-dark);
+}

@@ -1,0 +1,116 @@
+.card {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-sunken);
+  color: var(--color-on-dark);
+  text-decoration: none;
+  isolation: isolate;
+}
+
+.media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--duration-base) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.card:hover .image {
+  transform: scale(1.03);
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding-bottom: 45%;
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-mute);
+}
+
+/* Bottom 55%: navy-800 at 88% fading to 0 (DESIGN.md section 8). */
+.scrim {
+  position: absolute;
+  inset: 45% 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--scrim-card);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-on-dark);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.card:hover .title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+}
+
+.line {
+  margin: 0;
+  color: var(--color-on-dark);
+}
+
+.price {
+  margin: 0;
+  color: var(--color-on-dark);
+  font-weight: 600;
+}
+
+/* 34px outlined arrow; the whole card is the link, so its hit area is the card. */
+.arrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--color-on-dark) 55%, transparent);
+  border-radius: var(--radius-full);
+  color: var(--color-on-dark);
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+.card:hover .arrow {
+  background: color-mix(in srgb, var(--color-on-dark) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image {
+    transition: none;
+  }
+  .card:hover .image {
+    transform: none;
+  }
+}

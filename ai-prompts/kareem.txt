@@ -4871,3 +4871,259 @@ Short: commits; each gate's result line; decisions this file didn't settle (one 
 
 How the output was used:
 On claude/dreamy-brown-t511j1 (from develop ef4cbf0): turned Cache Components off; built src/lib/api (ApiError, serverFetch, publicFetch, apiFetch with single-flight silent refresh, withQuery, types generated from docs/api/openapi.json by npm run api:types), src/lib/routes.ts (deny-by-default public list, safeNext, loginUrl), src/lib/auth.ts (getCurrentUser, requireUser, requireRole), src/proxy.ts (silent refresh, x-current-path, login redirect) and the three role backstop layouts; 10 Vitest files, sabotage gates G3-G7 checked; updated frontend.md, api-contract.md and auth.md. Reviewed and opened as a PR.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-52
+Prompt:
+@"451a2d09-FE52_EXECUTION.md" execute this and make sure to branch from develop.
+[Attached: FE52_EXECUTION.md]
+# FE-52 — Shared UI components and component preview page
+
+Execution file for a coding agent. Read it completely before starting. Work in the repository root of Man2o4ah (Next.js 16 frontend in `frontend/`, App Router, React 19, TypeScript).
+
+## 0. What you are building and why
+
+Every frontend page (52 pages, 3 weeks, 7 people) will be built from the same small set of shared pieces. You build those pieces now, from `DESIGN.md` (the "Voyara" design system, on `develop`), plus a dev-only page that shows each piece in every state. If a piece is wrong here, it is wrong on every page, so correctness, accessibility and following `DESIGN.md` exactly matter more than speed.
+
+You build **generic primitives only**. Page-specific and feature-specific components (flight cards, booking summary, search pill, date picker, side menu…) belong to other tickets; section 4 lists them so you don't build them.
+
+**Sources of truth, in this order:**
+1. This file (scope, file layout, tests, gates).
+2. `DESIGN.md` at the repo root: read **§1–§15 and Appendix A and B completely** before writing code. Token values, sizes, radii, colors, states and accessibility rules come from there; never invent values.
+3. `docs/ai/skills/travel-platform/references/frontend.md` §2 (file layout: kebab-case files, PascalCase exports, primitives in `src/components/ui/`), §8 (UI states) and §9 (styling).
+
+If `DESIGN.md` and this file disagree, stop and report the conflict; don't pick one.
+
+## 1. Branch and rules
+
+- Branch: `feature/FE-52-ui-components`, from the latest `origin/develop` (`git fetch origin && git switch -c feature/FE-52-ui-components origin/develop`).
+- Commits: Conventional Commits, scope `ui` (e.g. `feat(ui): add Button`). Commit each verified unit; at least: setup, tokens and fonts, each group of components with its tests, the preview page.
+- PR title (for later): `FE-52: Shared UI components and component preview page`.
+- Do **not** push, open a PR, merge, or touch `develop`/`main`. Never commit `.env` files.
+- Only change `frontend/` and the one CI step in §3.4. Don't touch `backend/`, `DESIGN.md` or other docs.
+- Prompt log: follow the team rule — append this session's prompts to `ai-prompts/kareem.txt` in the course format (append only; never edit earlier lines).
+
+## 2. Stack (decided — DESIGN.md Appendix B)
+
+- Styling: **CSS Modules** + the CSS variables of Appendix A. No Tailwind, no CSS-in-JS, no component library (no Radix, MUI, shadcn, Headless UI).
+- Fonts: **Cormorant Garamond** (500, 600) and **Plus Jakarta Sans** (400, 500, 600, 700) via `next/font/google`.
+- Icons: **lucide-react** only.
+- Tests: **Vitest + Testing Library + jsdom**, plus `vitest-axe` for accessibility checks.
+
+## 3. Setup
+
+### 3.1 Dependencies (in `frontend/`)
+
+```
+npm i lucide-react
+npm i -D vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom vitest-axe
+```
+
+Use `npm i` (it updates `package-lock.json`); commit both files. No other dependencies. If you think you need one, stop and report why.
+
+### 3.2 Vitest
+
+- `frontend/vitest.config.mts`: `@vitejs/plugin-react`, `environment: 'jsdom'`, `setupFiles: ['./vitest.setup.ts']`, `include: ['src/**/*.test.{ts,tsx}']`, and the `@/` → `src/` alias matching `tsconfig.json`. CSS Modules must work in tests (Vitest handles them by default; class names may be hashed — never assert on class names, assert on roles, text and attributes).
+- `frontend/vitest.setup.ts`: `@testing-library/jest-dom/vitest`, `vitest-axe` matchers (`expect.extend`), and polyfills jsdom lacks that your components use: `HTMLDialogElement.prototype.showModal/close` (set/remove `open`, fire `close`), `window.matchMedia` (returns `matches: false`).
+- Make the tests type-check: include the setup types (e.g. a `vitest.d.ts` or `types` in `tsconfig.json`) so `npm run typecheck` passes with test files.
+- `package.json` scripts: `"test": "vitest run"`, `"test:watch": "vitest"`, and add `npm run test` to `verify` **after `typecheck` and before `build`**.
+- If ESLint complains about test globals or config files, fix the config narrowly (don't disable rules globally).
+
+### 3.3 Tokens, global styles, fonts
+
+- `frontend/src/styles/tokens.css`: Appendix A's `:root` block **exactly** (every variable, same names and values). The only change: the two font variables point at the `next/font` variables, keeping the fallbacks:
+  `--font-serif: var(--font-cormorant), 'Iowan Old Style', Georgia, serif;`
+  `--font-sans: var(--font-jakarta), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;`
+- `frontend/src/app/globals.css`: replace the scaffold content (tokens are imported from the layout, not here) with: a minimal reset (box-sizing, margin 0 on body, images `max-width: 100%; display:block`), Appendix A's second block (`html`, `:focus-visible`, `.on-dark :focus-visible`, `.num`, reduced motion), and the typography classes of DESIGN.md §4 (`.type-display` … `.type-price`) with the mobile sizes below 640px from the §4 YAML (`display-mobile`, `page-title-mobile`, `place-mobile`, `section-title-mobile`, `price-lg-mobile`) and `.type-display` 64/62 from 640px to 999px. Add a `.visually-hidden` utility and a "Skip to content" link style (§13).
+- `frontend/src/app/layout.tsx`: load both fonts with `next/font/google` (`variable: '--font-cormorant'` / `'--font-jakarta'`, `subsets: ['latin']`, the weights above, `display: 'swap'`), put both variables on `<html>`, import `@/styles/tokens.css` then `./globals.css`, keep `lang="en"`, keep the existing metadata, wrap `children` in the `ToastProvider` (§5.10) and render the skip link (`<a href="#main">Skip to content</a>`) as the first element in `<body>`. Remove the Geist fonts. Don't build headers, menus or layouts (that is FE-61).
+- If `next/font/google` can't download in your environment, stop and report; don't switch to local font files.
+
+### 3.4 CI
+
+In `.github/workflows/ci.yml`, frontend job, add a step `- name: Test` / `run: npm run test` **between Typecheck and Build**. Change nothing else in the workflow.
+
+## 4. Scope
+
+**Build (all in `frontend/src/components/ui/`, one component per file, kebab-case file, PascalCase export, a `*.module.css` beside it, a `*.test.tsx` beside it):**
+
+| File | Export(s) | DESIGN.md |
+|---|---|---|
+| `icon.tsx` | `Icon` | §7 |
+| `logo.tsx` | `Logo` | §2, §15.1 |
+| `button.tsx` | `Button` | §15.1 Button, §11 (spinner) |
+| `icon-button.tsx` | `IconButton` | §15.1 |
+| `text-link.tsx` | `TextLink` | §15.1 |
+| `text-field.tsx` | `TextField` | §15.1 |
+| `text-area.tsx` | `TextArea` | §15.1 |
+| `select-field.tsx` | `SelectField` | §15.1 SelectField, SortSelect |
+| `checkbox-row.tsx` | `CheckboxRow` | §15.1 |
+| `dialog.tsx` | `Dialog`, `ConfirmDialog` | §15.1 Dialog |
+| `toast.tsx` | `ToastProvider`, `useToast` | §15.1 Toast, §11 |
+| `skeleton.tsx` | `Skeleton` | §15.1, §8 Loading |
+| `empty-state.tsx` | `EmptyState` | §15.1 |
+| `error-banner.tsx` | `ErrorBanner` | §15.1 |
+| `status-badge.tsx` | `StatusBadge` | §15.1, §12 |
+| `avatar.tsx` | `Avatar` | §15.1, §8 |
+| `rating-stars.tsx` | `RatingStars` | §15.1, §13 |
+| `photo-card.tsx` | `PhotoCard` | §15.1, §8, §12 |
+| `tabs.tsx` | `Tabs` | §3.1 (active tab), §13 |
+| `pagination.tsx` | `Pagination` | §15 Pagination |
+| `data-table.tsx` | `DataTable` | §15 DataTable |
+
+Plus the preview page `frontend/src/app/dev/components/page.tsx` (§6).
+
+**Do NOT build** (other tickets own them; don't add placeholders either): layouts and navigation (`HomeLayout`, `AppLayout`, `PlanLayout`, `BoxLayout`, `SideMenu`, `TopBar`, `HeroHeader`, `Hero`, `Wave` — FE-61 / Home), `SearchPill`, `GoButton`, `DateRangePicker`, `TravelersPicker` (FE-62a/b), `HoldTimer`, `PaymentBanner` (FE-69), `NotificationPanel` (FE-63), `FilterButton`, `FilterPanel`, `PriceRange` (results pages), `InfoRow`, `FlightResultCard`, `FlightDetails`, `CabinCard`, `HotelCard`, `RoomCard`, `BookingCard`, `BookingSummary`, `TripCard`, `BlogPostCard`, `CommentThread`, `PlanInput`, `DayTimeline`, `DayCard`, `Polaroid`, a stepper, `lib/format.ts`, route guards, API clients. If you think a page will need something not listed, write it in the report; don't build it.
+
+## 5. Component contracts
+
+General rules for every component (DESIGN.md §1, §3.3, §12, §13, §18):
+- **Tokens only:** colors, spacing, radii, shadows, durations come from `var(--…)`. No hex, `rgb()`, `hsl()` or named colors anywhere except `src/styles/tokens.css` (a test enforces it, §7.2). Spacing values come from `--space-*`; sizes listed in DESIGN.md that have no token (e.g. 26px badge height, 18px checkbox) are written as px in the module.
+- Only the text/background pairs in DESIGN.md §3.2. Orange (`accent`) is never small text.
+- **States:** every interactive component renders default, hover, focus-visible, pressed (`:active`), disabled and (where it does work) loading. Focus ring = the global `:focus-visible` rule; never `outline: none` without a replacement.
+- **Hit area ≥ 44×44px** (§5): pad small visuals.
+- Forward `ref` and spread remaining native props (`...rest`) onto the main element so pages can add `data-testid`, `aria-*`, `name`, `onClick`, etc. Accept `className` and merge it.
+- Server-friendly: a component is a Client Component (`'use client'`) **only** if it uses state, effects, refs to the DOM, context or event handlers it defines itself. `Button`, `TextLink`, `Icon`, `Logo`, `Skeleton`, `EmptyState`, `StatusBadge`, `Avatar`, `RatingStars`, `PhotoCard`, `Pagination`, `DataTable` (without its sort callback) must render in Server Components.
+- Business values (prices, ratings, names, counts, dates) always come in as props; never hardcode them (DESIGN.md "Dynamic data rule"). Fixed UI labels may have defaults (e.g. "Try again").
+
+### 5.1 `Icon`
+`Icon({ icon: LucideIcon, size?: 16 | 20 | 24 = 20, label?: string })`. Renders the lucide icon with `strokeWidth={1.75}`, `absoluteStrokeWidth`, round caps (lucide default), `color: currentColor`. Without `label` → `aria-hidden="true"`; with `label` → `role="img"` and `aria-label`. All other components use `Icon`, never lucide directly.
+
+### 5.2 `Logo`
+Compass-star mark (inline SVG you draw: a simple four-point star inside a thin circle, 30px, `stroke: var(--color-accent-soft)`, no fill, `aria-hidden`) + the word "Voyara" in `--font-serif` 28px, 600. `tone: 'light' | 'dark'` (`dark` = white text, for navy and photos; `light` = `ink`). Renders a link to `/` when `href` is given, otherwise a `span`. Accessible name "Voyara" (home link: "Voyara home").
+
+### 5.3 `Button`
+Props: `variant: 'primary' | 'secondary' | 'outline' | 'danger'` (default `secondary`), `size: 'md' | 'lg'` (44 / 52px; `lg` is for full-width primary and search), `fullWidth?`, `loading?`, `iconStart?`, `iconEnd?` (a `LucideIcon`; continue actions use `ArrowRight` at the end), `href?`.
+- `primary` = `accent`, `on-dark` text, hover/pressed `accent-hover`. `secondary` = `surface`, 1px `line`, `ink`, hover `surface-sunken`. `outline` = transparent, white 55% border (use `color-mix(in srgb, var(--color-on-dark) 55%, transparent)`), `on-dark` text — for navy backgrounds. `danger` = `danger-600` background, `on-dark` text (§15.1 Dialog destructive).
+- Disabled = `surface-sunken` background, `ink-mute` text, `cursor: not-allowed`, native `disabled` (or `aria-disabled` + no navigation when it is a link).
+- `loading`: keeps its width, shows a small spinner (border spinner using `currentColor`, animation off under reduced motion) before the label, sets `aria-busy="true"` and `disabled`.
+- Pill shape, `.type-label` text, title case only for the fixed labels DESIGN.md §4 lists (the label is the caller's text; don't transform it).
+- With `href` it renders a Next `Link` with the same look (for "View Details →" actions); otherwise `<button type="button">` unless `type` is passed.
+
+### 5.4 `IconButton`
+44px round, transparent, icon `currentColor`, hover `surface-sunken` (`tone="light"`, default) or white 12% (`tone="dark"`). `label` is **required** (TypeScript-required) → `aria-label`. Optional `badge?: number` renders a small count bubble (for the bell later) with the count also in the accessible name ("Notifications, 3 unread" is the caller's label; the bubble itself is `aria-hidden`).
+
+### 5.5 `TextLink`
+Next `Link`, `navy-700`, 14px 600, optional trailing `ArrowRight` 16px (`arrow` prop, default false), underline on hover and focus.
+
+### 5.6 `TextField`, `TextArea`, `SelectField`, `CheckboxRow`
+Shared form rules: visible `.type-label` label tied with `htmlFor`/`id` (generate with `useId` if no `id`; then it must be a Client Component — acceptable for form controls), optional `hint` (`.type-body-sm`, `ink-mute`), optional `error` (string). With `error`: `aria-invalid="true"`, border `danger-600`, message below with `role="alert"`, and `aria-describedby` pointing at hint and error. `required` shows no asterisk-only signal: append " (required)" visually-hidden text or rely on native `required` — pick one and apply it to all fields.
+- `TextField`: 44px, 12px radius, `surface`, 1px `line-strong`, 16px horizontal padding, `.type-body-sm` text, `ink-mute` placeholder; disabled `surface-sunken`. Optional `iconStart`.
+- `TextArea`: same, `min-height: 96px`, 12px vertical padding, `resize: vertical`.
+- `SelectField`: **native `<select>`** styled per §15.1 (40px, 12px radius, `surface`, 1px `line`, chevron-down `Icon` positioned at the end, `appearance: none`). Props `options: { value: string; label: string; disabled?: boolean }[]`. `inlineLabel?: string` renders the "Sort by:" style (label text inside the control, still the accessible label) for sort menus.
+- `CheckboxRow`: native `<input type="checkbox">` visually replaced by an 18px box (5px radius, 1.5px `line-strong`; checked = `navy-800` fill with a white check `Icon`), whole 32px row is the `<label>` (44px hit area), focus ring visible on the box when the input is focused. Supports `description?` text.
+
+### 5.7 `Dialog` and `ConfirmDialog`
+- `Dialog({ open, onClose, title, children, footer? })`: a **native `<dialog>`** opened with `showModal()` (gives focus trap, `Escape` and top-layer). Centered `surface` box, 20px radius, `--shadow-raised`, max 480px, 24px padding; `::backdrop` uses `--color-scrim`. Title as `.type-box-title` in an `h2`, `aria-labelledby` set. Closing (Escape, close button, backdrop click) calls `onClose`; returns focus to the element that opened it. Body scroll locked while open.
+- `ConfirmDialog({ open, title, message, confirmLabel, cancelLabel = 'Cancel', destructive?, loading?, onConfirm, onCancel, children? })`: `Dialog` with right-aligned `secondary` cancel + `primary` (or `danger` when `destructive`) confirm. Initial focus on **Cancel** for destructive confirms. `children` is for extra content such as a refund preview. While `loading`, the confirm button shows its spinner and Escape is ignored.
+
+### 5.8 `Skeleton`
+`Skeleton({ variant: 'text' | 'card' | 'block' | 'circle', width?, height?, lines? })`: `surface-sunken` blocks, 12px radius for text bars, 18px for cards, round for circle; opacity pulse (`--duration-base`-based keyframes) disabled under `prefers-reduced-motion`. `aria-hidden="true"`; callers announce loading (`aria-busy` on the region). Export a tiny `SkeletonGroup` only if you need it for the preview; otherwise none.
+
+### 5.9 `EmptyState` and `ErrorBanner`
+- `EmptyState({ icon, title, description?, action? })`: centered, max 420px, 32px padding, 32px `ink-mute` icon, `.type-box-title` heading (`h2` by default; `headingLevel` prop 2–4), `.type-body-sm` guidance, at most one primary `Button` (the `action` is a `Button` element passed in). `tone: 'surface' | 'page'` background.
+- `ErrorBanner({ message, onRetry?, retryLabel = 'Try again' })`: `danger-50` fill, 1px border `danger-600` at 30% (`color-mix`), 12px radius, 16px padding, alert `Icon` in `danger-600`, message `.type-body-sm` (`danger-600` on `danger-50` is an allowed pair), inline secondary `Button` when `onRetry` is given. `role="alert"`.
+
+### 5.10 `ToastProvider` / `useToast`
+- `useToast()` returns `{ success(message), error(message), info(message) }`.
+- Toasts: `navy-800` card, 12px radius, `--shadow-raised`, 12px/16px padding, `on-dark` text, semantic icon (check in `success-50` color, alert in `danger-50` color — these are icon colors on navy, not text), close `IconButton` (dark tone). Auto-dismiss after 4s; pause the timer on hover and focus; at most 3 visible, newest at the bottom; fixed bottom-center on mobile, bottom-right from 640px.
+- One `aria-live="polite"` region for success/info and one `role="alert"` region for errors, rendered once by the provider.
+- Never use a toast for a problem the user must fix (§11) — document that in a JSDoc on `useToast`.
+
+### 5.11 `StatusBadge`
+`StatusBadge({ tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral', label, icon? })`: pill, 26px high, 12px 700. Colors: success = `success-700` on `success-50`, warning = `warning-700` on `warning-50`, danger = `danger-600` on `danger-50`, info = `info-700` on `info-50`, neutral = `ink-mute` on `surface-sunken`. Always shows the word (`label`); default icons: success `Check`, warning `Clock`, danger `CircleAlert`, info `Info`, neutral `Minus`. The mapping from booking status to tone is **not** in this component (pages own it).
+
+### 5.12 `Avatar`
+Circular, `size` 24 | 32 | 40 (default 40). With `src`: `next/image` (or `img` if the domain isn't configured — use plain `img` with `alt`, `loading="lazy"`, to avoid config work), optional `ring` (2px white 60% for photos). Without `src`: initials (first letters of the first two words of `name`) on `page` with `navy-800` text. `alt`/`aria-label` = `name`.
+
+### 5.13 `RatingStars`
+`RatingStars({ rating: number | null, reviewCount?: number, tone: 'light' | 'dark' })`: filled `Star` icon (`star` on light, `star-on-dark` on dark), rating with one decimal (14px 600, `.num`), count in `.num` in parentheses. Accessible text: "Rated {rating} out of 5 from {reviewCount} reviews" (visually hidden; the visible parts `aria-hidden`). `rating === null` → "No ratings yet" (§12 "no rating yet").
+
+### 5.14 `PhotoCard`
+`PhotoCard({ href, imageSrc?, imageAlt, title, rating?, reviewCount?, caption?, price?, showArrow? })` where `price` and `caption` are **already-formatted strings** from the caller ("From {price}"). 4:5 image, `object-fit: cover`, 18px radius; bottom scrim `--scrim-card` over 55%; title `.type-card-name` in `on-dark`, max 2 lines with ellipsis; `RatingStars tone="dark"`; optional caption/price line; optional 34px outlined round arrow at bottom right (44px hit area, part of the same link). The **whole card is one link** (`<a>` via Next `Link`, accessible name = title), no nested interactive elements. Hover: image scales to 1.03 over `--duration-base` (off under reduced motion), title underlined. No image → `surface-sunken` box with a 32px image icon in `ink-mute` (§8), never a broken image. Image with `loading="lazy"` by default; `priority` prop to opt out.
+
+### 5.15 `Tabs`
+Client component implementing the WAI-ARIA tabs pattern: `role="tablist"` with `aria-label`, buttons `role="tab"` with `aria-selected`, `aria-controls`, roving `tabIndex`, arrow-left/right, Home, End. Props `tabs: { id: string; label: string; count?: number }[]`, `selectedId`, `onSelect(id)`. Panels are rendered by the caller with `role="tabpanel"`; export a helper `tabPanelProps(id)` returning `{ id, role, aria-labelledby, tabIndex: 0 }` so ids line up. Active tab: `ink` text with a 2px `accent` underline; others `ink-mute`. Horizontal scroll (no wrap) on narrow screens. Pages that keep the tab in the URL call `router.replace` in `onSelect` — not your job.
+
+### 5.16 `Pagination`
+`Pagination({ page, totalPages, hrefFor: (page: number) => string })` — link-based so it works in Server Components and keeps the `page` URL param (frontend.md §8). Row: "Previous" and "Next" as secondary `Button`s with `href` (40px height, 12px radius per §15 Pagination — this is the one place the button is not a pill; implement as a `compact` size of `Button` or local styles), and "Page {page} of {totalPages}" in `.num` `.type-body-sm` with `aria-current="page"` on the indicator. Previous is disabled (rendered as a disabled button, not a link) on page 1, Next on the last page. Renders nothing when `totalPages <= 1`. Wrapped in `<nav aria-label="Pagination">`.
+
+### 5.17 `DataTable`
+Generic, typed: `DataTable<T>({ caption, columns: { key: string; header: string; numeric?: boolean; sortable?: boolean; render?: (row: T) => ReactNode }[], rows: T[], rowKey: (row: T) => string, sort?: { key: string; direction: 'asc' | 'desc' }, onSortChange?: (key) => void, loading?, empty? (ReactNode), footer? (ReactNode, e.g. Pagination) })`.
+- Inside a `surface` box, 20px radius, 1px `line`; header row on `page` with `.type-label` `ink`; 48px rows; 1px `line` dividers; hover `surface-sunken`; numeric columns right-aligned with `.num`.
+- `<caption>` (visually hidden allowed). Sortable headers are buttons inside `th` with `aria-sort` on the `th`; sorting itself is done by the caller (the table never reorders rows).
+- `loading` → 5 skeleton rows with the same columns, `aria-busy="true"`. No rows and not loading → `empty` content in a full-width cell (normally an `EmptyState`).
+- Wrapped in a horizontally scrollable region (`tabindex="0"`, `role="region"`, `aria-label` = caption) for mobile.
+- No bulk selection in this ticket (no page needs it yet); note it in the report.
+
+## 6. Component preview page `/dev/components`
+
+- `frontend/src/app/dev/components/page.tsx` (+ a client part in `frontend/src/app/dev/components/preview-client.tsx` for interactive demos).
+- Available only when `process.env.NODE_ENV !== 'production'` **or** `process.env.ENABLE_COMPONENT_PREVIEW === '1'`; otherwise `notFound()`. Make the page dynamic (`export const dynamic = 'force-dynamic'`) so the check runs per request. Not linked from anywhere; `robots: { index: false }` in its metadata.
+- One `h1` ("Component preview"), then one section per component (`h2` with the component name, anchors for each section, and a contents list at the top). Show **every variant and state**: all button variants × md/lg × default/disabled/loading (hover/pressed are visible by interacting); fields empty/filled/with hint/with error/disabled; select with inline label; checkbox unchecked/checked/disabled; dialog and confirm dialog (normal and destructive with loading) opened by buttons; toasts triggered by buttons for each kind; skeleton variants; empty state; error banner with retry; every badge tone; avatars with and without image (use a local image only: put **no** external URLs in the page; for photos use `surface-sunken` "no photo" states or a small image you add under `frontend/public/dev/` that you created yourself — no copyrighted or downloaded photos); rating with value, with no ratings; photo cards (long title, no image, no rating, with price); tabs; pagination at first/middle/last page (hrefs to `#`); data table populated/loading/empty/sortable.
+- A navy section (`navy-800` background, class `on-dark`) showing the dark variants: `Logo tone="dark"`, outline button, dark icon button, photo card, rating on dark.
+- A typography section showing every `.type-*` class and a column of numbers in `.num` (to confirm tabular figures — see §8).
+- Use placeholder-style example data (e.g. "Sample destination", 4.8, 120) — clearly fake, no real brand names.
+
+## 7. Tests
+
+### 7.1 Component tests (one `*.test.tsx` per component file)
+For each component, at least: it renders with its accessible role/name; each variant/state prop changes what users perceive (role, name, `disabled`, `aria-*`, text) — never assert class names; keyboard behavior where it has any; and `expect(await axe(container)).toHaveNoViolations()` for the default render (jsdom can't check contrast; that's a manual gate).
+Specific cases that must exist:
+- `Button`: `loading` → `aria-busy`, disabled, label still present; `href` renders a link; disabled link doesn't navigate (no `href` or `aria-disabled`).
+- `IconButton`: TypeScript requires `label` (add a `// @ts-expect-error` test line rendering it without one).
+- `TextField`/`TextArea`/`SelectField`: label association (`getByLabelText`); `error` → `aria-invalid`, `role="alert"` message, `aria-describedby` includes the error id.
+- `CheckboxRow`: clicking the row text toggles; Space toggles when focused.
+- `Dialog`: opens with `showModal`, Escape calls `onClose`, focus returns to the opener after close.
+- `ConfirmDialog`: destructive → initial focus on Cancel; confirm calls `onConfirm`; loading ignores Escape.
+- `ToastProvider`: a toast appears in the right live region and disappears after 4s (fake timers); hover pauses it; error toasts use `role="alert"`.
+- `RatingStars`: the accessible sentence; `null` → "No ratings yet".
+- `PhotoCard`: one link only (`getAllByRole('link')` length 1) with the title as name; no image → no `<img>` with a broken `src`.
+- `Tabs`: ArrowRight/ArrowLeft/Home/End move focus and call `onSelect`; only the selected tab is in the tab order.
+- `Pagination`: page 1 → Previous disabled and not a link; last page → Next disabled; `totalPages` 1 → renders nothing; `hrefFor` used for links.
+- `DataTable`: numeric column cells right-aligned (assert via a `data-numeric` attribute you add, not class names); `aria-sort` on the sorted header; clicking a sortable header calls `onSortChange`; loading → `aria-busy`; empty → empty content shown.
+
+### 7.2 Design-rule test
+`frontend/src/styles/design-rules.test.ts`: reads every `*.css` file under `src/` except `src/styles/tokens.css`, and every `*.tsx` file under `src/components/` and `src/app/`, and fails if it finds a hex color (`#` followed by exactly 3, 4, 6 or 8 hex digits and then a non-word character), `rgb(`, `rgba(`, `hsl(` or `hsla(`. To keep anchors from matching, every section id on the preview page starts with `c-` (e.g. `#c-button`). The message names the file and line. (`color-mix(...)` with tokens is allowed.)
+
+### 7.3 Preview page test
+`frontend/src/app/dev/components/page.test.tsx` (or test the check in a small helper): with `NODE_ENV=production` and no flag → `notFound` is called; with the flag → renders the `h1`.
+
+## 8. Things to verify by hand (report each)
+
+- `npm run dev`, open `http://localhost:3000/dev/components` at **360, 768 and 1280 px** widths: no horizontal scroll on the page body (the data table scrolls inside its own region), focus ring visible on every control when tabbing, dark section legible.
+- Tabular figures: the `.num` column in the typography section lines up digit by digit. If Plus Jakarta Sans does not render tabular figures, report it — don't change the family (DESIGN.md §4).
+- `NODE_ENV=production npm run build && npm start` → `/dev/components` returns 404; with `ENABLE_COMPONENT_PREVIEW=1 npm start` it renders.
+
+## 9. Gates (all must pass before you report; paste the result line of each)
+
+- **G1 Verify** — CHECK: `cd frontend && npm ci && npm run verify` — EXPECT: exits 0 (format, lint, typecheck, test, build all pass).
+- **G2 Tests ran** — CHECK: `cd frontend && npm run test` — EXPECT: a line like `Tests  N passed` with N ≥ 60 and `0 failed`; every file in §4 has a matching `*.test.tsx`.
+- **G3 Token rule pins** — CHECK: add `color: #123456;` to `src/components/ui/button.module.css`, run `npx vitest run src/styles/design-rules.test.ts`, then remove it — EXPECT: the test fails naming `button.module.css`, then passes again after removal.
+- **G4 Tokens exact** — CHECK: every variable name and value of DESIGN.md Appendix A's `:root` block appears unchanged in `src/styles/tokens.css` (except the two font variables, §3.3) — EXPECT: a short script or diff you run shows no missing or changed variable; paste its output.
+- **G5 Scope** — CHECK: `git diff --name-only origin/develop...HEAD` — EXPECT: only files under `frontend/`, `.github/workflows/ci.yml` and `ai-prompts/kareem.txt`.
+- **G6 Preview gating** — CHECK: §8 third bullet — EXPECT: 404 without the flag in production, page with it.
+- **Manual (for the reviewer):** contrast pairs follow DESIGN.md §3.2; states and sizes match §15.1; 360/768/1280 checks from §8.
+
+## 10. Report (when done or blocked)
+
+Keep it short: commits (hash + message); each gate with its result line; decisions you made that DESIGN.md didn't settle (one line each, e.g. how `required` is shown, the Pagination button shape); anything a page will need that is missing from DESIGN.md (e.g. a stepper for the booking pages, bulk selection in tables); anything you could not do and why. Don't push.
+(follow-up) after you finish and if there was no problem or important qustions, open a  PR
+(follow-up) Changes to your execution file: (1) in vitest.setup.ts, wrap every polyfill in typeof window !== 'undefined' / typeof HTMLDialogElement !== 'undefined' checks, because FE-81's node-environment tests use the same setup; (2) on /dev/components, don't export dynamic or any route segment config. Check ENABLE_COMPONENT_PREVIEW at build time and notFound() otherwise; (3) don't edit next.config.ts, src/lib/, src/proxy.ts, src/app/admin/, src/app/moderator/, eslint.config.mjs or .prettierignore. FE-81 owns them.
+
+How the output was used:
+Branched from develop (ef4cbf0); added the 21 shared UI primitives in frontend/src/components/ui with CSS Modules and tests, tokens.css and globals.css from DESIGN.md, the Cormorant Garamond / Plus Jakarta Sans fonts and ToastProvider in the root layout, the build-time-gated /dev/components preview page, Vitest + Testing Library + vitest-axe (107 tests) and the CI Test step; npm run verify passes.
+================================================
+Date: 2026-12-01
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-52
+Prompt:
+(FE-52-local-agent-prompt.md and the FE-52 and FE-81 bundles attached) you have 2 git bundles and an execfile(prompt) of what you should do of them. in short i want you push both of them and open a pr using my account, and make sure you are doing this from a different work trees, each one is independent from the other
+
+How the output was used:
+Imported both bundles into separate worktrees, verified them (FE-52: npm run verify exit 0, Tests 107 passed; FE-81: verify exit 0, vitest 148 passed), pushed both branches and opened PRs #335 (FE-52) and #336 (FE-81) into develop.
+================================================

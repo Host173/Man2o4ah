@@ -1,0 +1,71 @@
+/* Bottom-centre on mobile, bottom-right from 640px. Newest at the bottom. */
+.viewport {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: calc(100% - 2 * var(--space-4));
+  max-width: 400px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .viewport {
+    left: auto;
+    right: var(--space-6);
+    bottom: var(--space-6);
+    transform: none;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-navy-800);
+  color: var(--color-on-dark);
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.toast[data-kind='success'] .icon {
+  color: var(--color-success-50);
+}
+
+.toast[data-kind='error'] .icon {
+  color: var(--color-danger-50);
+}
+
+.toast[data-kind='info'] .icon {
+  color: var(--color-on-dark-mute);
+}
+
+.message {
+  flex: 1;
+  margin: 0;
+  color: var(--color-on-dark);
+}
+
+.close {
+  flex: none;
+}

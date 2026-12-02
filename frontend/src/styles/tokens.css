@@ -1,0 +1,80 @@
+/* Voyara design tokens: DESIGN.md Appendix A. The only file allowed to hold raw colors. */
+:root {
+  --color-navy-900: #151d33;
+  --color-navy-800: #1e263a;
+  --color-navy-700: #2a3552;
+  --color-navy-600: #3a4770;
+  --color-accent: #c2531a;
+  --color-accent-hover: #a94515;
+  --color-accent-soft: #e9894f;
+  --color-accent-tint: #fbe4d5;
+
+  --color-page: #f5ede8;
+  --color-surface: #fffaf6;
+  --color-surface-sunken: #ece6e4;
+  --color-line: #e4d9d3;
+  --color-line-strong: #8b8794;
+  --color-ink: #1e263a;
+  --color-ink-soft: #3f475c;
+  --color-ink-mute: #5b6377;
+  --color-on-dark: #ffffff;
+  --color-on-dark-mute: #cfd5e6;
+  --color-star: #b45f06;
+  --color-star-on-dark: #f6b33d;
+
+  --color-success-700: #1d6b45;
+  --color-success-50: #e1f6e7;
+  --color-warning-700: #8a4b08;
+  --color-warning-50: #fdebc8;
+  --color-danger-600: #b3261e;
+  --color-danger-50: #fce4e1;
+  --color-info-700: #1d4fa3;
+  --color-info-50: #dce8fa;
+  --color-focus: #3a4770;
+  --color-focus-on-dark: #ffffff;
+  --color-scrim: rgb(21 29 51 / 0.55);
+
+  --font-serif: var(--font-cormorant), 'Iowan Old Style', Georgia, serif;
+  --font-sans:
+    var(--font-jakarta), system-ui, -apple-system, 'Segoe UI', Roboto, Arial,
+    sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --control-md: 44px;
+  --control-lg: 52px;
+  --sidebar-w: 220px;
+  --container-max: 1280px;
+
+  --radius-xs: 5px;
+  --radius-control: 12px;
+  --radius-card: 18px;
+  --radius-box: 20px;
+  --radius-screen: 28px;
+  --radius-full: 9999px;
+  --shadow-raised: 0 10px 28px rgb(21 29 51 / 0.13);
+  --scrim-card: linear-gradient(
+    to top,
+    rgb(21 29 51 / 0.88),
+    rgb(21 29 51 / 0)
+  );
+  --hero-fade: linear-gradient(
+    90deg,
+    #151d33 0%,
+    #151d33 26%,
+    rgb(21 29 51 / 0.55) 48%,
+    rgb(21 29 51 / 0) 72%
+  );
+
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+}

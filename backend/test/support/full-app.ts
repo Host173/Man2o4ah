@@ -51,7 +51,7 @@ import { buildDemoPlan } from '../../src/seed/demo/demo-plan.js';
 import type { DemoPlan } from '../../src/seed/demo/demo-plan.js';
 import { runDemoSeed } from '../../src/seed/demo/demo-seed.js';
 import { createTestApp } from './test-app.js';
-import type { TestApp } from './test-app.js';
+import type { TestApp, TestAppOptions } from './test-app.js';
 
 export const DEMO_PASSWORD = 'Demo12345';
 export const ADMIN_ACCOUNT = {
@@ -193,9 +193,15 @@ const ALL_FEATURE_MODULES = [
  * instead of an external inbox; they are consumed through the real HTTP route.
  * Call it once per file in `beforeAll`.
  */
-export async function createFullApp(): Promise<FullApp> {
+export async function createFullApp(
+  options: Pick<TestAppOptions, 'controllers' | 'providers'> & {
+    listenPort?: number;
+  } = {},
+): Promise<FullApp> {
   const gateway = new FakeStripeGateway();
   const t = await createTestApp({
+    controllers: options.controllers,
+    providers: options.providers,
     imports: ALL_FEATURE_MODULES,
     override: (builder) =>
       builder
@@ -219,7 +225,7 @@ export async function createFullApp(): Promise<FullApp> {
     source: 'e2e',
   });
 
-  await t.app.listen(0, '127.0.0.1');
+  await t.app.listen(options.listenPort ?? 0, '127.0.0.1');
   const { port } = t.app.getHttpServer().address() as AddressInfo;
   const api = createDemoApi(`http://127.0.0.1:${port}/api`);
   const plan = buildDemoPlan({

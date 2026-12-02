@@ -2520,3 +2520,55 @@ Kareem agrees; fix and record his agreement
 How the output was used:
 Recorded Pierre's requester-relayed Kareem agreement dated 2026-12-02 in docs/DECISIONS.md §17 for the two shared frontend refresh repairs; no backend authentication changes or GitHub review approval.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+fe 81 is merged now make fe 82 and make a pr
+
+How the output was used:
+Implemented frontend Vitest and Playwright infrastructure, an isolated backend browser-test server, CI checks and related testing documentation on feature/FE-82-frontend-test-setup; included in this FE-82 commit.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+true
+
+How the output was used:
+Recorded the confirmation authorizing FE-82 shared frontend, CI and backend test-support changes, without production business-rule or schema changes, in docs/DECISIONS.md.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+what is the diffrance i dont understand abything and what would you recomend
+
+How the output was used:
+Answer only, no files changed
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+true
+
+How the output was used:
+Recorded approval to report absent ISR target pages as explicitly pending and enforce positive revalidation once implemented; updated the ISR gate, its tests and testing documentation.
+================================================

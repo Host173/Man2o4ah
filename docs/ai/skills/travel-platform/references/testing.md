@@ -1,6 +1,6 @@
 # Testing
 
-Backend now; frontend testing is decided before Milestone 2. Decisions: `docs/DECISIONS.md` §12.
+Backend and frontend test patterns. Decisions: `docs/DECISIONS.md` §12.
 
 ## Contents
 1. The four levels
@@ -11,6 +11,7 @@ Backend now; frontend testing is decided before Milestone 2. Decisions: `docs/DE
 6. API tests
 7. E2E flows
 8. Files, names, commands, coverage
+9. Frontend tests (FE-82)
 
 ## 1. The four levels
 
@@ -91,3 +92,29 @@ Cover: the success response shape (no `passwordHash`, correct pagination shape),
 - Commands: `npm test`, `npm run test:cov`, `npm run verify` (CI's full set).
 - Coverage: **every** `src/modules/**/*.service.ts` file needs ≥ 80% lines on its own (per file). Coverage of the rest is reported.
 - Never weaken, skip or delete a test to make a suite pass. Changing a test is fine only when the specified behaviour changed.
+
+## 9. Frontend tests (FE-82)
+
+- Run `npm ci` in **both** apps and `npx playwright install chromium` in `frontend/` (Linux: `--with-deps chromium`). No Atlas, Stripe or FX credentials are needed. Node follows `.nvmrc`.
+- In `frontend/`, `npm test` runs Vitest and Testing Library. `test/example.test.tsx` demonstrates labelled inputs, keyboard interaction and submission; `test/setup.ts` installs matchers and cleanup. Existing Node-only tests keep their `@vitest-environment node` directive.
+- `npm run verify` runs formatting, lint, typecheck, unit/component tests, a production browser-test build, the ISR gate and Chromium tests. `build:e2e` fixes the build-time API rewrite to the isolated backend, not a local development backend.
+- Playwright owns the backend on **127.0.0.1:4100** and the built frontend on **localhost:3000**. Keep those ports free; it refuses to reuse existing servers. The backend reuses `createFullApp`: reference/demo data, a separate in-memory MongoDB replica set, real modules and fake Stripe/FX gateways. It never reads backend `.env`. Its private readiness/payment routes are registered only by the browser-test harness, not `AppModule`.
+- Each role has a setup project that logs in through the real frontend `/api/auth/login` rewrite and writes ignored `e2e/.auth/<role>.json` cookies. Public fixture accounts live in `e2e/support/accounts.ts`; never use real credentials or commit auth state.
+- Put page tests in `e2e/pages/<page>.spec.ts`, journeys in `e2e/journeys/<flow>.spec.ts`. Import **`test` and `expect` from `../support/fixtures`**, not directly from Playwright. `test.use({ role: 'user' })` selects cookies; the default is a guest. `api` uses that same role and exposes typed helpers for flights/cabins, rooms/availability, holds, posts and itineraries. Switch roles with separate fixture contexts, not another user's resource IDs.
+
+```ts
+import { expect, test } from '../support/fixtures';
+
+test.use({ role: 'user' });
+test('opens the page with real API data', async ({ page, api }) => {
+  const post = await api.createPost({ title: 'Test trip', body: 'Test draft', status: 'draft' });
+  expect(post).toHaveProperty('_id');
+  await page.goto('/'); // Replace with the page implemented by your ticket.
+});
+```
+
+- Every page test must navigate to a real frontend page. The automatic fixture rejects console errors/uncaught errors, horizontal overflow at **375, 768 and 1280 px**, and **serious/critical WCAG A/AA axe violations**. It installs the test Stripe.js replacement before navigation; payment tests select a decline with `sessionStorage.setItem('stripe-test-outcome', 'failed')`, otherwise confirmation delivers a successful webhook through the fake gateway. No external Stripe script or keys are used.
+- Run one page: `npm run build:e2e`, then `npm run test:e2e -- e2e/pages/example.spec.ts`. Role setup dependencies run automatically. The guest example asserts the real proxy redirect using HTTP until FE-11 provides a login page; it does not invent a login screen.
+- `npm run check:isr` reads production Next manifests. An implemented `/blog/[id]`, `/authors/[id]` or `/explore/[id]` must support on-demand generation with positive revalidation (including already generated IDs), or the gate fails. **Approved foundation staging policy:** routes not implemented yet print `PENDING (page not built yet)`; they are not claimed as ISR. Their later page tickets must satisfy the gate.
+- CI runs Vitest, this build/ISR gate and Chromium without secrets; backend changes also trigger browser tests. Failures upload the Playwright HTML report, screenshots and traces (not cookie-state files).
+- The frontend temporarily pins Vite, PostCSS and source-map-js through overrides to compatible versions already installable by the backend; the package mirror advertised newer releases whose tarballs returned 404. Remove/update these pins only with a successful clean install and both test suites.

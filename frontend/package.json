@@ -10,7 +10,11 @@
     "format": "prettier --ignore-path ../.prettierignore --write \"src/**/*.{ts,tsx,css}\"",
     "format:check": "prettier --ignore-path ../.prettierignore --check \"src/**/*.{ts,tsx,css}\"",
     "typecheck": "next typegen && tsc --noEmit",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check:isr": "node scripts/check-isr.mjs",
+    "build:e2e": "node scripts/build-e2e.mjs",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build:e2e && npm run check:isr && npm run test:e2e",
     "api:types": "node scripts/api-types.mjs"
   },
   "dependencies": {
@@ -19,12 +23,23 @@
     "react-dom": "19.3.0",
     "server-only": "^0.0.1"
   },
+  "overrides": {
+    "vite": "8.3.7",
+    "postcss": "8.5.32",
+    "source-map-js": "1.2.2"
+  },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.0",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "jsdom": "^31.0.1",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.9.10",
     "typescript": "^5",

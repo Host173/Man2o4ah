@@ -20,7 +20,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: azure-${{ github.ref_name == 'main' && 'production' || 'development' }}
+  # Retain destination lock names shared by releases already in flight.
+  group: azure-${{ github.ref_name == 'main' && 'main' || 'develop' }}
   cancel-in-progress: false
 
 jobs:

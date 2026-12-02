@@ -373,6 +373,7 @@ export default function ComponentPreviewPage() {
       <Section id="c-skeleton" title="Skeleton">
         <div
           className={styles.skeletons}
+          role="group"
           aria-busy="true"
           aria-label="Skeleton examples"
         >

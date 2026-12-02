@@ -10,6 +10,26 @@
   isolation: isolate;
 }
 
+/* Keep the whole card clickable, with its title as label and its details as description. */
+.link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.card:has(.link:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+:global(.on-dark) .card:has(.link:focus-visible) {
+  outline-color: var(--color-focus-on-dark);
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
 .media {
   position: absolute;
   inset: 0;

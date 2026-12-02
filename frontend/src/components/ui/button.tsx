@@ -33,7 +33,7 @@ export type ButtonAsLinkProps = CommonProps &
   Omit<ComponentPropsWithRef<'a'>, keyof CommonProps | 'href'> & {
     /** Renders a Next `Link` with the button look. */
     href: string;
-    /** A disabled link is rendered without `href` and with `aria-disabled`. */
+    /** Disabled/loading links have no `href` or click callbacks and set `aria-disabled`. */
     disabled?: boolean;
   };
 
@@ -84,6 +84,8 @@ export function Button({
       return (
         <a
           {...anchorRest}
+          onClick={undefined}
+          onClickCapture={undefined}
           role="link"
           aria-disabled="true"
           aria-busy={loading || undefined}

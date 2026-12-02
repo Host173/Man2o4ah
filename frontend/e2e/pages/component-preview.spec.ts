@@ -12,6 +12,10 @@ test('the component preview passes shared responsive and accessibility checks', 
     'content',
     /noindex/,
   );
+  await page
+    .getByRole('article', { name: 'No photo', exact: true })
+    .click({ position: { x: 12, y: 12 } });
+  await expect(page).toHaveURL(/#c-photo-card$/);
   await page.getByRole('button', { name: 'Open Dialog', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Sample dialog' });
   await expect(dialog).toBeVisible();

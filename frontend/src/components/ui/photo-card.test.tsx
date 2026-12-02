@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { PhotoCard } from './photo-card';
 
 describe('PhotoCard', () => {
-  it('includes its visible title and details in the link name', async () => {
+  it('keeps details outside its title link and exposes them as a description', async () => {
     const { container } = render(
       <PhotoCard
         href="/explore/1"
@@ -20,10 +20,14 @@ describe('PhotoCard', () => {
     );
     const links = screen.getAllByRole('link');
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAccessibleName(
-      'Sample destination Rated 4.8 out of 5 from 120 reviews Sample region From {price}',
-    );
+    expect(links[0]).toHaveAccessibleName('Sample destination');
     expect(links[0]).toHaveAttribute('href', '/explore/1');
+    expect(links[0]).toHaveAccessibleDescription(
+      'Rated 4.8 out of 5 from 120 reviews Sample region From {price}',
+    );
+    expect(
+      within(links[0]).queryByText('From {price}'),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });

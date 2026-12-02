@@ -28,7 +28,7 @@ export type PhotoCardProps = Omit<
   titleAs?: 'h2' | 'h3' | 'h4' | 'span';
 };
 
-/** 4:5 photo card; the whole card is one link named by its title (DESIGN.md section 15.1). */
+/** 4:5 photo card with one full-card title link (DESIGN.md section 15.1). */
 export function PhotoCard({
   href,
   imageSrc,
@@ -42,6 +42,7 @@ export function PhotoCard({
   priority = false,
   titleAs: Title = 'h3',
   className,
+  style,
   ...rest
 }: PhotoCardProps) {
   const id = useId();
@@ -50,13 +51,18 @@ export function PhotoCard({
   const hasDetails = rating !== undefined || caption || price;
 
   return (
-    <Link
-      href={href}
+    <article
       className={[styles.card, className].filter(Boolean).join(' ')}
+      style={style}
       aria-labelledby={titleId}
-      aria-describedby={hasDetails ? detailsId : undefined}
-      {...rest}
     >
+      <Link
+        href={href}
+        className={styles.link}
+        aria-labelledby={titleId}
+        aria-describedby={hasDetails ? detailsId : undefined}
+        {...rest}
+      />
       <div className={styles.media}>
         {imageSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -105,6 +111,6 @@ export function PhotoCard({
           </span>
         )}
       </div>
-    </Link>
+    </article>
   );
 }

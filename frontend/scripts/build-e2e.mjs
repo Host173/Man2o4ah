@@ -5,7 +5,11 @@ const result = spawnSync(
   ['node_modules/next/dist/bin/next', 'build'],
   {
     stdio: 'inherit',
-    env: { ...process.env, BACKEND_URL: 'http://127.0.0.1:4100' },
+    env: {
+      ...process.env,
+      BACKEND_URL: 'http://127.0.0.1:4100',
+      ENABLE_COMPONENT_PREVIEW: '1',
+    },
   },
 );
 if (result.error) throw result.error;

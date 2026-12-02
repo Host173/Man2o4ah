@@ -4,7 +4,7 @@ import { axe } from 'vitest-axe';
 import { PhotoCard } from './photo-card';
 
 describe('PhotoCard', () => {
-  it('is one link named by its title, with the details as description', async () => {
+  it('includes its visible title and details in the link name', async () => {
     const { container } = render(
       <PhotoCard
         href="/explore/1"
@@ -13,17 +13,17 @@ describe('PhotoCard', () => {
         title="Sample destination"
         rating={4.8}
         reviewCount={120}
+        caption="Sample region"
         price="From {price}"
         showArrow
       />,
     );
     const links = screen.getAllByRole('link');
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAccessibleName('Sample destination');
-    expect(links[0]).toHaveAttribute('href', '/explore/1');
-    expect(links[0]).toHaveAccessibleDescription(
-      'Rated 4.8 out of 5 from 120 reviews From {price}',
+    expect(links[0]).toHaveAccessibleName(
+      'Sample destination Rated 4.8 out of 5 from 120 reviews Sample region From {price}',
     );
+    expect(links[0]).toHaveAttribute('href', '/explore/1');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });

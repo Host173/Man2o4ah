@@ -1,0 +1,167 @@
+// @vitest-environment node
+import {
+  getRedirectUrl,
+  unstable_doesMiddlewareMatch,
+} from 'next/experimental/testing/server';
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { config, mergeSetCookies, proxy } from './proxy';
+
+const ORIGIN = 'http://localhost:3000';
+const req = (
+  path: string,
+  cookie?: string,
+  extra: Record<string, string> = {},
+) =>
+  new NextRequest(ORIGIN + path, {
+    headers: { ...(cookie ? { cookie } : {}), ...extra },
+  });
+
+/** A request header forwarded to the app by NextResponse.next({ request: { headers } }). */
+const forwarded = (res: Response, name: string) => {
+  const keys =
+    res.headers.get('x-middleware-override-headers')?.split(',') ?? [];
+  return keys.includes(name)
+    ? res.headers.get('x-middleware-request-' + name)
+    : null;
+};
+const isNext = (res: Response) => res.headers.get('x-middleware-next') === '1';
+
+const NEW_ACCESS =
+  'access_token=new.jwt.value==; Max-Age=900; Path=/; HttpOnly; Secure; SameSite=Lax';
+const CLEAR = [
+  'access_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly',
+  'refresh_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly',
+];
+const withSetCookies = (status: number, setCookies: string[]) => {
+  const h = new Headers();
+  for (const c of setCookies) h.append('set-cookie', c);
+  return new Response(status === 204 ? null : '{}', { status, headers: h });
+};
+
+const fetchMock = vi.fn<typeof fetch>();
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubEnv('BACKEND_URL', 'http://backend:4000');
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  fetchMock.mockReset();
+});
+
+describe('matcher', () => {
+  it.each([
+    '/api/x',
+    '/uploads/a.jpg',
+    '/_next/static/x.js',
+    '/_next/image',
+    '/favicon.ico',
+  ])('skips %s', (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+  });
+
+  it.each(['/bookings', '/', '/blog/abc'])('runs on %s', (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+  });
+});
+
+describe('proxy', () => {
+  it('lets a guest open a public page and forwards x-current-path', async () => {
+    const res = await proxy(req('/flights?from=CAI'));
+    expect(isNext(res)).toBe(true);
+    expect(forwarded(res, 'x-current-path')).toBe('/flights?from=CAI');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('redirects a guest on a protected page to login with next (307)', async () => {
+    const res = await proxy(req('/bookings?tab=past'));
+    expect(res.status).toBe(307);
+    expect(getRedirectUrl(res)).toBe(
+      `${ORIGIN}/login?next=%2Fbookings%3Ftab%3Dpast`,
+    );
+  });
+
+  it('lets a request with access_token through a protected page', async () => {
+    const res = await proxy(req('/bookings', 'access_token=abc'));
+    expect(isNext(res)).toBe(true);
+    expect(forwarded(res, 'x-current-path')).toBe('/bookings');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('overwrites a client-sent x-current-path', async () => {
+    const res = await proxy(
+      req('/bookings', 'access_token=abc', { 'x-current-path': '//evil.com' }),
+    );
+    expect(forwarded(res, 'x-current-path')).toBe('/bookings');
+  });
+
+  it('refresh success → continues, sets the cookie and forwards the new access_token', async () => {
+    fetchMock.mockResolvedValue(withSetCookies(200, [NEW_ACCESS]));
+    const res = await proxy(req('/bookings', 'refresh_token=r.t=; theme=dark'));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://backend:4000/api/auth/refresh');
+    expect(init?.method).toBe('POST');
+    expect(new Headers(init?.headers).get('cookie')).toBe(
+      'refresh_token=r.t=; theme=dark',
+    );
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+
+    expect(isNext(res)).toBe(true);
+    expect(res.headers.getSetCookie()).toEqual([NEW_ACCESS]);
+    const cookie = forwarded(res, 'cookie');
+    expect(cookie).toContain('access_token=new.jwt.value==');
+    expect(cookie).toContain('refresh_token=r.t=');
+    expect(cookie).toContain('theme=dark');
+  });
+
+  it('refresh 401 on a protected page → login with reason=expired and the clearing Set-Cookie headers', async () => {
+    fetchMock.mockResolvedValue(withSetCookies(401, CLEAR));
+    const res = await proxy(req('/bookings', 'refresh_token=dead'));
+    expect(res.status).toBe(307);
+    expect(getRedirectUrl(res)).toBe(
+      `${ORIGIN}/login?next=%2Fbookings&reason=expired`,
+    );
+    expect(res.headers.getSetCookie()).toEqual(CLEAR);
+  });
+
+  it('refresh 401 on a public page → continues with the clearing headers', async () => {
+    fetchMock.mockResolvedValue(withSetCookies(401, CLEAR));
+    const res = await proxy(req('/blog/abc', 'refresh_token=dead'));
+    expect(isNext(res)).toBe(true);
+    expect(res.headers.getSetCookie()).toEqual(CLEAR);
+  });
+
+  it('refresh network error on a protected page → login without reason and no clearing headers', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+    const res = await proxy(req('/bookings', 'refresh_token=r'));
+    expect(getRedirectUrl(res)).toBe(`${ORIGIN}/login?next=%2Fbookings`);
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('refresh 500 keeps the cookies and continues as a guest', async () => {
+    fetchMock.mockResolvedValue(withSetCookies(500, CLEAR));
+    const res = await proxy(req('/bookings', 'refresh_token=r'));
+    expect(getRedirectUrl(res)).toBe(`${ORIGIN}/login?next=%2Fbookings`);
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+describe('mergeSetCookies', () => {
+  it('keeps values containing = and replaces existing names', () => {
+    expect(
+      mergeSetCookies('a=1; access_token=old; b=x=y', [
+        'access_token=new==; Path=/',
+      ]),
+    ).toBe('a=1; access_token=new==; b=x=y');
+  });
+
+  it('ignores attributes', () => {
+    expect(
+      mergeSetCookies(null, [
+        'access_token=abc; Max-Age=900; Path=/; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly; Secure; SameSite=Lax',
+      ]),
+    ).toBe('access_token=abc');
+  });
+});

@@ -4598,3 +4598,276 @@ The agent prepares these and prints them in its report; **Kareem runs them** (or
 
 How the output was used:
 On chore/PLT-07-milestone-1-release (from develop 572c1a0): extracted buildOpenApiDocument and exported docs/api/openapi.json (v1.0.0, npm run openapi:export), completed the README (environment table, Swagger testing guide, tests, troubleshooting) and proved it in a fresh clone, indexed every prompt log in AI_PROMPTS.txt, and wrote docs/qa/m1-release-check.md (10 pass, 3 fail: the E2E reorder journey fails on develop, docs-json differs from the export and shows 7 ObjectId params as Function in the production build, README run blocked by the same E2E; R14 manual). Not pushed.
+
+================================================
+Date: 2026-12-01
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-81
+Prompt:
+@FE81_EXECUTION.md execute this and make sure to branch from develop.
+after you finish and if there was no problem or important qustions, open a  PR
+[Attached: FE81_EXECUTION.md]
+# FE-81 — App core: API client, auth helpers and route guard
+
+Execution file for a coding agent. Read it completely before starting. Repository root: Man2o4ah. Frontend: `frontend/` (Next.js **16.4**, App Router, React 19, TypeScript). Backend: `backend/` (NestJS) — you read it, you never change it.
+
+## 0. Why this ticket matters
+
+Every one of the ~70 frontend tickets calls the backend and checks who the user is through the code you write here. Three properties must hold, because a mistake here becomes a security hole or a broken page everywhere:
+
+1. **Deny by default.** A page someone forgets to protect must be protected anyway. The route guard lists the *public* pages; everything else needs a session (team decision, DECISIONS §20 "fail-safe defaults").
+2. **One way to call the backend.** Server code uses `serverFetch`/`publicFetch`, browser code uses `apiFetch`; both turn every error into one `ApiError`, and the browser client refreshes an expired access token once, transparently.
+3. **The frontend never makes the real security decision.** The backend checks every request (roles, ownership). Your guard only avoids rendering pages the user can't use and sends guests to log in and back.
+
+Next.js 16 differs from what you may remember (`proxy.ts`, not `middleware.ts`; async `params`/`searchParams`/`cookies()`/`headers()`). **Before writing code, read these bundled docs** (paths relative to `frontend/node_modules/next/dist/docs/01-app/`): `03-api-reference/03-file-conventions/proxy.md` (all of it, including "Unit testing"), `03-api-reference/04-functions/redirect.md`, `03-api-reference/04-functions/cookies.md`, `03-api-reference/04-functions/headers.md`, `03-api-reference/05-config/01-next-config-js/cacheComponents.md`, `02-guides/caching-without-cache-components.md`, `02-guides/authentication.md`. Prefer them over memory.
+
+## 1. Sources of truth (read these sections; they override your assumptions)
+
+- `docs/ai/skills/travel-platform/references/auth.md` — **§2 cookies** (`access_token` 15 min, `refresh_token`, both `httpOnly`, path `/`), **§3 sessions and refresh** (`POST /api/auth/refresh` is public, does not rotate the refresh token, answers 401 `SESSION_EXPIRED` and clears both cookies when the session is dead, keeps cookies on non-401 failures), **§4** (`MeDto`, `PASSWORD_CHANGE_REQUIRED`), **§5** (error codes `NOT_AUTHENTICATED`, `TOKEN_EXPIRED`, `SESSION_EXPIRED`), **§7 frontend side** (role landing pages, the `next` rule).
+- `docs/ai/skills/travel-platform/references/api-contract.md` — §1 topology (browser → `:3000` → rewrite → backend; server code → `BACKEND_URL` with the cookie header), §2 env vars, §3 error shape, §5 fetch helpers (the reference sketch you are hardening).
+- `docs/ai/skills/travel-platform/references/frontend.md` — §1, §3, §4, §5, §6, §12.
+- `backend/src/common/errors/error-codes.ts` (the one list of error codes) and `backend/src/common/errors/error-body.ts` (the error shape: `{ statusCode, code, message, details?: { field, message }[], path, timestamp }`).
+- `docs/api/openapi.json` — the committed API description (the backend exports it; you only read it).
+
+If a source contradicts this file, stop and report it.
+
+## 2. Branch, rules and the parallel ticket
+
+- Branch `feature/FE-81-app-core` from the latest `origin/develop`.
+- Conventional Commits, scope `app` (e.g. `feat(app): add route guard`). Commit each verified unit.
+- PR title (later): `FE-81: App core: API client, auth helpers and route guard`.
+- Do **not** push, open a PR, merge or touch `develop`/`main`. Never commit `.env` files (`.env.example` is fine).
+- Prompt log: append this session's prompts to `ai-prompts/kareem.txt` in the course format (append only).
+
+**FE-52 (shared UI components) is being built at the same time on another branch.** To keep the two mergeable, you must **not create or edit** any of these files — they belong to FE-52:
+`frontend/src/app/layout.tsx`, `frontend/src/app/globals.css`, `frontend/src/app/page.tsx`, anything under `frontend/src/styles/`, `frontend/src/components/`, `frontend/src/app/dev/`, `frontend/vitest.config.mts`, `frontend/vitest.setup.ts`, `.github/workflows/ci.yml`.
+The only files both tickets touch are `frontend/package.json` and `frontend/package-lock.json` (see §9 for how to merge them).
+
+## 3. Scope
+
+**Build:**
+
+| File | What |
+|---|---|
+| `frontend/next.config.ts` | Turn **off** Cache Components (team decision, frontend.md §1); keep the rewrites |
+| `frontend/.env.example` | `BACKEND_URL=http://localhost:4000` with a one-line comment |
+| `frontend/src/lib/env.ts` | `backendUrl()` |
+| `frontend/src/lib/routes.ts` | Roles, landing pages, `safeNext`, `loginUrl`, the public-route list and `isPublicPath` (browser-safe, no server imports) |
+| `frontend/src/lib/api/errors.ts` | `ApiError`, `isApiError`, `ErrorCode` |
+| `frontend/src/lib/api/query.ts` | `withQuery` |
+| `frontend/src/lib/api/server.ts` | `serverFetch`, `publicFetch` (server only) |
+| `frontend/src/lib/api/client.ts` | `apiFetch` (browser) |
+| `frontend/src/lib/api/types.ts` | Friendly aliases over the generated schema |
+| `frontend/src/lib/api/schema.d.ts` | Generated from `docs/api/openapi.json` (never edited by hand) |
+| `frontend/scripts/api-types.mjs` | The generator (used by the npm script and by a test) |
+| `frontend/src/lib/auth.ts` | `getCurrentUser`, `requireUser`, `requireRole` (server only) |
+| `frontend/src/proxy.ts` | Silent refresh + deny-by-default redirect + current-path header |
+| `frontend/src/app/admin/layout.tsx`, `frontend/src/app/moderator/airline/layout.tsx`, `frontend/src/app/moderator/hotel/layout.tsx` | Role backstops (§7.4) |
+| Tests | §8 |
+| Docs | §10 |
+
+**Do NOT build:** pages, the login/logout forms (FE-11, FE-61), the header and menus (FE-61), the "log in and come back" hook for actions and the client-side session-expired redirect (FE-66), the No access page (FE-50), money/date formatting (FE-64), UI components (FE-52), Playwright or CI changes (FE-82), a React context for the current user (see §7.5).
+
+## 4. Dependencies (in `frontend/`)
+
+```
+npm i server-only
+npm i -D vitest openapi-typescript
+```
+Nothing else. `vitest` is also added by FE-52; installing it here lets you run your tests before FE-52 merges. Commit `package.json` and `package-lock.json`. Don't add or change any npm script except `api:types` (§6.4).
+
+## 5. `next.config.ts`
+
+Keep the existing `rewrites()` exactly. Remove `cacheComponents: true` and `partialPrefetching: true` (partial prefetching requires Cache Components; the bundled `partialPrefetching.md` says the build throws without it). Leave `cacheComponents` unset. Add a short comment: `// Cache Components stay off: the team uses route segment config (revalidate/dynamic) — frontend.md §1, §6.` Keep the `BACKEND_URL` default `http://localhost:4000` used for the rewrites.
+
+Check: `npm run build` still passes and prints no Cache Components warning.
+
+## 6. The API layer (`src/lib/api/`)
+
+Import rule inside `src/lib/` and `src/proxy.ts`: use **relative imports** (`./errors`, `../routes`), not `@/…`, so the tests run with or without FE-52's Vitest config.
+
+### 6.1 `errors.ts`
+
+- `ErrorCode`: a `const` object/array of every code in `backend/src/common/errors/error-codes.ts` plus two client-only codes: `NETWORK_ERROR` (fetch threw or timed out) and `UNKNOWN_ERROR` (non-2xx without our error shape, e.g. an HTML 502 from a proxy). Export the union type `ErrorCodeValue`.
+- `class ApiError extends Error` with readonly `statusCode: number` (0 for network errors), `code: ErrorCodeValue | (string & {})`, `details: { field: string; message: string }[]` (always an array, empty when absent), `path?: string`. `name = 'ApiError'`.
+  - `static async from(res: Response): Promise<ApiError>`: if the body is JSON with string `code` and string `message`, use them; otherwise `code = 'UNKNOWN_ERROR'`, `message = 'Unexpected response (<status>)'`. Never throw while parsing.
+  - `static network(cause: unknown): ApiError` → `statusCode 0`, `NETWORK_ERROR`, message "Could not reach the server".
+  - `fieldErrors(): Record<string, string>` — first message per field, for forms.
+- `isApiError(e, code?)` type guard; with `code`, also matches the code.
+
+### 6.2 `query.ts`
+
+`withQuery(path: string, params?: Record<string, string | number | boolean | null | undefined | (string | number)[]>)` → `path?k=v&…` using `URLSearchParams`. Skips `undefined`, `null` and `''`; arrays become repeated keys; keeps a `?` already in `path` working (append with `&`). Pages use it for filters and `page`.
+
+### 6.3 `server.ts` (server only)
+
+First line `import 'server-only';`.
+- `serverFetch<T>(path, init?: { method?, json?, body?, headers?, signal? })`: for **per-user** server code (Server Components, Server Actions, route handlers).
+  - URL: `${backendUrl()}/api${path}`; `path` must start with `/` (throw `Error` otherwise — a programming mistake, not an `ApiError`).
+  - Forwards the incoming cookies: `(await cookies()).toString()` as the `cookie` header.
+  - `cache: 'no-store'` always (per-user data is never cached).
+  - `json` → `JSON.stringify` + `content-type: application/json`; a `FormData` `body` → no content-type (the runtime sets the boundary). Don't allow both.
+  - Timeout: abort after 10 s (`AbortSignal.timeout`, combined with a caller `signal` via `AbortSignal.any`). A thrown fetch → `ApiError.network`.
+  - `!res.ok` → `throw await ApiError.from(res)`. `204` → `undefined`. Otherwise `res.json()`.
+  - It does **not** refresh tokens: `proxy.ts` refreshes before the page renders (§7.1).
+- `publicFetch<T>(path, opts: { revalidate: number | false; tags?: string[] })`: for **ISR/static public pages**. Sends **no cookies** and does not call `cookies()` or `headers()` (calling them would make the page dynamic and kill ISR — frontend.md §6). Uses `{ cache: 'force-cache', next: { revalidate, tags } }`. Same error handling and timeout.
+
+### 6.4 `client.ts` (browser) and the generated types
+
+- `apiFetch<T>(path, init?: { method?, json?, body?, headers?, signal? })` for Client Components:
+  - URL `/api${path}` (same origin; the rewrite forwards it), `credentials: 'same-origin'`. Never the backend URL.
+  - Same body/204/error handling as `serverFetch` (shared through a small internal helper in `errors.ts` or a `request.ts`; no duplicated parsing).
+  - **Silent refresh, once:** only when the response is 401 with code `TOKEN_EXPIRED` (not `NOT_AUTHENTICATED`, not `SESSION_EXPIRED`), call `POST /api/auth/refresh` and, if it returns 2xx, retry the original request once. If the refresh fails, throw `ApiError` `SESSION_EXPIRED` (status 401) without retrying. Never loop.
+  - **Single flight:** concurrent calls that all get `TOKEN_EXPIRED` share **one** refresh request (module-level `Promise<boolean> | null`, cleared when it settles).
+  - Requests whose body is a one-shot stream can't be retried; `FormData` and strings can (rebuild the request from `init`).
+  - No redirects here; FE-66 turns `SESSION_EXPIRED` into "go to login". Export nothing else that holds state.
+- `scripts/api-types.mjs`: exports `async function generateApiTypes()` that reads `../docs/api/openapi.json` (resolve relative to the script file, not the CWD) and returns a string using `openapi-typescript`'s Node API (`openapiTS` + `astToString`), prefixed with a 3-line header comment ("Generated from docs/api/openapi.json by `npm run api:types`. Do not edit."). When run directly (`node scripts/api-types.mjs`), it writes `src/lib/api/schema.d.ts`. Read `node_modules/openapi-typescript/README.md` for the v7 API instead of guessing.
+- npm script: add `"api:types": "node scripts/api-types.mjs"` only; keep every existing script. (The "types are up to date" check is a test, §8, not a script.)
+- Add `frontend/src/lib/api/schema.d.ts` to the root `.prettierignore` (generated code isn't formatted). If ESLint reports problems in it, add it to `globalIgnores` in `frontend/eslint.config.mjs` (one line) — nothing else in that file.
+- `types.ts`: `export type Schemas = components['schemas']`, `Me = Schemas['MeDto']`, `Role = Me['role']`, `ModeratorOf`, and `Paginated<T> = { items: T[]; page: number; limit: number; total: number; totalPages: number }` (the backend's pagination shape). Add nothing speculative.
+
+## 7. Auth and routing
+
+### 7.1 `routes.ts` (browser-safe)
+
+- `ROLES = ['user', 'admin', 'airline_moderator', 'hotel_moderator'] as const`; check it equals `Role` from `types.ts` with a type-level assertion.
+- `LANDING: Record<Role, string>` = `user → '/'`, `admin → '/admin'`, `airline_moderator → '/moderator/airline'`, `hotel_moderator → '/moderator/hotel'`; `landingFor(role)`.
+- `ROLE_AREAS`: `'/admin' → ['admin']`, `'/moderator/airline' → ['airline_moderator']`, `'/moderator/hotel' → ['hotel_moderator']`.
+- `safeNext(value: string | null | undefined): string | null` — returns the value only if it is a same-site relative path: starts with exactly one `/`; not `//`, not `/\`, no backslash anywhere, no control characters, no scheme; parses with `new URL(value, 'http://x')` and the result's origin is still `http://x`; and its pathname is not `/login`, `/register`, `/forgot-password` or `/reset-password` (avoids loops). Otherwise `null`. Callers fall back to `landingFor(role)`.
+- `loginUrl(next?: string | null, reason?: 'expired' | 'action')` → `/login?next=<encoded safeNext(next)>&reason=…`, omitting empty parts.
+- **Public routes (deny by default).** `PUBLIC_ROUTES: RegExp[]` — exactly these, nothing else:
+  ```
+  ^/$
+  ^/flights$          ^/flights/[^/]+$
+  ^/hotels$           ^/hotels/[^/]+$
+  ^/explore$          ^/explore/[^/]+$
+  ^/blog$             ^/blog/(?!new$|mine$)[^/]+$
+  ^/authors/[^/]+$
+  ^/(login|register|forgot-password|reset-password|legal)$
+  ^/dev/components$
+  ```
+  `isPublicPath(pathname)` strips one trailing slash (except for `/`) and tests the list. Note `/blog/new`, `/blog/mine` and `/blog/<id>/edit` are protected; `/flights/new` under `/moderator/airline` is protected because it starts with `/moderator`.
+  `/dev/components` is public here because FE-52's page disables itself in production builds.
+
+### 7.2 `proxy.ts`
+
+Export `proxy(req: NextRequest)` and `config.matcher = ['/((?!api|uploads|_next/static|_next/image|favicon.ico|.*\\..*).*)']`. No JWT decoding, no role decisions, no database (frontend.md §5). Steps:
+
+1. **Current path header.** Always forward `x-current-path: <pathname><search>` on the request to the app (overwrite any value the client sent — a client must not be able to choose it). Server code reads it to build `next` (§7.3). Set it with `NextResponse.next({ request: { headers } })`.
+2. **Silent refresh.** If there is no `access_token` cookie but there is a `refresh_token` cookie, call `POST ${BACKEND_URL}/api/auth/refresh` forwarding the incoming `cookie` header, with a 5 s timeout.
+   - **2xx:** parse each `Set-Cookie` (`res.headers.getSetCookie()`), update the forwarded request's `cookie` header with the new name=value pairs (so this very render is authenticated), and append every `Set-Cookie` to the response (so the browser stores them). Continue as authenticated.
+   - **401:** the session is dead. Append the backend's cookie-clearing `Set-Cookie` headers to whatever response you return. Continue as a guest, and remember `reason = 'expired'`.
+   - **Network error, timeout or other status:** keep the cookies (auth.md §3: non-401 failures must be retryable). Continue as a guest for this request (`reason = 'expired'` is not set).
+3. **Deny by default.** If `isPublicPath(pathname)` is false and the request has no usable `access_token` (none originally and no successful refresh), redirect (307) to `loginUrl(pathname + search, reason)`. Otherwise continue.
+4. Prefetch requests go through the same steps (harmless: the refresh token isn't rotated).
+5. Never log cookie values.
+
+Write the cookie-jar parsing as a small exported pure function (e.g. `mergeSetCookies(cookieHeader, setCookies)`) so it can be unit-tested; it must handle values containing `=` and ignore attributes (`Path`, `Max-Age`, `Expires`, `HttpOnly`, …).
+
+### 7.3 `auth.ts` (server only)
+
+First line `import 'server-only';`.
+- `getCurrentUser = cache(async (): Promise<Me | null> => …)` (React `cache`, once per request): `serverFetch<Me>('/auth/me')`; `401` (any code) → `null`; anything else rethrows (a down backend is an error page, not "logged out").
+- `currentPath()`: reads `x-current-path` from `await headers()`, returns `safeNext(value) ?? '/'`.
+- `requireUser(opts?: { allowPasswordChange?: boolean }): Promise<Me>`:
+  - no user → `redirect(loginUrl(await currentPath(), 'expired'))` (the proxy already sent cookie-less guests to login, so reaching here means the session ended);
+  - `me.mustChangePassword && !opts?.allowPasswordChange` → `redirect('/change-password')`;
+  - returns `me`.
+- `requireRole(...roles: Role[]): Promise<Me>`: `requireUser()`, then if `roles.length` and the role isn't listed → `redirect('/no-access')`. (The No access page FE-50 will live at `/no-access`; until it merges that URL shows the 404 page. Don't use `forbidden()` — it needs the experimental `authInterrupts` flag.)
+- Rule for every protected page (documented in §10): call `requireUser()` or `requireRole(...)` at the top of **every** non-public `page.tsx`. Layouts don't re-run on client navigation.
+
+### 7.4 Role backstop layouts
+
+`src/app/admin/layout.tsx`, `src/app/moderator/airline/layout.tsx`, `src/app/moderator/hotel/layout.tsx`: each an async Server Component that calls `await requireRole('<role>')` and returns `children`. Nothing visual (FE-61 adds menus later). They make a wrongly-roled user bounce even if a page in that area forgets its own check.
+
+### 7.5 Current user in the root layout — do NOT
+
+Do not read cookies or call `getCurrentUser()` in the root layout or in any layout above public pages: it makes every page dynamic and breaks the ISR pages (blog post, author, public itinerary). The header's user menu (FE-61) loads the user itself. Write this rule into frontend.md (§10).
+
+## 8. Tests (Vitest)
+
+Put tests next to the code (`*.test.ts`). Every test file starts with the docblock `// @vitest-environment node`. Mock `server-only` in files that import server modules: `vi.mock('server-only', () => ({}))`. Mock `next/headers` (`cookies`, `headers`) and `next/navigation` (`redirect` throws `new Error('NEXT_REDIRECT:' + url)` so you can assert the URL). Mock `fetch` with `vi.stubGlobal('fetch', …)`; restore in `afterEach`. Run with `npx vitest run src` (works before FE-52's config exists).
+
+Required cases (each `it` named after the behavior):
+
+**errors.test.ts** — our error JSON → fields copied, `details` defaults to `[]`; HTML 502 → `UNKNOWN_ERROR` with status 502; invalid JSON → no throw; `ApiError.network` → status 0 `NETWORK_ERROR`; `fieldErrors()`; `isApiError` with and without code.
+
+**error-codes.test.ts** — reads `../../../../backend/src/common/errors/error-codes.ts` (resolve from the test file), extracts every `'UPPER_SNAKE'` value, and asserts the frontend list equals that set plus exactly `NETWORK_ERROR` and `UNKNOWN_ERROR`. (A new backend code without a frontend update fails CI.)
+
+**query.test.ts** — skips empty values; arrays repeat keys; path that already has `?`; encodes special characters.
+
+**server.test.ts** — forwards the cookie header from `cookies()`; uses `no-store`; JSON body sets content-type; FormData body doesn't; 204 → undefined; non-2xx → `ApiError`; fetch throws → `NETWORK_ERROR`; `path` without leading `/` throws; `publicFetch` never calls `cookies()`/`headers()` and passes `force-cache` with `revalidate` and `tags`.
+
+**client.test.ts** — 200 JSON; 204; non-2xx → `ApiError`; `TOKEN_EXPIRED` → one refresh → one retry → success; refresh fails → `SESSION_EXPIRED` and no second retry; `NOT_AUTHENTICATED` → no refresh; **three concurrent calls with `TOKEN_EXPIRED` → exactly one refresh request**, all three retried and resolved; a retry that is still 401 → error, no loop; FormData body has no content-type.
+
+**routes.test.ts** — `landingFor` for each role; `ROLES` matches the API's role enum; `safeNext` table: accepts `/`, `/bookings?tab=past`, `/blog/abc#c`; rejects `null`, `''`, `bookings`, `//evil.com`, `/\\evil.com`, `/\tevil`, `https://evil.com`, `javascript:alert(1)`, `/login?next=/x`, `/register`; `loginUrl` encoding and omissions; **`isPublicPath` table of at least 30 paths** including: public `/`, `/flights`, `/flights/abc`, `/hotels/abc`, `/explore/abc`, `/blog`, `/blog/abc`, `/authors/abc`, `/login`, `/legal`, `/dev/components`, `/flights/` (trailing slash); protected `/bookings`, `/bookings/flights/abc`, `/book/flight`, `/book/flight/abc/pay`, `/account`, `/notifications`, `/itineraries`, `/itineraries/abc`, `/blog/new`, `/blog/mine`, `/blog/abc/edit`, `/change-password`, `/no-access`, `/admin`, `/admin/accounts`, `/moderator/airline`, `/moderator/airline/flights/new`, `/moderator/hotel/rooms/abc`, `/flights/abc/extra`, `/some-unknown-page`.
+
+**proxy.test.ts** — build requests with `new NextRequest(url, { headers: { cookie } })`; use `next/experimental/testing/server` (`getRedirectUrl`, `unstable_doesMiddlewareMatch`) where it helps; to check headers forwarded to the app, inspect the `x-middleware-request-*` / `x-middleware-override-headers` headers that `NextResponse.next({ request })` sets in this Next version (check the source, don't guess). Cases: matcher skips `/api/x`, `/uploads/a.jpg`, `/_next/static/x.js`, `/favicon.ico` and runs on `/bookings`; public page without cookies → continues, `x-current-path` forwarded; protected page without cookies → 307 to `/login?next=%2Fbookings%3Ftab%3Dpast`; protected with `access_token` → continues; a client-sent `x-current-path` is overwritten; refresh success → continues, response has the backend's `Set-Cookie`, forwarded cookie header contains the new `access_token` and keeps other cookies; refresh 401 on a protected page → redirect with `reason=expired` **and** the clearing `Set-Cookie` headers; refresh 401 on a public page → continues with clearing headers; refresh network error on a protected page → redirect without `reason` and **no** clearing headers; `mergeSetCookies` with a value containing `=` and with attributes.
+
+**auth.test.ts** — `getCurrentUser`: 200 → user, 401 → null, 500 → throws, called twice in one request scope → one fetch (if `cache` can't be exercised outside React, test the inner function and note it); `requireUser`: no user → redirect to `/login?next=<x-current-path>&reason=expired`; spoofed unsafe `x-current-path` (`//evil.com`) → `next=%2F`; `mustChangePassword` → `/change-password`; allowed with `allowPasswordChange`; `requireRole`: right role → user, wrong role → `/no-access`.
+
+**schema.test.ts** — `generateApiTypes()` output equals the committed `src/lib/api/schema.d.ts` byte for byte (message: "run `npm run api:types`"). This is the "types are up to date" check.
+
+**page-guards.test.ts** (rule-as-test for every future page) — finds every `src/app/**/page.tsx`; converts its folder to a URL (drop route groups `(x)`, replace `[param]` with `abc`); for every URL where `isPublicPath` is false, the file must contain `requireUser(` or `requireRole(`; fails listing the offending files. Today there are no protected pages, so add a fixture-based case too: run the checker function on a small in-memory list (one protected page without a guard → reported; with a guard → passes; a public page without a guard → passes).
+
+## 9. Merging with FE-52
+
+Whoever finishes second merges `origin/develop` into their branch (merge, never rebase). For `frontend/package.json`: keep **both** sides' dependencies, devDependencies and scripts (FE-52 adds `test`, `test:watch` and `test` inside `verify`; you add `api:types`). For `frontend/package-lock.json`: take develop's version (`git checkout --theirs frontend/package-lock.json` during the merge), then run `npm install` to add your packages back, and commit. Then run G1–G2 again. After both are merged, `npm run verify` runs your tests too (FE-52's config includes `src/**/*.test.ts`).
+
+## 10. Docs (same PR)
+
+- `frontend.md` §1: `npm run api:types` generates from the committed `docs/api/openapi.json` (the backend does not need to run); Cache Components are off.
+- `frontend.md` §2: replace the route tree with the final one below.
+- `frontend.md` §5: replace the code sketch with a short description of what you built: deny-by-default public list (point to `src/lib/routes.ts`), silent refresh, `x-current-path`, `requireUser`/`requireRole` (redirects to `/login?next=…&reason=expired`, `/change-password`, `/no-access`), the role backstop layouts, the rule "call it at the top of every protected page" (enforced by `page-guards.test.ts`), and §7.5's "no current user in the root layout".
+- `api-contract.md` §5: replace the two sketches with the real signatures (`serverFetch`, `publicFetch`, `apiFetch`, `ApiError`, `withQuery`) and one usage example each.
+- `auth.md` §7: one line that the frontend side is implemented in `src/proxy.ts`, `src/lib/auth.ts`, `src/lib/routes.ts`.
+
+Final route tree for frontend.md §2 (copy it):
+```
+src/
+  proxy.ts                      # silent refresh, deny-by-default redirect, x-current-path
+  app/
+    layout.tsx  page.tsx (home)  not-found.tsx  error.tsx  global-error.tsx
+    (auth)/login  (auth)/register  (auth)/change-password  (auth)/forgot-password  (auth)/reset-password
+    legal/  no-access/
+    flights/page.tsx  flights/[id]/page.tsx
+    hotels/page.tsx   hotels/[id]/page.tsx
+    book/flight/page.tsx  book/flight/[id]/pay  book/flight/[id]/confirmed
+    book/hotel/page.tsx   book/hotel/[id]/pay   book/hotel/[id]/confirmed
+    bookings/page.tsx  bookings/flights/[id]  bookings/hotels/[id]
+    account/  notifications/
+    itineraries/page.tsx  itineraries/[id]/page.tsx
+    explore/page.tsx  explore/[id]/page.tsx
+    blog/page.tsx  blog/[id]/page.tsx  blog/[id]/edit  blog/new  blog/mine
+    authors/[id]/page.tsx
+    moderator/airline/layout.tsx (role backstop)  page.tsx  profile/  policies/  flights/  flights/new  flights/[id]
+    moderator/hotel/layout.tsx (role backstop)    page.tsx  profile/  policies/  rooms/  rooms/[id]  calendar/  reservations/
+    admin/layout.tsx (role backstop)  page.tsx  accounts/  accounts/new-moderator  providers/  providers/new  bookings/  reports/  audit-logs/
+    dev/components/             # FE-52, off in production builds
+  components/ui/                # DESIGN.md primitives (FE-52)
+  components/<feature>/
+  lib/routes.ts                 # roles, landing pages, safeNext, public routes
+  lib/auth.ts                   # getCurrentUser, requireUser, requireRole (server only)
+  lib/api/ server.ts client.ts errors.ts query.ts types.ts schema.d.ts (generated)
+  lib/format.ts                 # FE-64
+```
+
+## 11. Gates (run each; paste the result line in the report)
+
+- **G1 Checks** — CHECK: `cd frontend && npm ci && npm run format:check && npm run lint && npm run typecheck && npm run build` — EXPECT: all exit 0, and the build output shows no Cache Components or `partialPrefetching` warning.
+- **G2 Tests** — CHECK: `cd frontend && npx vitest run src` — EXPECT: `Tests  N passed`, N ≥ 70, `0 failed`, 10 test files.
+- **G3 Deny by default pins** — CHECK: temporarily make `isPublicPath` return `true` for every path, run `npx vitest run src/lib/routes.test.ts src/proxy.test.ts`, restore — EXPECT: both files fail before the restore, pass after.
+- **G4 Open-redirect pin** — CHECK: temporarily remove the `//` rejection from `safeNext`, run `npx vitest run src/lib/routes.test.ts src/lib/auth.test.ts`, restore — EXPECT: fails (the `//evil.com` cases), then passes.
+- **G5 Single-flight pin** — CHECK: temporarily make every caller start its own refresh (bypass the shared promise), run `npx vitest run src/lib/api/client.test.ts`, restore — EXPECT: the concurrency case fails, then passes.
+- **G6 Types up to date** — CHECK: append `// x` to `src/lib/api/schema.d.ts`, run `npx vitest run src/lib/api/schema.test.ts`, then `npm run api:types` — EXPECT: fails, then passes after regeneration, and `git diff --stat src/lib/api/schema.d.ts` is empty.
+- **G7 Error codes in sync** — CHECK: temporarily remove one code from the frontend list, run `npx vitest run src/lib/api/error-codes.test.ts`, restore — EXPECT: fails naming the missing code, then passes.
+- **G8 Scope** — CHECK: `git diff --name-only origin/develop...HEAD` — EXPECT: none of the FE-52 files from §2; only `frontend/**` (excluding those), `.prettierignore`, the three docs in §10, and `ai-prompts/kareem.txt`.
+- **Manual (Kareem, with the backend running and a seeded user):** `npm run dev`; open `http://localhost:3000/bookings` in a private window → lands on `/login?next=%2Fbookings` (404 page is fine: FE-11 builds login). Log in through the API (`curl -i -c jar -H 'content-type: application/json' -d '{"email":…,"password":…}' http://localhost:3000/api/auth/login`), delete `access_token` from the jar, `curl -i -b jar http://localhost:3000/` → the response sets a new `access_token`.
+
+## 12. Report (when done or blocked)
+
+Short: commits; each gate's result line; decisions this file didn't settle (one line each); anything that will affect other tickets (e.g. a route that needs to be public, a backend behavior that differs from auth.md); the manual check steps still owed. Don't push.
+
+How the output was used:
+On claude/dreamy-brown-t511j1 (from develop ef4cbf0): turned Cache Components off; built src/lib/api (ApiError, serverFetch, publicFetch, apiFetch with single-flight silent refresh, withQuery, types generated from docs/api/openapi.json by npm run api:types), src/lib/routes.ts (deny-by-default public list, safeNext, loginUrl), src/lib/auth.ts (getCurrentUser, requireUser, requireRole), src/proxy.ts (silent refresh, x-current-path, login redirect) and the three role backstop layouts; 10 Vitest files, sabotage gates G3-G7 checked; updated frontend.md, api-contract.md and auth.md. Reviewed and opened as a PR.

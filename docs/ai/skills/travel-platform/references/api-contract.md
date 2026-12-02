@@ -98,46 +98,42 @@ ACC-02 error additions: `EMAIL_NOT_VERIFIED` (403 on flight/hotel holds for new 
 
 The OpenAPI spec is the contract. The frontend generates its types from it; nobody hand-writes duplicate interfaces.
 ```bash
-# frontend/package.json script "api:types" (backend must be running)
-npx openapi-typescript http://localhost:4000/api/docs-json -o src/lib/api/schema.d.ts
+# frontend: regenerates src/lib/api/schema.d.ts from the committed docs/api/openapi.json
+npm run api:types
 ```
-Use them as `components['schemas']['FlightResponseDto']`. Re-run after any backend DTO change and commit the regenerated file in the same PR.
+Use them through `src/lib/api/types.ts` (`Schemas['FlightResponseDto']`, `Me`, `Role`, `Paginated<T>`). Re-run after the backend exports a changed spec and commit the regenerated file in the same PR; `schema.test.ts` fails when it is stale.
 
-## 5. Frontend fetch helpers (the only two ways to call the backend)
+## 5. Frontend fetch helpers (the only ways to call the backend)
 
-`src/lib/api/server.ts` (Server Components, Server Actions, route handlers):
+All live in `frontend/src/lib/api/`. Paths start with `/` and omit `/api`. Every failure is an `ApiError`; there is a 10 s timeout.
+
+**`ApiError`** (`errors.ts`): `statusCode` (0 for network errors), `code` (`ErrorCode`: the backend codes plus client-only `NETWORK_ERROR`, `UNKNOWN_ERROR`), `message`, `details: { field, message }[]` (always an array), `path?`, `fieldErrors()`. `isApiError(e, code?)`.
 ```ts
-import 'server-only';
-import { cookies } from 'next/headers';
-export async function serverFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const cookie = (await cookies()).toString();
-  const res = await fetch(`${process.env.BACKEND_URL}/api${path}`, {
-    ...init, cache: init.cache ?? 'no-store',
-    headers: { 'content-type': 'application/json', cookie, ...init.headers },
-  });
-  if (!res.ok) throw await ApiError.from(res);   // see src/lib/api/errors.ts
-  return res.status === 204 ? (undefined as T) : res.json();
-}
+try { await apiFetch('/auth/register', { method: 'POST', json: values }); }
+catch (e) { if (isApiError(e, 'VALIDATION_FAILED')) Object.entries(e.fieldErrors()).forEach(([f, m]) => setError(f, { message: m })); else throw e; }
 ```
-For public ISR pages, pass `{ cache: 'force-cache', next: { revalidate: 60, tags: ['post:<id>'] } }` and don't read cookies.
 
-`src/lib/api/client.ts` (Client Components):
+**`serverFetch<T>(path, { method?, json?, body?, headers?, signal? })`** (`server.ts`, server only): per-user Server Components, Server Actions, route handlers. Forwards the incoming cookies, always `no-store`, does not refresh (proxy.ts did).
 ```ts
-export async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
-  const res = await fetch(`/api${path}`, { ...init, credentials: 'include',
-    headers: { 'content-type': 'application/json', ...init.headers } });
-  if (res.status === 401 && !retried) {
-    const body = await res.clone().json().catch(() => null);
-    if (body?.code === 'TOKEN_EXPIRED' && (await fetch('/api/auth/refresh', { method: 'POST' })).ok)
-      return apiFetch<T>(path, init, true);
-  }
-  if (!res.ok) throw await ApiError.from(res);
-  return res.status === 204 ? (undefined as T) : res.json();
-}
+const bookings = await serverFetch<Paginated<Booking>>(withQuery('/flight-bookings', { page }));
 ```
-For multipart uploads, pass a `FormData` body and **delete** the `content-type` header so the browser sets the boundary.
 
-`ApiError` holds `statusCode, code, message, details`. In Server Components: 401 means `redirect('/login?next=…')`, 404 means `notFound()`, anything else bubbles to `error.tsx`.
+**`publicFetch<T>(path, { revalidate, tags? })`** (`server.ts`, server only): ISR/static public pages. No cookies, never calls `cookies()`/`headers()`, `force-cache` with `next: { revalidate, tags }`.
+```ts
+const post = await publicFetch<Post>(`/posts/${id}`, { revalidate: 300, tags: [`post:${id}`] });
+```
+
+**`apiFetch<T>(path, { method?, json?, body?, headers?, signal? })`** (`client.ts`, Client Components): same origin `/api<path>`. On `401 TOKEN_EXPIRED` or `401 NOT_AUTHENTICATED` it calls `POST /api/auth/refresh` once (shared by concurrent calls) and retries once. The browser removes the access cookie after 15 minutes, so a still-live refresh session normally sees `NOT_AUTHENTICATED`, not `TOKEN_EXPIRED` (auth.md §2/§5). Only a refresh **401** throws `SESSION_EXPIRED`; other HTTP failures preserve the refresh response's `ApiError`, and network/timeout failures throw `NETWORK_ERROR`. No retry of the original request follows a failed refresh, but a later action may refresh again. Other API errors (including `SESSION_EXPIRED`, invalid login credentials and role failures) do not trigger refresh. One-shot stream bodies are not retried. A `FormData` body gets no content-type (the browser sets the boundary). It never redirects (FE-66 turns `SESSION_EXPIRED` into "go to login").
+```ts
+await apiFetch(`/posts/${id}/like`, { method: 'POST' }); router.refresh();
+```
+
+**`withQuery(path, params)`** (`query.ts`): skips `undefined`/`null`/`''`, repeats keys for arrays, appends to an existing `?`.
+```ts
+withQuery('/flights/search', { from: 'CAI', to: 'DXB', page: 2, cabin: undefined }); // '/flights/search?from=CAI&to=DXB&page=2'
+```
+
+In Server Components: a 404 `ApiError` means `notFound()`; anything else bubbles to `error.tsx`. Sessions are handled by `requireUser`/`requireRole` (frontend.md §5).
 
 ## 6. Uploaded images
 

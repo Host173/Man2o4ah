@@ -2494,3 +2494,29 @@ All affected-owner agreements and Kareem's same-PR model exception are confirmed
 How the output was used:
 Recorded requester-relayed affected-owner agreements and Kareem's same-PR model exception in docs/DECISIONS.md, docs/database/data-model.md, references/modules.md and PR #334.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-81
+
+Prompt:
+fix 336 and the bugs mentioned in the comments if it is real
+
+How the output was used:
+Added failing browser refresh regressions in c02bb0a, repaired frontend/src/lib/api/client.ts, aligned auth/frontend/API documentation and integrated current develop API codes and generated types for PR #336.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-81
+
+Prompt:
+Kareem agrees; fix and record his agreement
+
+How the output was used:
+Recorded Pierre's requester-relayed Kareem agreement dated 2026-12-02 in docs/DECISIONS.md §17 for the two shared frontend refresh repairs; no backend authentication changes or GitHub review approval.
+================================================

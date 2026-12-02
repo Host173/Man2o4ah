@@ -22,35 +22,39 @@ How frontend code connects to the backend is in `api-contract.md`; read it too. 
 
 The app already exists (`frontend/`, created without Tailwind). Libraries are added by the tickets that need them: `react-hook-form zod @hookform/resolvers @stripe/stripe-js @stripe/react-stripe-js`, dev `openapi-typescript`.
 Run: `npm run dev` (:3000) · Build: `npm run build` · Lint: `npm run lint` (ESLint) · Format: `npm run format` · Typecheck: `npm run typecheck` (generates Next's route types first) · All CI checks: `npm run verify` · API types: `npm run api:types`.
-Leave `cacheComponents` **off** in `next.config.ts` (one consistent caching model for the team; §6 relies on it). `next.config.ts` holds the rewrites from api-contract.md §1.
+Cache Components are **off**: `next.config.ts` leaves `cacheComponents` unset (one consistent caching model for the team; §6 relies on route segment config). `next.config.ts` holds the rewrites from api-contract.md §1.
+`npm run api:types` regenerates `src/lib/api/schema.d.ts` from the committed `docs/api/openapi.json` (the backend does not need to run); `src/lib/api/schema.test.ts` fails when the committed file is stale.
 `next dev` writes a version-matched `AGENTS.md` section that points to the docs bundled in `node_modules/next/`. Prefer those docs over memory.
 
 ## 2. Route map
 
 ```
 src/
-  proxy.ts                         # §5 (Next 16 name; NOT middleware.ts)
+  proxy.ts                      # silent refresh, deny-by-default redirect, x-current-path
   app/
-    layout.tsx  page.tsx (home: flight + hotel search)  not-found.tsx  error.tsx  global-error.tsx
-    (auth)/login  (auth)/register  (auth)/change-password
-    flights/page.tsx (results)  flights/[id]/page.tsx
-    hotels/page.tsx (results)   hotels/[id]/page.tsx (details + free rooms for dates)
-    book/flight/page.tsx (passengers → summary)   book/flight/[bookingId]/pay/page.tsx
-    book/hotel/page.tsx (guests → summary)        book/hotel/[reservationId]/pay/page.tsx
-    bookings/page.tsx (Upcoming/Past/Cancelled)   bookings/flights/[id]   bookings/hotels/[id]
-    account/page.tsx (profile, currency, password, deactivate)   notifications/page.tsx
-    itineraries/page.tsx (mine)  itineraries/new  itineraries/[id] (private view)  itineraries/[id]/edit
-    explore/page.tsx (public itinerary search)  explore/[id]/page.tsx (public itinerary)
-    blog/page.tsx (list + search)  blog/[id]/page.tsx  blog/tags/[tag]  blog/mine  blog/new  blog/[id]/edit
+    layout.tsx  page.tsx (home)  not-found.tsx  error.tsx  global-error.tsx
+    (auth)/login  (auth)/register  (auth)/change-password  (auth)/forgot-password  (auth)/reset-password
+    legal/  no-access/
+    flights/page.tsx  flights/[id]/page.tsx
+    hotels/page.tsx   hotels/[id]/page.tsx
+    book/flight/page.tsx  book/flight/[id]/pay  book/flight/[id]/confirmed
+    book/hotel/page.tsx   book/hotel/[id]/pay   book/hotel/[id]/confirmed
+    bookings/page.tsx  bookings/flights/[id]  bookings/hotels/[id]
+    account/  notifications/
+    itineraries/page.tsx  itineraries/[id]/page.tsx
+    explore/page.tsx  explore/[id]/page.tsx
+    blog/page.tsx  blog/[id]/page.tsx  blog/[id]/edit  blog/new  blog/mine
     authors/[id]/page.tsx
-    moderator/airline/...  (profile, policies, flights, flights/[id] cabins + bookings + CSV)
-    moderator/hotel/...    (profile, policies, rooms, rooms/[id] availability + blocks, reservations)
-    admin/...              (accounts, moderators/new, providers, bookings, reports, audit-logs)
-  components/ui/                   # primitives defined by DESIGN.md
-  components/<feature>/            # flight-card.tsx, booking-countdown.tsx, ...
-  lib/api/ server.ts client.ts errors.ts schema.d.ts (generated)
-  lib/auth.ts                      # getCurrentUser, requireUser, requireRole
-  lib/format.ts                    # money (minor units → display), dates in a time zone
+    moderator/airline/layout.tsx (role backstop)  page.tsx  profile/  policies/  flights/  flights/new  flights/[id]
+    moderator/hotel/layout.tsx (role backstop)    page.tsx  profile/  policies/  rooms/  rooms/[id]  calendar/  reservations/
+    admin/layout.tsx (role backstop)  page.tsx  accounts/  accounts/new-moderator  providers/  providers/new  bookings/  reports/  audit-logs/
+    dev/components/             # FE-52, off in production builds
+  components/ui/                # DESIGN.md primitives (FE-52)
+  components/<feature>/
+  lib/routes.ts                 # roles, landing pages, safeNext, public routes
+  lib/auth.ts                   # getCurrentUser, requireUser, requireRole (server only)
+  lib/api/ server.ts client.ts errors.ts query.ts types.ts schema.d.ts (generated)
+  lib/format.ts                 # FE-64
 ```
 Files are kebab-case; components are PascalCase exports. Route folders use URL words, not requirement IDs.
 
@@ -72,59 +76,20 @@ Files are kebab-case; components are PascalCase exports. Route folders use URL w
 
 ## 5. Auth in the frontend
 
-`src/proxy.ts`: optimistic redirect and silent refresh. No database, no role decisions.
-```ts
-import { NextRequest, NextResponse } from 'next/server';
-const PROTECTED = ['/bookings', '/book', '/account', '/notifications', '/itineraries', '/blog/new', '/blog/mine', '/moderator', '/admin', '/change-password'];
+Built in FE-81. The frontend only avoids rendering pages the user can't use; the backend checks every request.
 
-export async function proxy(req: NextRequest) {
-  let clearCookies: string[] = [];
-  if (!req.cookies.has('access_token') && req.cookies.has('refresh_token')) {
-    const r = await fetch(`${process.env.BACKEND_URL}/api/auth/refresh`, {
-      method: 'POST', headers: { cookie: req.headers.get('cookie') ?? '' } }).catch(() => null);
-    const set = r?.headers.getSetCookie() ?? [];
-    if (r?.ok) {
-      const jar = new Map(req.cookies.getAll().map((c) => [c.name, c.value]));
-      for (const c of set) { const pair = c.split(';')[0]; const i = pair.indexOf('='); jar.set(pair.slice(0, i), pair.slice(i + 1)); }
-      const headers = new Headers(req.headers);
-      headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
-      const res = NextResponse.next({ request: { headers } });   // this render sees the new cookie
-      set.forEach((c) => res.headers.append('set-cookie', c));    // the browser stores it
-      return res;
-    }
-    clearCookies = set;   // dead session: the backend's cookie-clearing headers, passed on to the browser
-  }
-  const { pathname, search } = req.nextUrl;
-  const isProtected = PROTECTED.some((p) => pathname === p || pathname.startsWith(p + '/'));
-  let res = NextResponse.next();
-  if (isProtected && !req.cookies.has('access_token')) {
-    const url = new URL('/login', req.url);
-    url.searchParams.set('next', pathname + search);
-    res = NextResponse.redirect(url);
-  }
-  clearCookies.forEach((c) => res.headers.append('set-cookie', c));
-  return res;
-}
-export const config = { matcher: ['/((?!api|uploads|_next/static|_next/image|favicon.ico|.*\\..*).*)'] };
-```
-`src/lib/auth.ts`:
-```ts
-import 'server-only';
-export const getCurrentUser = cache(async (): Promise<Me | null> => {
-  try { return await serverFetch<Me>('/auth/me'); }
-  catch (e) { if (e instanceof ApiError && e.statusCode === 401) return null; throw e; }
-});
-export async function requireRole(...roles: Role[]) {
-  const me = await getCurrentUser();
-  if (!me) redirect('/login');
-  if (me.mustChangePassword) redirect('/change-password');
-  if (roles.length && !roles.includes(me.role)) notFound();
-  return me;
-}
-```
-Call `requireRole(...)` at the top of **every** protected `page.tsx`, not only in a layout (layouts don't re-run on navigation). The backend still enforces everything; this only avoids rendering pages the user can't use.
-Login and logout forms are Client Components calling `apiFetch('/auth/login', …)`. Then `router.replace(next ?? landingFor(me.role))` and `router.refresh()`.
-Hide actions the user can't do (moderator buttons, owner-only edit) based on `me`; the backend still blocks them.
+- **Deny by default.** `src/lib/routes.ts` lists the *public* pages (`PUBLIC_ROUTES`, `isPublicPath`); every other path needs a session. A new public page is added to that list on purpose. `/blog/new`, `/blog/mine` and `/blog/<id>/edit` are protected.
+- **`src/proxy.ts`** (no JWT decoding, no role decisions, no database):
+  - always forwards `x-current-path: <path><search>` to the app (overwriting any client value);
+  - **silent refresh**: no `access_token` but a `refresh_token` → `POST /api/auth/refresh` (5 s timeout). 2xx → the new cookies go to the browser *and* into this render's `cookie` header. 401 → the backend's clearing `Set-Cookie` headers are passed on and the request continues as a guest with `reason=expired`. Network error/other status → cookies kept, guest for this request;
+  - a guest on a non-public path gets a 307 to `/login?next=<path>&reason=…`.
+- **`src/lib/auth.ts`** (server only): `getCurrentUser()` (`/auth/me`, React `cache`; 401 → `null`, other errors rethrow), `requireUser({ allowPasswordChange? })` and `requireRole(...roles)`. They redirect to `/login?next=<x-current-path>&reason=expired` (no user), `/change-password` (`mustChangePassword`), `/no-access` (wrong role, FE-50). `next` always goes through `safeNext` (same-site relative paths only, never an auth page).
+- **Browser actions on an already-open page:** `/api` bypasses the page proxy. `apiFetch` refreshes once on `401 NOT_AUTHENTICATED` (the access cookie expired) or `401 TOKEN_EXPIRED`, sharing concurrent refreshes and retrying the action at most once. Only refresh 401 means an expired session; server/network failures remain retryable errors without a client redirect (api-contract.md §5).
+- **Call `requireUser()` or `requireRole(...)` at the top of every protected `page.tsx`.** Layouts don't re-run on client navigation. `src/app/page-guards.test.ts` fails the build's tests for a protected page without one.
+- **Role backstops:** `app/admin/layout.tsx`, `app/moderator/airline/layout.tsx`, `app/moderator/hotel/layout.tsx` call `requireRole('<role>')`, so a wrongly-roled user bounces even if a page forgets its check.
+- **No current user in the root layout** (or any layout above public pages): reading cookies or calling `getCurrentUser()` there makes every page dynamic and breaks the ISR pages (blog post, author, public itinerary). The header's user menu (FE-61) loads the user itself; Client Components get the user as props.
+- Login and logout forms are Client Components calling `apiFetch('/auth/login', …)`, then `router.replace(safeNext(next) ?? landingFor(me.role))` and `router.refresh()` (FE-11, FE-61).
+- Hide actions the user can't do (moderator buttons, owner-only edit) based on `me`; the backend still blocks them.
 
 ## 6. Rendering strategy per page (project PDF §9)
 

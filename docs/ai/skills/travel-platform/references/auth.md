@@ -74,7 +74,7 @@ export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionConte
 `JwtAuthGuard.canActivate`:
 1. If `reflector.getAllAndOverride(IS_PUBLIC, [handler, class])` is true, try to attach the user if a valid cookie exists (so public pages can personalize), and always return true.
 2. Read `req.cookies.access_token`. If it's missing, return `401 NOT_AUTHENTICATED`.
-3. `jwtService.verifyAsync`. On failure, return `401 TOKEN_EXPIRED`; the frontend then calls refresh.
+3. `jwtService.verifyAsync`. On failure, return `401 TOKEN_EXPIRED`. The browser API client refreshes once for this or the missing-cookie `401 NOT_AUTHENTICATED` in step 2; the access cookie expires with the JWT, while the refresh session may still be live (api-contract.md §5).
 4. Load the session by `sid` (lean). If it's missing, either expiry has passed, or the absolute deadline is absent, return `401 SESSION_EXPIRED`. Slide the activity time, capped at the absolute deadline.
 5. Enforce the `mustChangePassword` allow-list, then set `req.user = { id: sub, role, providerId, sid }`.
 
@@ -90,9 +90,10 @@ Ownership is checked in **services**, after loading the resource:
 
 ## 7. Frontend side (details in frontend.md and api-contract.md)
 
+- Implemented in `frontend/src/proxy.ts`, `frontend/src/lib/auth.ts` and `frontend/src/lib/routes.ts` (FE-81).
 - Never read tokens in JS. Login and logout run in the **browser** through the `/api` rewrite so the `Set-Cookie` headers land on the frontend origin.
-- Current user: Server Components call `getCurrentUser()` (server fetch of `/api/auth/me`, cached per request with React `cache`). Client Components receive the user as props or through a context filled by the root layout.
-- `proxy.ts` performs optimistic redirects only (no cookie means redirect to `/login?next=…`) and silently refreshes expired access tokens (frontend.md §5). Real checks stay in the backend.
+- Current user: Server Components call `getCurrentUser()` (server fetch of `/api/auth/me`, cached per request with React `cache`). Client Components receive the user as props; the root layout never loads the user (it would make every page dynamic, frontend.md §5).
+- `proxy.ts` performs optimistic redirects only (deny by default: no session on a non-public page means redirect to `/login?next=…`) and silently refreshes expired access tokens (frontend.md §5). Real checks stay in the backend.
 - Role landing pages after login: `user` → `/`, `admin` → `/admin`, `airline_moderator` → `/moderator/airline`, `hotel_moderator` → `/moderator/hotel`. If `mustChangePassword` is set, go to `/change-password` first.
 - ACC-10: restricted actions send guests to `/login?next=<current path>`. After login, redirect to `next` only if it starts with `/` and not `//`.
 

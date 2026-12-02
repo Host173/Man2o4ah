@@ -12,6 +12,32 @@ const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/lib/api/client', () => ({ apiFetch: vi.fn() }));
 
+/**
+ * Node 25+ has its own `localStorage` global, which hides jsdom's and is undefined without
+ * `--localstorage-file`. Each test gets a fresh in-memory Storage so it doesn't depend on Node.
+ */
+class MemoryStorage implements Storage {
+  private items = new Map<string, string>();
+  get length() {
+    return this.items.size;
+  }
+  clear() {
+    this.items.clear();
+  }
+  getItem(key: string) {
+    return this.items.get(key) ?? null;
+  }
+  key(index: number) {
+    return [...this.items.keys()][index] ?? null;
+  }
+  removeItem(key: string) {
+    this.items.delete(key);
+  }
+  setItem(key: string, value: string) {
+    this.items.set(key, String(value));
+  }
+}
+
 const AIRPORTS: Record<string, string> = {
   CAI: 'Cairo International Airport',
   DXB: 'Dubai International Airport',
@@ -19,7 +45,11 @@ const AIRPORTS: Record<string, string> = {
 
 beforeEach(() => {
   push.mockReset();
-  window.localStorage.clear();
+  Object.defineProperty(window, 'localStorage', {
+    value: new MemoryStorage(),
+    configurable: true,
+    writable: true,
+  });
   vi.mocked(apiFetch).mockImplementation(async (path: string) => {
     const q = new URLSearchParams(path.split('?')[1]).get('q') ?? '';
     const items = Object.entries(AIRPORTS)

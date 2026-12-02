@@ -82,6 +82,10 @@ jobs:
         run: npm run test:e2e
       - name: Build
         run: npm run build
+      - name: Build backend deployment image
+        run: docker build --tag man2o4ah-backend:ci .
+      - name: Smoke-test backend PDF runtime
+        run: bash ../.github/scripts/check-backend-image.sh man2o4ah-backend:ci
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Upload coverage
@@ -134,6 +138,15 @@ jobs:
         run: npm run check:isr
       - name: Browser pages and journeys
         run: npm run test:e2e
+      - name: Build standalone deployment runtime
+        env:
+          NEXT_OUTPUT_STANDALONE: '1'
+          ENABLE_COMPONENT_PREVIEW: '0'
+        run: npm run build
+      - name: Check standalone deployment output
+        run: |
+          test -f .next/standalone/server.js
+          test -d .next/static
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Upload browser failure report
@@ -169,3 +182,13 @@ jobs:
             esac
           done
           exit "$fail"
+
+  deploy:
+    name: Deploy to Azure
+    needs: ci-ok
+    if: github.event_name == 'push' && contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref)
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cd.yml
+    secrets: inherit

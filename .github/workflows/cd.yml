@@ -2,19 +2,35 @@ name: Azure CD
 
 on:
   workflow_call:
+    inputs:
+      manual_development:
+        description: Allow a CI-checked branch override from the trusted develop dispatch workflow
+        type: boolean
+        default: false
+      source_sha:
+        description: Full commit SHA that passed the selected branch CI
+        type: string
+        default: ''
+      source_branch:
+        description: Existing repository branch used by the manual development deployment
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: azure-${{ github.ref_name }}
+  group: azure-${{ github.ref_name == 'main' && 'production' || 'development' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     if: >-
-      github.event_name == 'push' &&
-      contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref)
+      (github.event_name == 'push' &&
+       contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref) &&
+       !inputs.manual_development && inputs.source_sha == '' && inputs.source_branch == '') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' &&
+       inputs.manual_development && inputs.source_sha != '' && inputs.source_branch != '')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
@@ -33,12 +49,12 @@ jobs:
       AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP: ${{ vars.AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP }}
       BACKEND_URL: ${{ vars.BACKEND_URL }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
-      DEPLOY_SHA: ${{ github.sha }}
+      DEPLOY_SHA: ${{ inputs.manual_development && inputs.source_sha || github.sha }}
 
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.DEPLOY_SHA }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -98,7 +114,7 @@ jobs:
       - name: Save frontend deployment package
         uses: actions/upload-artifact@v7
         with:
-          name: frontend-${{ github.ref_name }}-${{ github.sha }}
+          name: frontend-${{ github.ref_name }}-${{ env.DEPLOY_SHA }}
           path: ${{ runner.temp }}/frontend.zip
           retention-days: 7
           overwrite: true
@@ -106,15 +122,19 @@ jobs:
         id: revision
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOY_BRANCH: ${{ github.ref_name }}
+          DEPLOY_BRANCH: ${{ inputs.manual_development && inputs.source_branch || github.ref_name }}
         run: |
-          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEPLOY_BRANCH" --jq .object.sha)"
+          encoded_branch="$(node -p 'encodeURIComponent(process.env.DEPLOY_BRANCH)')"
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$encoded_branch" --jq .object.sha)"
           if [[ "$head" == "$DEPLOY_SHA" ]]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Skipping superseded release $DEPLOY_SHA; $DEPLOY_BRANCH is now $head"
             echo "current=false" >> "$GITHUB_OUTPUT"
           fi
+          printf '## Azure deployment source\n\nBranch: `%s`\n\nCommit: `%s`\n\nCurrent: `%s`\n' \
+            "$DEPLOY_BRANCH" "$DEPLOY_SHA" "$([[ "$head" == "$DEPLOY_SHA" ]] && echo true || echo false)" \
+            >> "$GITHUB_STEP_SUMMARY"
       - name: Sign in to Azure
         if: steps.revision.outputs.current == 'true'
         uses: azure/login@v2

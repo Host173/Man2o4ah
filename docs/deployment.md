@@ -4,6 +4,7 @@
 
 - `develop` deploys the GitHub `development` environment.
 - `main` deploys `production`.
+- A separate **Deploy branch to development** manual workflow can temporarily replace both existing development apps with one selected repository branch. Production has no manual branch override.
 - Each environment has its own Linux backend App Service, Node.js 26 frontend App Service, deployment identity and Azure Container Registry (ACR). Use separate App Service plans to isolate compute.
 - The backend image includes Chromium, its Linux dependencies and the bundled PDF fonts. A plain Node.js ZIP does not provision this runtime.
 - The frontend is a standalone Next.js build with `public` and `.next/static` included. `NEXT_OUTPUT_STANDALONE=1` enables this build only; local development and the isolated browser suite retain their existing behavior.
@@ -74,9 +75,9 @@ Application database/JWT/Stripe secrets are not needed by GitHub builds. Registr
 ## Pipeline and verification
 
 1. Existing CI runs formatting, lint, type checks, tests, coverage, browser journeys and audits. It also builds the backend image, imports its compiled application with fixture configuration (without bootstrapping Nest or connecting a database), and verifies Chromium can print a PDF with the bundled font module available. The frontend job checks standalone output after its isolated browser tests.
-2. CI calls the reusable `Azure CD` workflow only after its `ci-ok` gate succeeds on a **push** to `develop` or `main`. PR CI runs cannot deploy. There is no manual trigger that bypasses CI. Keeping the caller's push ref also preserves the main-only production environment restriction; `workflow_run` would instead use the repository's default-branch ref.
+2. Automatic CI calls the reusable `Azure CD` workflow only after its `ci-ok` gate succeeds on a **push** to `develop` or `main`. The separate manual development workflow resolves a selected branch to a full SHA, reuses both app CI jobs at that SHA, and calls CD only after those checks succeed. PR CI and ordinary manual CI runs cannot deploy. Keeping the workflow ref on `develop` for manual releases preserves the existing environment restriction; `workflow_run` would instead use the repository's default-branch ref.
 3. CD checks out the exact successful CI commit, builds and smoke-tests the backend image, and builds the frontend with its environment's real `BACKEND_URL`. It does not deploy `build:e2e` output, whose rewrites intentionally point at the local isolated test backend.
-4. Before authenticating to Azure, it checks that the commit is still the target branch head. Superseded releases are logged and skipped rather than rolling an environment back to stale code. Deployments to the same environment are serialized.
+4. Before authenticating to Azure, it checks that the commit is still the source branch head, including the selected branch for a manual release. Superseded releases are logged and skipped rather than deploying a revision that moved during CI. Manual and automatic development releases share the same destination-environment concurrency group; production has a separate group. GitHub keeps at most one running and one pending release per group, replaces older pending releases and does not guarantee queue order.
 5. The backend image is pushed with the commit tag, then Docker Buildx inspects that exact remote tag to resolve its immutable digest. The deployed reference always includes the ACR login server and repository (`REGISTRY/man2o4ah-backend@sha256:...`); local Docker `RepoDigests` can contain an unqualified build name and must not be used as the deployment reference. An empty, malformed or failed digest lookup stops deployment. CI regression-tests this publication step without contacting Azure. The frontend ZIP is retained as a workflow artifact for seven days.
 6. Smoke checks retry startup and require both direct and frontend-proxied `/api/health` responses to contain `status: "ok"` and `database: "up"`. The frontend root must also return a successful HTTP response.
 
@@ -88,6 +89,7 @@ frontend: npm run verify
 repository root: docker build --tag man2o4ah-backend:check backend
 repository root, Bash: bash .github/scripts/check-backend-image.sh man2o4ah-backend:check
 repository root, Bash: bash .github/scripts/test-backend-image-reference.sh
+repository root: node --test .github/scripts/test-deployment-workflows.cjs
 ```
 
 Docker must be running in Linux-container mode. The container smoke check does not connect to Atlas or write application data.
@@ -98,7 +100,28 @@ If an automatic PR run is missing, a maintainer can explicitly run the existing 
 gh workflow run ci.yml --ref YOUR_BRANCH
 ```
 
-Manual CI runs always check both apps, regardless of changed paths. They cannot deploy: the deployment job accepts only pushes to `develop` or `main`. Inspect the resulting run before treating the required `ci-ok` check as satisfied; a successful dispatch request alone does not mean tests passed.
+Manual **CI** runs always check both apps, regardless of changed paths. They remain checks-only; use the separate workflow below to explicitly request a development deployment. Inspect the resulting run before treating the required `ci-ok` check as satisfied; a successful dispatch request alone does not mean tests passed.
+
+### Temporarily deploy a branch to shared development
+
+This becomes available after the workflow is merged into `develop`. No additional Azure apps, database, GitHub environment or branch-policy changes are needed.
+
+1. Coordinate with the team: this overwrites the two shared development apps at their existing URLs. It uses their existing database, uploads and scheduled jobs, not an isolated preview. Do not select branches with incompatible data changes.
+2. Use only a trusted branch in this repository, updated with the current `develop` deployment files. Forks, tags and raw commit SHAs are not accepted as source selectors. Source-controlled build scripts run with development deployment permissions; selecting a branch is an explicit decision to trust its code.
+3. Open GitHub **Actions > Deploy branch to development > Run workflow**.
+4. Leave **Use workflow from** set to **develop**. Other workflow refs fail before source resolution or cloud access; production remains restricted to successful `main` push CI.
+5. In the **branch** input, type the exact branch name, for example `feature/FE-11-login`, then select **Run workflow**. Do not change **Use workflow from** to that feature branch.
+6. Follow the run. Its summary records the resolved source branch and full SHA; both apps run their full CI checks at that SHA before CD builds and deploys the same commit. The workflow definitions come from the trusted `develop` workflow revision, not the selected branch. The GitHub environment deployment ref therefore identifies the workflow revision; use the run summary for the application source SHA.
+7. If the branch moves while checks/builds run, the release is explicitly skipped before Azure login. Run the workflow again to check and deploy the new head.
+8. Restore normal development by running the same workflow with **branch = develop**. A later successful automatic `develop` push deployment also replaces the temporary version. Simultaneous requests are serialized, not an indefinite preview reservation.
+
+The equivalent CLI request is:
+
+```text
+gh workflow run deploy-development.yml --ref develop -f branch=feature/FE-11-login
+```
+
+Changing the input does not merge the selected branch, alter `develop`, deploy production or isolate application data. No manual deployment can bypass the reused CI checks. A successful dispatch request is not a successful deployment; inspect the CI, deployment and smoke-check results.
 
 Before calling the first cloud release ready, also test login/refresh, an actual flight-ticket or itinerary PDF, the required booking/payment workflows in test mode, and an uploaded image across both a backend restart and a redeployment. Health checks alone do not prove these workflows or upload persistence.
 

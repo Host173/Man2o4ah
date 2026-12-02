@@ -2637,3 +2637,1122 @@ make a pr
 How the output was used:
 Prepared DESIGN.md and ai-prompts/pierre.txt for a PR to develop.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+i have a question. does when my team use their agents to implent the frontend ticket does the agent automaticlly will use the componenets . does this part is handled .i am asking only
+
+How the output was used:
+Answer only, no files changed
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+does the design .md is ready and the fe 52 and fe 81 follow it
+
+How the output was used:
+Answer only, no files changed
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+so what is the problems
+
+How the output was used:
+Answer only, no files changed
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+so can you fix them
+
+How the output was used:
+Requested owner agreement, Stepper design approval and the missing companion-document source before implementation.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+owner_approval=true, stepper_design=Approve this proposal, companion_documents=I will provide the existing files or links first
+
+How the output was used:
+Recorded requester-relayed Kareem approval for the shared FE-52 work and approval of the proposed Stepper design; waiting for the existing flow documents or links before implementation as requested.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-52
+
+Prompt:
+[Frontend-Pages-and-Flows.pdf](file:///c%3A/Users/t-pnassef/Downloads/Frontend-Pages-and-Flows.pdf) [Frontend-Diagrams.pdf](file:///c%3A/Users/t-pnassef/Downloads/Frontend-Diagrams.pdf) 
+[Attached: Frontend-Pages-and-Flows.pdf]
+Frontend pages and flows
+Man2o4ah · Milestone 2 · draft for the team leader's approval · 24 Nov 2026 · v2
+How this list was made. First, every mandatory requirement in the course workbook and the M2 section of the project description (public and logged-in pages,
+register/login/profile, search and booking, payment and cancellation, itinerary editing, budgeting and sharing, blog and community, moderator dashboards, admin interfaces,
+loading/error/confirmation states). Second, what a traveller, a moderator and an admin need that the description doesn't spell out. Each page passed one test: would a real user
+miss it, and can't it live inside another page without making that page worse? Things that appear on many pages (the search bar, the header, notifications, image upload…) are
+features, not pages, and get their own tickets (section 3.
+FLT17 = required by the workbook or the description · Ours = our addition, with the reason. Rendering: SSR = built on every request · ISR = built once, refreshed in the background
+· Static = built at deploy · + client = interactive parts run in the browser.
+1. Pages 52 pages · URLs use the search parameters each page needs to be opened directly
+Public (anyone)
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P01 Home / Anyone ACC04 user landing page;
+description: public pages.
+Ours: one place to start any
+trip.
+Trip search bar (flights / hotels tabs) · "Your next trip"
+card for logged-in users (next booking or last edited
+itinerary) · popular destinations (cities with attractions →
+hotel results) · public itineraries · latest blog posts
+ISR  client
+P02 Flight results /flights?from&to&depart&return
+&adults&children&infants&cabin
+&minPrice&maxPrice&sort&page&o
+utbound
+Anyone FLT11, FLT12, FLT15, GEN
+05, GEN06
+Edit-search bar · price filter (min ≤ max) · sort by price,
+duration, departure · results with airline, local times,
+duration, cheapest cabin · round trip in two steps on the
+same page: pick the outbound (flight + cabin), then the
+return (outbound=<flight>:<cabin> keeps the first
+choice pinned on top) · "No flights found" with
+suggestions
+SSR
+P03 Flight details /flights/[id]?adults&children&
+infants&return…
+Anyone FLT17, GEN06 Airline, flight number, airports, local times, duration ·
+each cabin with price, seats left, baggage allowance ·
+the airline's cancellation and baggage policy · "Select
+this cabin" (continues the round-trip step or opens the
+booking)
+SSR
+P04 Hotel results /hotels?destination&checkIn&ch
+eckOut&guests&rooms&minPrice&m
+axPrice&minRating&sort&page&it
+inerary
+Anyone HTL11, HTL12, GEN05 Edit-search bar · price-per-night and minimum-rating
+filters · sort by price or rating · hotel cards (photo, stars,
+rating, cheapest room, total for the stay) · empty state
+SSR
+Man2o4ah · frontend pages and flows · 1/10
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P05 Hotel details /hotels/[id]?checkIn&checkOut&
+guests&rooms
+Anyone HTL02, HTL15, HTL24,
+HTL09, HTL10
+Photos gallery, address, stars, amenities, description ·
+check-in/out times · cancellation policy · free rooms for
+the dates (type, beds, max guests, price per night, stay
+total) with multi-select → "Reserve" · without dates:
+"Choose dates to see rooms" · rating summary and
+reviews (newest first, paged, report)
+SSR
+P06 Public itineraries /explore?q&country&city&minDay
+s&maxDays&page
+Anyone ITN21 Keyword search (title, country, city) · country/city and
+duration filters · itinerary cards (title, author, countries,
+days, cover)
+SSR
+P07 Public itinerary /explore/[id] Anyone ITN21, ITN20, GEN09 Read-only days grouped by city, activities with images,
+budget summary · author link · "Clone to my itineraries"
+(login and return) · report
+ISR  client
+P08 Blog /blog?q&tag&page Anyone BLG02, BLG08, BLG09,
+GEN05
+Search (title, tags, author) ordered by likes + comments ·
+clickable tags filter the list · post cards (title, author,
+date, excerpt, likes, comments) · "Write a post"
+SSR
+P09 Post /blog/[id] Anyone BLG02, BLG05, BLG06,
+BLG07, GEN09
+Title, author, date, body, images, tags · like / unlike with
+count · comments in order, add / edit / delete own ·
+report post or comment · author's edit/delete buttons
+ISR  client
+P10 Author profile /authors/[id] Anyone BLG12 Name, join date · published posts · public itineraries ISR
+Sign in and account
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P11 Log in /login?next&reason Guests ACC04, ACC05, ACC10 Email, password · generic error, "account suspended",
+lockout message · next returns to the interrupted action
+· reason shows "Your session expired" or "Log in to
+book" · link to register
+Static +
+client
+P12 Create account /register?next Guests ACC01 Name, email, password with live rule hints · terms-and-
+privacy checkbox linking to P49 · inline errors · goes to
+log in (decided: no auto-login), keeping next
+Static +
+client
+P13 Set a new password /change-password Logged in ACC07a, ACC13 forced
+change after a temporary
+password
+Shown before anything else when the account must
+change its password (no menu, only log out) · current
+(temporary) and new password with rules
+SSR 
+client
+Man2o4ah · frontend pages and flows · 2/10
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P14 Account settings /account?section Logged in ACC09, ACC08, ACC12,
+ACC06
+Profile (name, phone) · preferred currency · change
+password · link to my public author page · log out of this
+device · deactivate account (blocked with a clear reason
+while upcoming confirmed bookings exist)
+SSR 
+client
+P15 Notifications /notifications?page Logged in GEN01 All notifications newest first, unread highlighted · mark
+one / all as read · each opens its booking, refund or
+account page
+SSR
+Booking and trips (registered users)
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P16 Book a flight /book/flight?segments=<flight
+>:<cabin>[,…]&adults&children&
+infants
+User FLT19, FLT21, FLT12, ACC
+10
+3 steps with a stepper, data kept when going back:
+Passengers (name, date of birth checked against the
+type, passport/ID  Extra bags per passenger up to the
+airline's maximum, fee shown → Review (flights,
+passengers, bags, total) → "Continue to payment"
+places the 10-minute hold
+SSR 
+client
+P17 Book a hotel /book/hotel?hotelId&rooms=<i
+d,…>&checkIn&checkOut
+User HTL16, HTL09, HTL18,
+ACC10
+2 steps: Guests (adults and children with ages per room,
+max occupancy checked, at least one adult) → Review
+(rooms, nights, check-in/out times, total) → "Continue to
+payment" holds all rooms together
+SSR 
+client
+P18 Checkout /book/flight/[id]/pay · /book/
+hotel/[id]/pay
+Owner PAY01, PAY02 One page for both types · hold countdown · order
+summary · provider policies + acceptance checkbox
+(payment blocked until ticked) · Stripe payment form ·
+clear failure message and retry · when the hold expires:
+"Your hold expired" with "Search again"
+SSR 
+client
+P19 Booking confirmed /book/flight/[id]/confirmed ·
+/book/hotel/[id]/confirmed
+Owner FLT23, HTL17 require a
+confirmation page
+Waits for the webhook confirmation ("Confirming your
+payment…") · booking reference · what was booked ·
+download e-ticket (flights) · "View trip" · "Plan this trip"
+(opens or creates an itinerary)
+SSR 
+client
+P20 My bookings /bookings?tab=upcoming|past|ca
+ncelled&type&page
+User FLT25, HTL20 · Ours:
+flights and hotels in one list,
+the way travellers think of a
+trip
+Tabs Upcoming / Past / Cancelled · filter All / Flights /
+Hotels · cards with reference, route or hotel, dates,
+travellers, status · unpaid holds shown first with time left
+and "Continue payment" (new pending group)
+SSR
+Man2o4ah · frontend pages and flows · 3/10
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P21 Flight booking /bookings/flights/[id] Owner,
+admin
+(read-
+only)
+FLT25, FLT26, FLT23,
+PAY03, ACC11
+Status, reference, segments in local times, passengers,
+bags, price paid · e-ticket download · refund status ·
+"Cancel booking" → refund preview from the airline's
+tiers → confirm (blocked after departure) · pending:
+"Continue payment"
+SSR
+P22 Hotel reservation /bookings/hotels/[id] Owner,
+admin
+(read-
+only)
+HTL20, HTL21, HTL23,
+PAY03, ACC11
+Status, reference, hotel, rooms and guests, dates and
+times, price paid · refund status · cancel with refund
+preview (before check-in, whole reservation) · after the
+stay: rate 15 and review, edit or delete it · pending:
+"Continue payment"
+SSR
+Itineraries and my posts (registered users)
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P23 My itineraries /itineraries?page User ITN03, ITN01 Itineraries newest-updated first (title, countries, start
+date, days, visibility) · "New itinerary" opens a short
+dialog (title, countries, start date) and goes straight to
+the planner · delete with confirmation
+SSR
+P24 Itinerary planner /itineraries/[id]?day&view=pla
+n|budget
+Owner ITN01, 05, 07, 08, 09, 10,
+12, 14, 16, 18, 20, 25, 26 ·
+Ours: one page to view and
+edit (no separate "edit
+mode")
+Plan view: title, countries, start date editable in place ·
+days grouped by city with day count and subtotal, add /
+delete / drag to reorder (max 60 · selected day: city,
+notes, activities (time, cost, images), budget entries,
+transport costs · each city group: "Find hotels" / "Find
+flights" (opens P04 / P02 pre-filled) · Budget view: totals
+by category and by day in my currency with the rate
+date · visibility switch, "View public page", export PDF,
+delete
+SSR 
+client
+P25 My posts /blog/mine?status&page User BLG03 Drafts and published posts with status, date, likes,
+comments · edit, delete
+SSR
+P26 Post editor /blog/new · /blog/[id]/edit Author BLG01, BLG04, BLG08,
+BLG10
+Title, body, up to 5 tags, up to 5 images · Save draft /
+Publish · warns before leaving with unsaved changes
+SSR 
+client
+Man2o4ah · frontend pages and flows · 4/10
+Airline moderator (lands on P27
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P27 Airline dashboard /moderator/airline Airline
+mod
+ACC04 role home;
+description: moderator
+dashboards
+Next departures with seats sold / left per cabin · flights
+needing attention (low seats, departing today) · quick
+links: new flight, policies · warning when policies are still
+empty
+SSR
+P28 Airline profile /moderator/airline/profile Airline
+mod
+FLT01, GEN08 Name, code, logo (one image) SSR 
+client
+P29 Airline policies /moderator/airline/policies Airline
+mod
+FLT08, FLT09 Extra-bag price and maximum per passenger ·
+cancellation tiers editor (days before departure → refund
+% with a live example ("cancel 10 days before  50%")
+SSR 
+client
+P30 Flights /moderator/airline/flights?sta
+tus&from&to&page
+Airline
+mod
+FLT03, FLT30 Flights with status Scheduled / Cancelled / Departed),
+route, local times, seats sold · filters · "New flight"
+SSR
+P31 New flight /moderator/airline/flights/new Airline
+mod
+FLT03, FLT04, FLT02,
+GEN06
+Number, airports (from the list), departure and arrival in
+each airport's local time with the zone shown · cabins
+(each class once: seats, price, free bags, max kg) · all
+FLT03 checks inline
+SSR 
+client
+P32 Flight management /moderator/airline/flights/[i
+d]?tab=details|cabins|bookings
+Airline
+mod
+FLT05, FLT04, FLT06,
+FLT29 · Ours: everything
+about one flight in one place
+Details: edit times (airports locked once booked;
+passengers notified) · Cabins: prices and seats (not
+below booked + held) · Bookings: references,
+passengers, cabin, status, seats left, export CSV ·
+"Cancel flight" with a confirmation that states the 100%
+refunds
+SSR 
+client
+Hotel moderator (lands on P33
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P33 Hotel dashboard /moderator/hotel Hotel mod ACC04 role home;
+description: moderator
+dashboards
+Today's check-ins and check-outs · rooms free / booked
+/ blocked for the next 7 days · latest reservations · quick
+links · warning when policies or photos are missing
+SSR
+P34 Hotel profile /moderator/hotel/profile Hotel mod HTL01, GEN08 Name, address, city/country, description, stars,
+amenities · up to 5 photos
+SSR 
+client
+P35 Hotel policies /moderator/hotel/policies Hotel mod HTL09, HTL10 Check-in and check-out times · cancellation tiers editor
+with a live example
+SSR 
+client
+Man2o4ah · frontend pages and flows · 5/10
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P36 Rooms /moderator/hotel/rooms?status&
+page
+Hotel mod HTL03 Rooms with number, type, beds, max guests, price,
+active/inactive · "Add room" dialog (unique number)
+SSR
+P37 Room management /moderator/hotel/rooms/[id] Hotel mod HTL04, HTL05, HTL06 Edit beds, max guests, price · bookable date ranges (no
+overlaps) · blocked ranges · deactivate / delete (delete
+only if never reserved) · every refusal explains the
+reservation it conflicts with
+SSR 
+client
+P38 Room calendar /moderator/hotel/calendar?from
+&to
+Hotel mod HTL08 Grid of rooms × dates: Available, Booked (reference),
+Blocked · pick any range
+SSR
+P39 Reservations /moderator/hotel/reservations?
+status&from&to&page
+Hotel mod HTL22 Guest, rooms, dates, status, reference · filters SSR
+Admin (lands on P40
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P40 Admin overview /admin Admin ACC04 role home;
+description: administrator
+interfaces
+Open reports, accounts, bookings today, inactive
+providers (counts with links) · latest admin actions
+SSR
+P41 Accounts /admin/accounts?q&role&status&
+page
+Admin ACC14, ACC15, ACC16,
+ACC07a
+Search by name/email, filter role and status · suspend /
+reactivate users and moderators · reset password
+(shows the temporary password once) · "New
+moderator"
+SSR 
+client
+P42 New moderator /admin/accounts/new-moderator?
+type&providerId
+Admin ACC13 Name, email, role, the one airline or hotel it manages,
+temporary password · result screen with the details to
+hand over
+SSR 
+client
+P43 Providers /admin/providers?type&status&q
+&page
+Admin ACC15, FLT01, HTL01 Airlines and hotels with status and moderators ·
+deactivate / reactivate (states that listings disappear,
+bookings stay) · "New airline" / "New hotel" · "Add
+moderator" P42 pre-filled)
+SSR 
+client
+P44 New provider /admin/providers/new?type=airl
+ine|hotel
+Admin FLT01, HTL01 Airline: name, code · Hotel: name, address, city/country,
+stars · then offers "Add its moderator"
+SSR 
+client
+P45 All bookings /admin/bookings?type&status&fr
+om&to&page
+Admin ACC17 Read-only: reference, user, provider, dates, amount,
+status · filters · opens P21 / P22 read-only
+SSR
+P46 Reports /admin/reports?status&type&pag
+e
+Admin GEN10 Open reports with the content preview, reason, reporter ·
+dismiss / hide / delete · link to the content in place
+SSR 
+client
+Man2o4ah · frontend pages and flows · 6/10
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P47 Audit log /admin/audit-logs?action&from&
+to&page
+Admin GEN07 Who did what, to what, when · filter by action and days SSR
+System pages
+# PAGE URL WHO WHY IT EXISTS WHAT IS ON IT RENDER
+P48 Page not found any unknown URL Anyone GEN16 recovery options Plain message, search bar, link home Static
+P49 Terms and privacy /legal Anyone ACC01 asks for consent, so
+the text must exist
+Short terms and privacy text (what we store; card data
+never reaches us)
+Static
+P50 No access shown on a page another role o
+wns
+Logged in GEN16 · Ours: a moderator
+opening /bookings should
+know why, not see a blank
+page
+"This page is for travellers" + link to their home Static
+P51 Something went wrong any page that crashes Anyone GEN16 Message, "Try again" (re-renders the page), link home Client
+P52 Component preview /dev/components Team only
+(off in
+production)
+Ours: shows every
+component in every state, so
+people and agents build
+pages from the same pieces
+GEN17
+Each DESIGN.md component with its variants and
+states
+Static
+2. Logical flows each step names the page; the wiring tickets test these
+F1 · Guest books a flight (round trip)
+ Home P01  search bar: from, to, dates, travellers, cabin
+ Flight results P02 pick the outbound flight + cabin → the list switches to returns → pick
+the return (optional: open P03 for details)
+ "Continue" → not logged in  Log in P11 (or Create account P12  P11  back to Book
+a flight P16 with the same choices
+ P16 passengers → extra bags → review → "Continue to payment" (hold starts)
+ Checkout P18 accept the policies → pay  Booking confirmed P19 (reference, e-ticket)
+ Notification arrives  My bookings P20  Flight booking P21
+F7 · Discover and clone
+ Public itineraries P06  Public itinerary P07  author P10
+ "Clone" → (log in and return) → my copy opens in the planner P24, private, crediting
+the author
+F8 · Community
+ Blog P08 (search, tag)  Post P09  like, comment, report (log in and return)
+ "Write a post"  Post editor P26  draft or publish  My posts P25  Post P09
+F9 · Account
+ Header  Account settings P14 profile, currency (all prices switch), password,
+deactivate (or the reason it is blocked)
+ Header bell → latest notifications  Notifications P15
+Man2o4ah · frontend pages and flows · 7/10
+F2 · User books a hotel
+ Home P01 or Hotel results P04 (filters, sort)  Hotel details P05 with dates
+ Select one or more free rooms → "Reserve"  Book a hotel P17 guests per room →
+review
+ Checkout P18  Booking confirmed P19  My bookings P20
+F3 · Cancel and get refunded
+ My bookings P20  P21 / P22  "Cancel" → refund preview (tiers) → confirm
+ Status Cancelled, refund Pending → notification when Refunded or Failed → status
+shown on P21 / P22
+F4 · Leave a review after a stay
+ My bookings P20  Past  P22 Completed) → rate 15  review → shown on Hotel
+details P05; edit or delete later
+F5 · Unfinished payment
+ User leaves P18 during the hold → any page shows "Complete your payment  0612
+left"  P18 again; after expiry: "Your hold expired" → search again
+F6 · Plan a trip
+ My itineraries P23  "New itinerary" dialog  Itinerary planner P24
+ Add days (city), activities with images, budget entries, transport  Budget view in my
+currency
+ City group → "Find hotels"  Hotel results P04 pre-filled with the group's dates and a
+"Planning: <trip>" banner → book F2  back to P24
+ Same for flights from the first city P02
+ Switch to Public → appears in Public itineraries P06
+F10 · Airline moderator
+ First login with the temporary password  Set a new password P13  Airline
+dashboard P27
+ Airline profile P28 and policies P29 (dashboard warns until set)
+ Flights P30  New flight P31  Flight management P32 edit times, cabins, bookings 
+CSV, cancel flight
+F11 · Hotel moderator
+ P13 (first login)  Hotel dashboard P33  profile P34, policies P35
+ Rooms P36  add room  Room management P37 bookable ranges, blocks,
+deactivate
+ Room calendar P38 for any dates · Reservations P39
+F12 · Admin onboards a provider
+ Admin overview P40  Providers P43  New provider P44  "Add its moderator" 
+New moderator P42  hand over the temporary password
+F13 · Admin moderates
+ P40  Reports P46  dismiss / hide / delete; or hide/delete directly on P09, P05, P07
+ Accounts P41  suspend, reactivate, reset password · Providers P43  deactivate
+ Audit log P47 shows every action · All bookings P45 (read-only)
+F14 · Session
+ Idle 30 min (admin: 8 h maximum) → next action  Log in P11 "Your session expired" →
+back to the same page
+3. Features (shared by many pages, their own ticket type)
+# FEATURE WHAT IT DOES USED ON WHY
+X01 Header, menus and
+footer
+Logo · menu per role · search shortcut · currency picker for guests · notification bell · account menu
+with log out · mobile menu · footer with terms
+Every page GEN14, ACC06
+X02 Trip search bar Flights and hotels tabs · airport and city suggestions while typing (airport code, name, city, country) ·
+date-range picker (no past dates, return/check-out after start) · travellers picker (adults / children /
+infants with the FLT12 rules; rooms and guests for hotels) · recent searches in this browser ·
+compact "edit search" form on results pages
+P01, P02, P04,
+P24
+FLT11, FLT12, HTL11, FLT
+02 · Ours: suggestions and
+recent searches
+Man2o4ah · frontend pages and flows · 8/10
+# FEATURE WHAT IT DOES USED ON WHY
+X03 Notifications Unread-count hook (checks every 45 s) · bell menu with the latest 5 · mark read · each opens its
+page
+Header, P15 GEN01
+X04 Prices and times Every price in the user's chosen currency, converted with the daily rates TA decision), with the rate
+date where it matters · flight times in each airport's local time with the zone, durations, date formats
+All price and
+flight views
+GEN06, ITN18 · TA
+answer (multi-currency)
+X05 Images Uploader: drag and drop, previews, type/size/count checks before upload, progress, remove · gallery
+with full-screen view
+P05, P09, P24,
+P26, P28, P34
+GEN08 · your point 12
+X06 Access and session Pages per role · "log in and come back" for book, review, post, like, comment, report, clone · forced
+password change first · session-expired return · role landing after login
+Every protected
+page and
+action
+ACC10, ACC04, ACC
+07a, ACC06, ACC19
+X07 Report and moderate Report dialog with reason (once per item, then "Reported") · admin-only hide / delete on the content
+itself
+P05, P07, P09 GEN09, GEN10
+X08 Policies and refunds One way to show cancellation tiers, baggage rules and check-in/out times · "if you cancel today you
+get X" preview · refund status badge
+P03, P05, P18,
+P21, P22, P29,
+P35
+FLT17, HTL02, PAY02,
+PAY03
+X09 Hold timer and
+unfinished payment
+Countdown from the hold's end · banner on any page while the user has an unpaid hold P18, header,
+P20
+FLT22, HTL18, PAY01 ·
+Ours: the banner
+X10 Plan from an itinerary "Find hotels / flights" on a city group opens P04 / P02 pre-filled, with a "Planning: <trip>" banner
+and a way back
+P24, P02, P04 ITN25, ITN26
+The shared building blocks (buttons, form fields with errors, confirmation dialog, toasts, empty states, loading skeletons, pagination, tabs, stepper, tables, status badges) belong to the
+components ticket after DESIGN.md, not to this list: they cover GEN02, GEN03, GEN04, GEN05, GEN16, GEN17 on every page.
+4. Considered and left out
+NOT A PAGE WHY
+A "search page" Search is the X02 feature; results are P02, P04, P06, P08.
+"New itinerary" page Three fields: a dialog on P23 that opens the planner directly saves a step GEN15.
+Separate view and edit
+pages for an itinerary
+The owner edits in place on P24; others use P07. Two pages for one thing doubles the work for the user and the team.
+Separate booking
+summary page
+It is the last step of P16 / P17, so going back keeps every field GEN14.
+Man2o4ah · frontend pages and flows · 9/10
+NOT A PAGE WHY
+Tag page, budget page,
+"plan hotels" page
+A filter on P08, a view of P24, and P04 pre-filled X10.
+Moderator reservation
+detail, admin user detail,
+separate flight-bookings
+page
+No requirement needs more than the row or the tab already shows.
+About, FAQ, contact No user task depends on them; the policies users need are shown where they decide X08.
+Forgot password,
+favourites, analytics,
+review replies, seat
+selection, booking
+changes
+Bonus requirements ACC07, BON02, BON01, HTL26, FLT28, FLT27 add their pages only if we take the bonus.
+5. Found while doing this
+Two extra backend tickets (each assigned to the member who needs it on the frontend): (1) GET /api/admin/providers?type&status&q&page for P43 and the provider picker on P42;
+2 a pending group in GET /api/flight-bookings and GET /api/hotel-bookings (unpaid holds with their end time), for the X09 banner and "Continue payment" on P20. Today
+pending bookings are in no group.
+Passenger types FLT12 flights need adults, children and infants as separate counts everywhere (search, results, booking URL, not one "passengers" number.
+Multi-currency TA answer): X04 shows prices in the user's currency; checkout charges in it. The backend part of that decision isn't built yet; until it is, X04 shows USD.
+Routes follow our docs (auth.md, frontend.md): /moderator/airline, /moderator/hotel, /admin, /bookings, and payment under /book/…/pay, so every protected page sits
+under a few known prefixes.
+Route guard, deny by default: the proxy lists the public pages and protects everything else, instead of listing the protected ones. A page someone forgets to add is then protected,
+not open. Each role area (/admin, /moderator/airline, /moderator/hotel) is checked against the role. The backend still checks every request (role and ownership, other users'
+data answers 404, so the frontend guard is only for a clear user experience, never the real protection.
+Man2o4ah · frontend pages and flows · 10/10
+[Attached: Frontend-Diagrams.pdf]
+Frontend diagrams
+Man2o4ah · Milestone 2 · 24 Nov 2026 · companion to “Frontend pages and flowsˮ
+Sitemap: every page by role
+Indented pages are reached from the page above them. “→ˮ marks the main links to other areas. The line under each title is that role's menu.
+Public
+Header: logo · Flights · Hotels ·
+Explore · Blog · currency · Log in
+P01 Home
+ P02 P04 P06 P08
+/
+P02 Flight results
+/flights?from&to&depart&adult
+s…
+P03 Flight details
+ P16
+/flights/[id]
+P04 Hotel results
+/hotels?destination&checkIn…
+P05 Hotel details
+ P17
+/hotels/[id]
+P06 Public itineraries
+/explore
+P07 Public itinerary
+clone  P24
+/explore/[id]
+P08 Blog
+/blog?q&tag
+P09 Post
+ P10
+/blog/[id]
+P10 Author profile
+/authors/[id]
+Traveller
+Header adds: My bookings ·
+Itineraries · bell · account menu
+P16 Book a flight
+/book/flight?segments…
+P18 Pay
+/book/flight/[id]/pay
+P19 Booking confirmed
+ P20
+/book/flight/[id]/confi
+rmed
+P17 Book a hotel
+ P18  P19
+/book/hotel?hotelId&rooms…
+P20 My bookings
+/bookings?tab
+P21 Flight booking
+/bookings/flights/[id]
+P22 Hotel reservation
+/bookings/hotels/[id]
+P23 My itineraries
+/itineraries
+P24 Itinerary planner
+find  P02 P04
+/itineraries/[id]?view
+P25 My posts
+/blog/mine
+P26 Post editor
+/blog/new · /blog/[id]/edit
+P14 Account settings
+/account
+P15 Notifications
+/notifications
+Airline moderator
+Side menu · lands on P27
+P27 Dashboard
+/moderator/airline
+P28 Profile
+…/profile
+P29 Policies
+…/policies
+P30 Flights
+…/flights
+P31 New flight
+…/flights/new
+P32 Flight
+management
+…/flights/[id]?tab
+Hotel moderator
+Side menu · lands on P33
+P33 Dashboard
+/moderator/hotel
+P34 Profile
+…/profile
+P35 Policies
+…/policies
+P36 Rooms
+…/rooms
+P37 Room
+management
+…/rooms/[id]
+P38 Room calendar
+…/calendar
+P39 Reservations
+…/reservations
+Admin
+Side menu · lands on P40
+P40 Overview
+/admin
+P41 Accounts
+/admin/accounts
+P42 New
+moderator
+…/accounts/new-mode
+rator
+P43 Providers
+ P42
+/admin/providers
+P44 New provider
+…/providers/new
+P45 All bookings
+ P21 P22
+/admin/bookings
+P46 Reports
+/admin/reports
+P47 Audit log
+/admin/audit-logs
+Sign in & system
+No menu on P13
+P11 Log in
+→ role home
+/login?next&reason
+P12 Create account
+/register
+P13 Set a new password
+/change-password
+P48 Page not found
+unknown URL
+P49 Terms and privacy
+/legal
+P50 No access
+another role's page
+P51 Something went wrong
+any crash
+P52 Component preview
+/dev/components (dev only)
+Man2o4ah · frontend diagrams · 1/9
+D1 · Log in, role landing and access
+F14  access rules X06. Every protected page and action enters here.
+P02 Page page · Action what the user does · Question? decision · Error / stop · Result  goal reached · dotted = optional path. Each diagram becomes a wiring ticket; its journey test follows the
+main path and the error branches.
+yes
+no
+no account
+then log in
+wrong
+locked suspended ok
+yes
+no
+yes
+no, by role no, by role no, by role no, by role
+Any protected page or action
+(book, review, post, like, 
+clone)
+Logged in?
+Continue where you were
+P11 Log in
+?next=<page>
+P12 Create account Credentials?
+Generic error
+(attempt counted) Locked: try again in N min Account suspended Must change password?
+P13 Set a new password
+(only page allowed)
+next given?
+User  P01 Home Airline mod  P27 Hotel mod  P33 Admin  P40
+Idle 30 min · admin 8 h max
+Next request: session expired
+P11 Log in: Your session 
+expired
+then back to the same page
+Page of another role
+P50 No access + link home
+Man2o4ah · frontend diagrams · 2/9
+D2 · Book a flight
+F1. Round trip shown; one way skips the return step.
+no yes
+details
+select cabin
+yes
+no
+no
+yes
+no yes: 10-min hold
+declined
+hold expired succeeded
+P01 Home
+Search bar: from, to, dates,
+adults / children / infants, 
+cabin
+P02 Flight results
+filter · sort
+Any flights?
+Empty state:
+change dates or airports Pick outbound + cabin
+P03 Flight details Round trip?
+P02 return step
+outbound pinned on top
+Logged in?
+P11 Log in → back
+P16 Book a flight
+1 Passengers
+2 Extra bags
+3 Review + total
+Seats still free?
+Seats gone → back to results P18 Pay timer · accept policies · card
+Payment
+Clear reason + retry Hold expired → search again
+P19 Confirmed
+waits for confirmation,
+reference, e-ticket
+P20 My bookings
+Man2o4ah · frontend diagrams · 3/9
+D3 · Book a hotel and finish an unpaid booking
+F2 and F5 (banner and “Continue paymentˮ).
+no
+yes
+no
+yes
+no yes
+no yes: 10-min hold
+user leaves the page
+Pending tab: Continue 
+payment
+click
+time runs out
+P04 Hotel results
+filter · sort
+P05 Hotel details
+Dates chosen?
+Choose dates → free rooms 
+appear
+Select one or more rooms
+Logged in?
+P11 Log in → back
+P17 Book a hotel
+1 Guests per room
+Fits max guests,
+ 1 adult?
+Inline error 2 Review + total
+Rooms still free?
+Room taken → back to hotel P18 Pay
+P19 Confirmed
+P20 My bookings
+Banner on every page:
+Complete your payment · 
+0612
+Banner gone · booking 
+Expired,
+rooms or seats released
+Man2o4ah · frontend diagrams · 4/9
+D4 · Manage a booking: cancel, refund, review
+F3 and F4.
+no yes
+done failed
+no yes
+edit or delete own review
+P20 My bookings
+Upcoming · Past · Cancelled 
+· Pending
+P21 Flight booking /
+P22 Hotel reservation
+Download e-ticket (flight) Cancel
+Before departure /
+check-in?
+Cancel disabled, reason 
+shown
+Refund preview:
+tier % and amount
+Confirm dialog
+Cancelled · refund Pending
+Stripe refund
+Notification  Refunded Notification  Failed (contact support text)
+Hotel stay
+completed?
+No review button Rate 15  review
+Shown on P05 Hotel details
+Man2o4ah · frontend diagrams · 5/9
+D5 · Plan, share and clone a trip
+F6 and F7.
+publicprivate
+no
+yes
+author report
+P23 My itineraries
+New itinerary dialog
+title, countries, start date
+P24 Planner · Plan view
+Add day (city) · reorder · max 
+60
+Day: activities, images,
+budget entries, transport
+Budget view
+totals in my currency
+City group: Find hotels / 
+flights
+P04 / P02 pre-filled
+banner: Planning <trip>
+Book (flight or hotel flow)
+Visibility
+P06 Public itinerariesOnly the owner
+Export PDF
+P07 Public itinerary
+Clone
+Logged in?
+P11 Log in → back
+Private copy opens in P24
+credits the author
+P10 Author Report dialog
+Man2o4ah · frontend diagrams · 6/9
+D6 · Community and account
+F8 and F9.
+no
+yes
+draft
+publish
+leave with changes yes no
+P08 Blog
+search · tag
+P09 Post
+Like · comment · report
+Logged in?
+P11 Log in → back to the post Done, count updates
+Write a post
+P26 Post editor
+Save
+P25 My posts
+Warn: unsaved changes
+Header: account menu
+P14 Account settings
+Change currency → all 
+prices switch Change password
+Deactivate:
+upcoming confirmed 
+bookings?
+Blocked, reason shown Confirm → logged out  P01
+Header: bell (unread count)
+Latest 5
+P15 Notifications
+Opens its booking / refund 
+page
+Man2o4ah · frontend diagrams · 7/9
+D7 · Airline and hotel moderators
+F10 and F11.
+airline
+no
+hotel
+yes no
+First login with
+temporary password
+P13 Set a new password
+Role
+P27 Airline dashboard
+Policies set?
+Warning  P29 Policies
+P28 Profile P30 Flights
+P31 New flight
+local times, cabins
+P32 Flight management
+Edit times
+airports locked once booked,
+passengers notified
+Cabins: price, seats
+(not below booked + held) Bookings tab · export CSV Cancel flight → confirm: all bookings refunded 100%
+P33 Hotel dashboard
+P34 Profile · P35 Policies P36 Rooms  Add room dialog
+P37 Room management
+Change conflicts
+with a reservation?
+Refused, names the 
+reservation Saved
+P38 Room calendar P39 Reservations
+Man2o4ah · frontend diagrams · 8/9
+D8 · Admin: onboard providers and moderate
+F12 and F13.
+dismiss hide / delete
+P40 Admin overview
+P43 Providers
+P44 New provider
+airline or hotel
+Add its moderator
+P42 New moderator
+provider pre-filled
+Temporary password
+shown once → hand over
+Moderator's first login
+(moderator flow)
+Deactivate provider → 
+confirm:
+listings hidden, bookings kept
+P46 Reports
+Decision
+Report closed Content hidden or removed
+On P05 · P07 · P09
+admin-only hide / delete P41 Accounts
+Suspend / reactivate → 
+confirm
+Reset password →
+temporary password once
+P45 All bookings
+P21 / P22 read-only
+P47 Audit log
+records every action
+Man2o4ah · frontend diagrams · 9/9
+
+How the output was used:
+Completed the missing shared controls, preview/tests and design handoff; preserved both original PDFs in docs/design. No commit created.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-52
+
+Prompt:
+make apr
+
+How the output was used:
+Prepared the FE-52 shared controls, tests, design handoff, supplied PDFs and prompt log for commit and a pull request into develop.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-09
+
+Prompt:
+ok make pr
+
+How the output was used:
+Prepared the PLT-09 CI/CD workflows, backend Dockerfile and PDF smoke script, frontend standalone configuration, environment example, deployment documentation and prompt log for commit and PR; backend and frontend npm run verify passed.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-09
+
+Prompt:
+still have the same problem
+
+How the output was used:
+Added a checks-only workflow_dispatch trigger and recovery documentation after explicit approval to push and run it on PR 342; manual runs force both apps through existing CI gates and remain excluded from Azure deployment.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-09
+
+Prompt:
+check again
+[Attached: Browser Pages]
+The following browser pages are currently shared with you and can be interacted with using the browser tools:
+- [106a76c3-b7ea-4be4-a992-71d9c33b6154] PLT-09: Cloud deployment (bonus) by pierreofficial · Pull Request #342 · pierreofficial/Man2o4ah (https://github.com/pierreofficial/Man2o4ah/pull/342) (visible)
+
+How the output was used:
+Added the CD image-reference regression test after approval for a follow-up fix PR; the test reproduces deployment of a local digest without the ACR hostname.
+================================================

@@ -19,13 +19,15 @@ summary, My trips). Appendix A specifies the CSS tokens, implemented in
 [`frontend/src/styles/tokens.css`](frontend/src/styles/tokens.css). If a rule you need is missing,
 ask the team lead, then add it here in the same PR.
 
-**Companion-document gap:** _Frontend pages and flows_ (pages P01 to P52, features X01 to X10,
-flows) and _Frontend diagrams_ were referenced in the original handoff, but their canonical files
-or links have not been supplied in this repository. Do not treat those names as available documents
-or reconstruct their contents. Use the recorded
-[frontend guidance](docs/ai/skills/travel-platform/references/frontend.md) and each ticket's
-acceptance criteria for routes and behavior; they do not replace the missing companion materials.
-Ask the team lead to supply or confirm any missing page/flow design needed for your ticket.
+**Companion references (supplied 2026-12-02):**
+[_Frontend pages and flows_](docs/design/Frontend-Pages-and-Flows.pdf)
+(P01-P52, X01-X10, F-1-F-14; 24 Nov 2026, v2, **draft for team leader approval**) and
+[_Frontend diagrams_](docs/design/Frontend-Diagrams.pdf) (24 Nov 2026) are preserved as supplied.
+Their presence is not approval of every proposal. Use current requirements, decisions and the data
+model before these dated references: for example, their chosen-currency checkout proposal does not
+override PAY-04's USD booking/payment contract. "Wireframes" remains unsupplied; these two PDFs do
+not replace it or approve an unspecified page design. Ask the team lead about missing or conflicting
+page/flow design before implementing it.
 This file says how pages look. It never changes what they contain.
 
 **Scope rule:** this file only describes what the mockups show, plus the form and feedback controls
@@ -562,6 +564,7 @@ Each component below appears in the mockups. The last column says where.
 | `TextField`       | `44px` height, `12px` radius, `surface` fill, `1px line-strong` border, `16px` horizontal padding, `.type-body-sm` text, `ink-mute` placeholder. Visible `.type-label` above; `danger-600` border + inline `role="alert"` message below on error; `surface-sunken` when disabled | Auth, Checkout, Settings |
 | `TextArea`        | Same styling as `TextField` with `min-height: 96px`, `12px` vertical padding, vertical resize only                                                                                                         | Checkout, Blog, Settings |
 | `DateRangePicker` | `surface` popover (`20px` radius, `--shadow-raised`, `1px line`). Month grid with `44px` day cells; selected range endpoints `navy-800` (`on-dark`), in-range days `accent-tint` (`ink`)                | Home, Search        |
+| `Stepper`         | Informational numbered list; `44px` circular markers, wrapping flex row with `16px` / `24px` gaps. Completed: `on-dark` text on `navy-800`; current: `accent-tint`, `ink`, `2px navy-800` border; upcoming: `surface`, `ink-mute`, `1px line-strong` border. Visible Completed / Current step / Upcoming text; `aria-current="step"` on the current item. No links, buttons or tab stops. | Booking forms |
 | `TravelersPicker` | `surface` popover (`20px` radius, `--shadow-raised`, `1px line`, `280px` wide). Rows for Adults, Children, Infants with `44px` `-` / `+` `IconButton`s (`1px line` border) and `.num` count             | Home, Search        |
 | `TripSearch`      | The trip search bar (FE-62a). **Hero** (Home): the `SearchPill` adapted to the flight fields (From, swap, To, trip type, dates, travellers, cabin) with visible `.type-label` labels; from 1000px one raised `surface` row (`--radius-full`, `--shadow-raised`, 1px `line`) with 1px `line` rules between fields and the `GoButton` at the end; 640–999px two rows; below 640px a stacked `--radius-box` card with full-width fields and a full-width 52px `GoButton` that shows its label. Up to 3 recent searches below as `TextLink`s ("{from} → {to} · {date}"), rendered after mount. **Compact** (results pages): a `surface` card with a one-line summary (`.num`) and a secondary "Edit search" `Button` (disclosure: `aria-expanded`, `aria-controls`) that shows the same form with boxed fields and a primary "Search" `Button`. With a hotels search (FE-62b) a `Tabs` row ("Flights" / "Hotels") sits above. Errors: inline `role="alert"` under each field; focus moves to the first invalid field | Home, Search |
 | `AirportCombobox` | `TextField` look (boxed) or flat inside the hero pill. WAI-ARIA combobox with a listbox in a `surface` popover (`20px` radius, `--shadow-raised`, `1px line`, min 320px). Option rows 44px min: `{code} · {airportName}` (code 600) with the typed text highlighted (`accent-tint` with `ink`), then a `.type-caption` `ink-mute` line "{cityName}, {countryName}". Hover and the keyboard highlight use `surface-sunken`. Popover states: "Searching…" (`aria-live`), "No airports match "{query}"", "Couldn't load airports" with a secondary "Retry" `Button`. Keys: ↓/↑ move (wrap), Enter selects, Escape closes then clears, Tab closes without selecting | Home, Search |
@@ -573,6 +576,20 @@ Each component below appears in the mockups. The last column says where.
 | `EmptyState`      | Centered `surface` or `page` container (`max 420px`, `32px` padding), `32px` `ink-mute` icon, `.type-box-title` heading, `.type-body-sm` guidance, and one primary `Button`                             | Search, My Trips, System |
 | `ErrorBanner`     | `danger-50` fill, `1px danger-600/30` border, `12px` radius, `16px` padding, `danger-600` icon + `.type-body-sm` message + inline "Try again" `Button`                                                  | all                 |
 
+
+### DateRangePicker interaction
+
+The shared [DateRangePicker](frontend/src/components/ui/date-range-picker.tsx) takes controlled
+`{ start, end }` date-only strings (`YYYY-MM-DD`; empty endpoints are `''`). Search/booking callers
+pass today's **UTC** calendar date as `minDate` and may provide `maxDate`; no local-time conversion
+is used. Choose a start, then a strictly later end; choosing the same/earlier day restarts the range.
+Opening focuses the selected start or earliest permitted day. Arrow keys move days/weeks,
+Home/End move to the week edges, Page Up/Down change months (clamped at month ends and bounds).
+Enter/Space selects. A complete range, Escape or Close returns focus to the trigger; clicking or
+tabbing outside dismisses without stealing focus. The labelled non-modal calendar has one tabbable
+day; disabled dates cannot be selected. Inline errors are announced and tied to the trigger.
+The popover stays inside the viewport, including at 360px. One-way-flight input, occupancy and
+backend validation remain the consuming feature's responsibility.
 
 ## FlightResultCard
 
@@ -607,6 +624,13 @@ Spec: `surface` box, `20px` radius, `1px line` border, `20px` padding. Booking r
 
 Purpose: Reservation hold countdown.
 Spec: `warning-50` banner, `12px` radius, `12px 16px` padding, `clock` icon in `warning-700`, remaining time in `.num` (`warning-700` 600). Supports live `aria-live="polite"` countdown updates.
+
+Implemented as [Countdown](frontend/src/components/ui/countdown.tsx). Pass the API's absolute
+`holdExpiresAt` and a stable `initialNow` instant through server rendering/hydration. It recomputes
+remaining time from the clock, catches up after tab suspension and clamps at expiry to
+"Your hold expired". Optional `onExpire` is a once-per-deadline UI notification, never authority to
+release inventory. Checkout, pending-booking/header wiring and "Search again" belong to page tickets
+(P18/P20, X09, F-5); this shared shell makes no booking requests or mutations.
 
 ## PaymentBanner
 
@@ -786,6 +810,15 @@ changing the visual specification.
 the preview for what is available; reuse those implementations rather than building duplicates.
 Unimplemented catalog items and full page flows still need implementation under the relevant ticket
 and ownership rules. This status record does not change any ticket's acceptance criteria.
+
+**FE-52 completion agreement (2026-12-02):** Pierre relayed Kareem's agreement for the missing
+DateRangePicker, Stepper and Countdown shell, their preview/tests and directly related documentation.
+Pierre accepted the Stepper proposal: a numbered, non-clickable progress list using existing tokens,
+completed/current/upcoming states with visible status text, `aria-current="step"`, mobile wrapping
+and no extra tab stops. Section 15 records this bounded design. The supplied PDFs confirm the
+three-step flight flow (Passengers / Extra bags / Review), two-step hotel flow (Guests / Review)
+and deadline-based hold display; supplying them does not approve their other draft proposals.
+This is requester-relayed owner agreement, not a formal GitHub review or permission to bypass it.
 
 Run `npm run dev` in `frontend/` and open `/dev/components` to inspect the preview. It is not linked
 from public navigation and sets `noindex`. A normal production build without

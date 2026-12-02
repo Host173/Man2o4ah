@@ -1,0 +1,198 @@
+name: Azure CD
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'push' &&
+      contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      AZURE_BACKEND_APP: ${{ vars.AZURE_BACKEND_APP }}
+      AZURE_BACKEND_RESOURCE_GROUP: ${{ vars.AZURE_BACKEND_RESOURCE_GROUP }}
+      AZURE_FRONTEND_APP: ${{ vars.AZURE_FRONTEND_APP }}
+      AZURE_FRONTEND_RESOURCE_GROUP: ${{ vars.AZURE_FRONTEND_RESOURCE_GROUP }}
+      AZURE_CONTAINER_REGISTRY: ${{ vars.AZURE_CONTAINER_REGISTRY }}
+      AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP: ${{ vars.AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP }}
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      DEPLOY_SHA: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Validate deployment settings
+        run: |
+          for name in \
+            AZURE_BACKEND_APP AZURE_BACKEND_RESOURCE_GROUP \
+            AZURE_FRONTEND_APP AZURE_FRONTEND_RESOURCE_GROUP \
+            AZURE_CONTAINER_REGISTRY AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP \
+            BACKEND_URL FRONTEND_URL; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub environment variable: $name"
+              exit 1
+            fi
+          done
+          node --input-type=module -e '
+            for (const name of ["BACKEND_URL", "FRONTEND_URL"]) {
+              const value = process.env[name];
+              const url = new URL(value);
+              if (url.protocol !== "https:" || url.origin !== value) {
+                throw new Error(`${name} must be an HTTPS origin without a trailing slash`);
+              }
+            }
+          '
+      - name: Build backend container
+        run: docker build --tag "man2o4ah-backend:$DEPLOY_SHA" backend
+      - name: Smoke-test backend PDF runtime
+        run: bash .github/scripts/check-backend-image.sh "man2o4ah-backend:$DEPLOY_SHA"
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      # verify/build:e2e intentionally use a local fake backend; never deploy that build.
+      - name: Build frontend for this environment
+        working-directory: frontend
+        env:
+          NEXT_OUTPUT_STANDALONE: '1'
+          ENABLE_COMPONENT_PREVIEW: '0'
+        run: npm run build
+      - name: Package frontend runtime
+        run: |
+          test -f frontend/.next/standalone/server.js
+          mkdir -p "$RUNNER_TEMP/frontend/.next"
+          cp -a frontend/.next/standalone/. "$RUNNER_TEMP/frontend/"
+          cp -a frontend/.next/static "$RUNNER_TEMP/frontend/.next/"
+          if [[ -d frontend/public ]]; then
+            cp -a frontend/public "$RUNNER_TEMP/frontend/"
+          fi
+          if find "$RUNNER_TEMP/frontend" -name '.env*' -print -quit | grep -q .; then
+            echo "::error::Environment files must not be included in the frontend package"
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/frontend"
+          zip -qr "$RUNNER_TEMP/frontend.zip" .
+      - name: Save frontend deployment package
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-${{ github.ref_name }}-${{ github.sha }}
+          path: ${{ runner.temp }}/frontend.zip
+          retention-days: 7
+          overwrite: true
+      - name: Check that the release is still current
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEPLOY_BRANCH" --jq .object.sha)"
+          if [[ "$head" == "$DEPLOY_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping superseded release $DEPLOY_SHA; $DEPLOY_BRANCH is now $head"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Sign in to Azure
+        if: steps.revision.outputs.current == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Publish backend image
+        if: steps.revision.outputs.current == 'true'
+        id: image
+        run: |
+          registry="$(az acr show --name "$AZURE_CONTAINER_REGISTRY" \
+            --resource-group "$AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP" --query loginServer --output tsv)"
+          az acr login --name "$AZURE_CONTAINER_REGISTRY" \
+            --resource-group "$AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP"
+          repository="$registry/man2o4ah-backend"
+          image="$repository:$DEPLOY_SHA"
+          docker tag "man2o4ah-backend:$DEPLOY_SHA" "$image"
+          docker push "$image"
+          digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::The pushed backend image has no valid immutable digest"
+            exit 1
+          fi
+          echo "reference=$repository@$digest" >> "$GITHUB_OUTPUT"
+      - name: Configure application runtime
+        if: steps.revision.outputs.current == 'true'
+        run: |
+          az webapp config appsettings set \
+            --resource-group "$AZURE_BACKEND_RESOURCE_GROUP" --name "$AZURE_BACKEND_APP" \
+            --settings NODE_ENV=production PORT=8080 WEBSITES_PORT=8080 \
+            WEBSITES_ENABLE_APP_SERVICE_STORAGE=true UPLOAD_DIR=/home/uploads \
+            "FRONTEND_URL=$FRONTEND_URL" --output none
+          az webapp config appsettings set \
+            --resource-group "$AZURE_FRONTEND_RESOURCE_GROUP" --name "$AZURE_FRONTEND_APP" \
+            --settings NODE_ENV=production SCM_DO_BUILD_DURING_DEPLOYMENT=false \
+            ENABLE_COMPONENT_PREVIEW=0 "BACKEND_URL=$BACKEND_URL" --output none
+      - name: Deploy backend
+        if: steps.revision.outputs.current == 'true'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_BACKEND_APP }}
+          resource-group-name: ${{ env.AZURE_BACKEND_RESOURCE_GROUP }}
+          images: ${{ steps.image.outputs.reference }}
+          startup-command: node dist/main.js
+      - name: Deploy frontend
+        if: steps.revision.outputs.current == 'true'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_FRONTEND_APP }}
+          resource-group-name: ${{ env.AZURE_FRONTEND_RESOURCE_GROUP }}
+          package: ${{ runner.temp }}/frontend.zip
+          clean: true
+          restart: true
+          startup-command: env HOSTNAME=0.0.0.0 node server.js
+      - name: Smoke-test deployed apps
+        if: steps.revision.outputs.current == 'true'
+        run: |
+          check_health() {
+            for attempt in {1..12}; do
+              if curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "$1" |
+                node --input-type=module -e '
+                  import assert from "node:assert/strict";
+                  let body = "";
+                  for await (const chunk of process.stdin) body += chunk;
+                  const health = JSON.parse(body);
+                  assert.equal(health.status, "ok");
+                  assert.equal(health.database, "up");
+                '; then
+                return 0
+              fi
+              if [[ "$attempt" -lt 12 ]]; then sleep 10; fi
+            done
+            echo "::error::Health check failed: $1"
+            return 1
+          }
+          check_health "$BACKEND_URL/api/health"
+          check_health "$FRONTEND_URL/api/health"
+          curl --fail --location --silent --show-error \
+            --retry 6 --retry-all-errors --retry-delay 10 --max-time 30 \
+            "$FRONTEND_URL/" > /dev/null

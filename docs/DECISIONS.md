@@ -94,6 +94,9 @@ Infrastructure (not domain modules):
 ## 7. Hosting
 
 - **MongoDB Atlas,** the shared team database required by the course (section 8.11). No self-hosted MongoDB.
+- **Azure App Service (PLT-09):** separate development and production backend/frontend pairs. Backend Linux containers include Chromium and PDF fonts; frontend Node.js 26 apps run Next.js standalone output. Local and browser-test builds keep their existing `next start` output.
+- **Continuous deployment:** a successful push CI run on `develop` deploys the GitHub `development` environment; `main` deploys `production`. OIDC identities and Azure Container Registries are scoped per environment. No GitHub deployment approval gates are required; repository PR rules are unchanged.
+- **Uploads:** backend apps mount persistent App Service storage and use `/home/uploads`, outside the image and frontend ZIP. Seeding and migrations are not run by CD. See [the deployment runbook](deployment.md) for Azure prerequisites, environment settings, smoke checks and recovery.
 
 ## 8. Local databases
 
@@ -152,6 +155,7 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 
 - **FE-82 shared-work authorization (2 Dec):** Pierre explicitly authorized frontend, shared CI and backend test-support changes for this ticket only; production business rules and schemas remain unchanged. This is requester authorization, not a GitHub owner review approval.
 - **FE-52 review repairs (2 Dec, PR #335):** Pierre relayed Kareem's agreement to repair disabled/loading link activation and add the required preview browser test using merged FE-82 infrastructure, and authorized committing/pushing the repairs to the existing PR without merging it. This is requester-relayed owner agreement, not a GitHub review approval.
+- **FE-52 missing controls (2 Dec):** Pierre relayed Kareem's agreement for the shared DateRangePicker, Stepper and Countdown shell, tests/preview and directly related design documentation. He approved an informational, numbered Stepper with completed/current/upcoming text, `aria-current="step"`, mobile wrapping and no extra tab stops; see DESIGN.md §15/§17. The two supplied 24 Nov PDFs are dated references, not blanket approval of their draft proposals or changes to current contracts. This is requester-relayed owner agreement, not a GitHub review approval; it does not authorize committing, pushing or merging this follow-up.
 - **FE-82 ISR foundation staging (2 Dec):** the requester approved reporting absent `/blog/[id]`, `/authors/[id]`, `/explore/[id]` pages as explicitly pending. Once implemented, each must pass the positive-revalidation ISR build gate; dynamic SSR is not accepted. The initial guest example verifies the real redirect contract until FE-11 supplies login UI.
 
 - **No PR without tests.**

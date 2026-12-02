@@ -28,11 +28,14 @@ import { RatingStars } from '@/components/ui/rating-stars';
 import { SelectField } from '@/components/ui/select-field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { Stepper } from '@/components/ui/stepper';
 import { TextArea } from '@/components/ui/text-area';
 import { TextField } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/text-link';
 import { isComponentPreviewEnabled } from './preview-enabled';
 import {
+  CountdownDemos,
+  DateRangeDemos,
   DialogDemos,
   ErrorBannerDemo,
   SortableTableDemo,
@@ -58,6 +61,9 @@ const SECTIONS = [
   ['c-text-area', 'TextArea'],
   ['c-select-field', 'SelectField'],
   ['c-checkbox-row', 'CheckboxRow'],
+  ['c-date-range-picker', 'DateRangePicker'],
+  ['c-stepper', 'Stepper'],
+  ['c-countdown', 'Countdown / HoldTimer'],
   ['c-dialog', 'Dialog and ConfirmDialog'],
   ['c-toast', 'Toast'],
   ['c-skeleton', 'Skeleton'],
@@ -98,6 +104,11 @@ const SAMPLE_NUMBERS = [
 ];
 
 const LIGHT_VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'danger'];
+const FLIGHT_STEPS = [
+  { id: 'passengers', label: 'Passengers' },
+  { id: 'bags', label: 'Extra bags' },
+  { id: 'review', label: 'Review' },
+];
 
 function Section({
   id,
@@ -360,6 +371,42 @@ export default function ComponentPreviewPage() {
           />
           <CheckboxRow label="With error" error="Accept to continue." />
         </div>
+      </Section>
+
+      <Section id="c-date-range-picker" title="DateRangePicker">
+        <DateRangeDemos />
+      </Section>
+
+      <Section id="c-stepper" title="Stepper">
+        <div className={styles.stack}>
+          <Stepper
+            aria-label="Flight booking, first step"
+            steps={FLIGHT_STEPS}
+            currentStepId="passengers"
+          />
+          <Stepper
+            aria-label="Flight booking, middle step"
+            steps={FLIGHT_STEPS}
+            currentStepId="bags"
+          />
+          <Stepper
+            aria-label="Flight booking, review step"
+            steps={FLIGHT_STEPS}
+            currentStepId="review"
+          />
+          <Stepper
+            aria-label="Hotel booking"
+            steps={[
+              { id: 'guests', label: 'Guests' },
+              { id: 'review', label: 'Review' },
+            ]}
+            currentStepId="review"
+          />
+        </div>
+      </Section>
+
+      <Section id="c-countdown" title="Countdown / HoldTimer">
+        <CountdownDemos />
       </Section>
 
       <Section id="c-dialog" title="Dialog and ConfirmDialog">

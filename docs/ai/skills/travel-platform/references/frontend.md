@@ -71,7 +71,9 @@ Files are kebab-case; components are PascalCase exports. Route folders use URL w
 
 - Page data: in the Server Component via `serverFetch` (api-contract.md §5). No `useEffect` fetching for initial page data.
 - User actions (like, book, save): Client Component → `apiFetch` → on success `router.refresh()` to re-run the server parts, or update local state.
-- Search pages keep all criteria in the URL (`/flights?from=CAI&to=DXB&date=…`). The form pushes a new URL and the page reads `searchParams`. This makes back, refresh and sharing work (GEN-14) and preserves criteria when filtering (FLT-15).
+- Search pages keep all criteria in the URL. The form pushes a new URL and the page reads `searchParams`. This makes back, refresh and sharing work (GEN-14) and preserves criteria when filtering (FLT-15).
+- Flight search URL (FE-62a; FE-02 reads exactly this): `/flights?from=CAI&to=DXB&depart=YYYY-MM-DD[&return=YYYY-MM-DD]&adults=N&children=N&infants=N[&cabin=economy|premium_economy|business|first]`. `adults`, `children` and `infants` are always present, `return` only for round trips, `cabin` only when chosen; airports are IATA codes from the airport list. Build and read it only with `buildFlightSearchUrl` / `parseFlightSearch` (`components/search/flight-search.ts`); the page maps `depart`/`return`/`cabin` to the API's `date`/`returnDate`/`cabinClass`.
+- Search forms use `TripSearch` (`components/search/trip-search.tsx`): `variant="hero"` on Home, `variant="compact"` with `initialFlights={parseFlightSearch(await searchParams)}` on results pages. Don't build another search form.
 - Run independent fetches in parallel: `const [a, b] = await Promise.all([...])`.
 
 ## 5. Auth in the frontend

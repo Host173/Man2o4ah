@@ -199,6 +199,14 @@ test('manual CI and deployment use the same resolved SHA and cannot target produ
   const automatic = context('push', 'refs/heads/develop');
   const production = context('push', 'refs/heads/main');
   assert.equal(
+    expression(cd.concurrency.group.slice('azure-'.length), automatic),
+    'develop',
+  );
+  assert.equal(
+    expression(cd.concurrency.group.slice('azure-'.length), production),
+    'main',
+  );
+  assert.equal(
     expression(cd.jobs.deploy.env.DEPLOY_SHA, production),
     workflowSha,
   );

@@ -2316,3 +2316,181 @@ Implement the additive changeRefund design; shared-owner/team-leader agreement i
 How the output was used:
 Added the shared PaymentsService.getChangeRefund contract and matching real/fake behavior, exposed nullable changeRefund separately from the unchanged refund field in flight cancellation/details responses, and recorded the requester's confirmed agreement in docs/DECISIONS.md and docs/database/data-model.md.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BON-02
+
+Prompt:
+fix 330 the issues comments on it and resolve the merge conflicts on 331
+
+How the output was used:
+For PR #330 only, merged origin/develop while preserving complete prompt-log entries, committed the failing favourites index regression in 1cc37c8, registered FavouriteSchema, and synchronized the model, ownership references and Mermaid diagrams; PR #331 is handled separately.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BON-02
+
+Prompt:
+Owner agreement and Kareem's same-PR model exception are confirmed; fix and record them
+
+How the output was used:
+Recorded Pierre's requester-relayed confirmation of Mostafa/Mokhtar owner agreement and Kareem's same-PR frozen-model exception for PR #330 in docs/DECISIONS.md §22 and docs/database/data-model.md; no direct GitHub approvals or merge permission were claimed.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-02
+
+Prompt:
+make feature acc-02 ticket and then make a pr
+
+How the output was used:
+Implemented ACC-02 in backend Accounts/Notifications and both booking holds, with unit/API/schema/fake tests, verified journey fixtures and model/API documentation; backend npm run verify passed (3667 tests, 48 E2E tests). Changes and this entry are committed together for the requested PR. Unrelated hotel work was left untouched in the original worktree.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-02
+
+Prompt:
+Aisha and Aya have approved this cross-package change
+
+How the output was used:
+Recorded Aisha/Aya's cross-package agreement in docs/DECISIONS.md and implemented the approved Accounts and Bookings changes.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-02
+
+Prompt:
+shared_contract_approval=Approved: verification fields/model documentation, auth contracts/error codes, and Notifications integration, existing_accounts=Treat pre-existing accounts as verified; require verification only for new registrations, verification_links=Approve suggested policy
+
+How the output was used:
+Recorded the approved shared model/auth/Notifications changes and legacy-account policy in docs/DECISIONS.md; implemented single-use 24-hour links with resend, preserving access for pre-existing accounts.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-02
+
+Prompt:
+fix 330 the issues comments on it and resolve the merge conflicts on 331
+
+How the output was used:
+PR #331 only: merged develop ef4cbf0, preserved every upstream and ACC-02 prompt entry in ai-prompts/pierre.txt, and regenerated docs/api/openapi.json for the combined contracts.
+================================================
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-02
+
+Prompt:
+331 has conflicts
+
+How the output was used:
+Merged develop 7211d10 into PR #331 in its isolated worktree; combined docs/DECISIONS.md and docs/database/class-diagrams.md, preserved all complete ai-prompts/pierre.txt entries, included the incoming FavouritesModule in backend/test/openapi/export-openapi.openapi-spec.ts, and regenerated docs/api/openapi.json.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: INV-02
+
+Prompt:
+make itn-27
+
+How the output was used:
+Checked ITN-27 and module ownership; stopped for the itinerary owner's approval. No application changes or commits in that turn; original worktree preserved.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+approved continue
+
+How the output was used:
+Implemented backend booking links, snapshotted day budgets, duplicate/ownership/status checks, private/public/clone handling and PDF costs in an isolated branch from origin/develop; updated fakes, schemas, model/diagram/contract docs and the scoped OpenAPI snapshot. Failing tests committed first as e5821e6. All 454 targeted regressions, OpenAPI export and backend npm run verify passed (3699 tests, 48 E2E tests, per-service coverage, format, lint, typecheck and build); no push or PR.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+Approve this design and affected-owner/shared-model changes
+
+How the output was used:
+Recorded the approved itinerary-owned booking-source registry, booking-module adapters and frozen-model extension in docs/DECISIONS.md and docs/database/data-model.md; implemented one full historical cost snapshot per booking per itinerary, public booking-ID redaction and detached clone costs.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+make a pr
+
+How the output was used:
+Reviewed the repository PR template and ITN-27 changes, merged the latest origin/develop while preserving all prompt entries, reran backend verification and prepared publication of feature/ITN-27-booking-links as a pull request targeting develop.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ITN-27
+
+Prompt:
+333 has conflicts
+
+How the output was used:
+Merged develop into PR #333, preserving both histories in ai-prompts/pierre.txt, both approved contracts in docs/DECISIONS.md, references/modules.md and docs/database/data-model.md, and regenerated docs/api/openapi.json.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-07
+
+Prompt:
+fix them
+
+How the output was used:
+Repaired PR #334 reset acknowledgement, tests and API documentation; merged develop (af9fcb5) and committed failing regressions first (4470351).
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: ACC-07
+
+Prompt:
+All affected-owner agreements and Kareem's same-PR model exception are confirmed; fix and record them
+
+How the output was used:
+Recorded requester-relayed affected-owner agreements and Kareem's same-PR model exception in docs/DECISIONS.md, docs/database/data-model.md, references/modules.md and PR #334.
+================================================

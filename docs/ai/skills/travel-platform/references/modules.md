@@ -24,7 +24,7 @@ Each package is owned by one person, backend (M1) and pages (M2). You only chang
 | 4 | Hotels | hotels | see DECISIONS §11 |
 | 5 | Bookings | flight-bookings, hotel-bookings | see DECISIONS §11 |
 | 6 | Itineraries | itineraries | see DECISIONS §11 |
-| 7 | Community & Admin | blog, moderation, admin | see DECISIONS §11 |
+| 7 | Community & Admin | blog, moderation, admin, favourites (BON-02) | see DECISIONS §11, §22 |
 
 Needs that cross packages: use a fake of the other side until it's merged (`testing.md` §5). If you need a change inside someone else's module, ask them; never edit it yourself.
 
@@ -33,7 +33,7 @@ Needs that cross packages: use a fake of the other side until it's merged (`test
 | Module | Purpose | Owns (collections) |
 |---|---|---|
 | reference-data | Course datasets, read-only | countries, cities, airports, attractions, currencies |
-| accounts | Register, login, lockout, sessions, profile, roles, moderator assignment | users, sessions |
+| accounts | Register, login, lockout, sessions, profile, roles, moderator assignment | users, sessions, password_reset_tokens |
 | flights | Airlines, policies, flights, cabins, seat inventory (`SeatInventory`), flight search and chosen seats | airlines, flights, flight_seat_assignments |
 | flight-bookings | Flight bookings, passengers, hold, confirm, cancel, e-ticket, moderator booking views | flight_bookings |
 | hotels | Hotels, rooms, availability, blocks, room-night inventory (`RoomNightInventory`), hotel search | hotels, rooms, room_nights |
@@ -46,6 +46,7 @@ Needs that cross packages: use a fake of the other side until it's merged (`test
 | notifications | In-app and optional SMTP notifications (listens to events) | notifications, email_deliveries |
 | audit | Append-only admin action log (listens to events) | audit_logs |
 | admin | Admin endpoints; calls other modules' services | **none** |
+| favourites | Saved hotels and public itineraries (BON-02; DECISIONS §22) | favourites |
 | storage (infra) | Image upload validation, files on disk (GEN-08) | none |
 | `common` (infra) | Guards, decorators, error filter and codes, pagination, dates, money | none |
 
@@ -73,17 +74,18 @@ backend/seed-data/        course CSVs (never edit)
 | Module | May import services of |
 |---|---|
 | reference-data, storage, notifications, audit | — |
-| accounts | reference-data, notifications (registers `EmailRecipientLookup` only) |
+| accounts | reference-data, notifications (registers `EmailRecipientLookup`; queues ACC-02 through exported `EmailDeliveryService`; sends ACC-07 through exported `SmtpMailer`, approved exception in DECISIONS §3) |
 | fx | reference-data |
 | flights | reference-data, storage |
 | hotels | reference-data, storage |
 | payments | — (uses the `PayableBooking` port) |
-| flight-bookings | flights, payments, accounts (registers `ActiveBookingsCheck`) |
-| hotel-bookings | hotels, payments, accounts (registers `ActiveBookingsCheck`) |
+| flight-bookings | flights, payments, accounts (registers `ActiveBookingsCheck`), itineraries (booking-source port only, ITN-27) |
+| hotel-bookings | hotels, payments, accounts (registers `ActiveBookingsCheck`), itineraries (booking-source port only, ITN-27) |
 | itineraries | reference-data, fx, flights, hotels, accounts, storage |
 | blog | accounts, itineraries, storage |
 | moderation | — (uses the `ReportableContent` port) |
 | admin | accounts, flights, hotels, flight-bookings, hotel-bookings, moderation, audit |
+| favourites | hotels, itineraries (BON-02; approved scope in DECISIONS §22) |
 
 No cycles. A module exports **only its service** (and its port implementations), never its models. If you need something from a module that isn't on your list, that's a design question for the team leader.
 
@@ -97,7 +99,8 @@ When a lower module needs something from a higher one, the lower module owns an 
 | `ReportableContent` (moderation) | blog (post, comment), hotel-bookings (review), itineraries (itinerary) | `exists(id)`, `hide(id)`, `delete(id)` |
 | `ActiveBookingsCheck` (accounts) | flight-bookings, hotel-bookings | `hasUpcomingConfirmed(userId)` |
 | `SeatableBookingSource` (flights, FLT-28) | flight-bookings | `getSeatable(bookingId, userId)` returns owned plain views including `holdExpiresAt`; 404 for another owner |
-| `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` -> `{ userId, email }` or null; via `EmailRecipientRegistry` |
+| `EmailRecipientLookup` (notifications) | accounts | `getRecipient(userId)` -> `{ userId, email }` or null; `getVerificationLink(userId, requestId)` -> current URL or null (ACC-02); via `EmailRecipientRegistry` |
+| `ItineraryBookingSource` (itineraries, ITN-27) | flight-bookings, hotel-bookings | `getBooking(bookingId, userId)` -> `{ status, amountMinor, currency }`; 404 for missing/non-owned bookings; register in `ItineraryBookingRegistry` via the port-only submodule |
 
 Ports are registered with injection tokens defined in the owning module; implementers provide them. Until the implementer exists, the owner tests against a fake.
 

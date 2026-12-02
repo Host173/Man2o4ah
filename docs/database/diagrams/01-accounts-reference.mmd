@@ -36,6 +36,9 @@ classDiagram
     class User {
       name : string
       email : string unique
+      emailVerifiedAt : Date? (null means pending)
+      emailVerificationId : string?
+      emailVerificationExpiresAt : Date?
       passwordHash : string
       role : user/admin/airline_moderator/hotel_moderator
       status : active/suspended/deactivated
@@ -59,6 +62,11 @@ classDiagram
       expiresAt : Date (TTL)
       absoluteExpiresAt : Date (immutable)
     }
+    class PasswordResetToken {
+      userId : ObjectId (unique)
+      tokenHash : string (unique)
+      expiresAt : Date (TTL)
+    }
   }
   City --> Country : countryCode
   Airport --> City : cityId
@@ -67,3 +75,4 @@ classDiagram
   User *-- "0..1" ModeratorOf
   User ..> Currency : preferredCurrency
   Session "*" --> "1" User : userId
+  PasswordResetToken "0..1" --> "1" User : userId

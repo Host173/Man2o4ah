@@ -12,10 +12,16 @@ import {
 } from './auth/auth.constants.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
+import { EmailVerificationService } from './auth/email-verification.service.js';
 import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
+import { PasswordResetService } from './auth/password-reset.service.js';
 import { RolesGuard } from './auth/roles.guard.js';
 import { RefreshAuthCookiesInterceptor } from './auth/refresh-auth-cookies.interceptor.js';
 import { ActiveBookingsCheckRegistry } from './ports/active-bookings-check.registry.js';
+import {
+  PasswordResetToken,
+  PasswordResetTokenSchema,
+} from './schemas/password-reset-token.schema.js';
 import { Session, SessionSchema } from './schemas/session.schema.js';
 import { User, UserSchema } from './schemas/user.schema.js';
 import { ProfileService } from './users/profile.service.js';
@@ -28,11 +34,12 @@ import { UsersController } from './users/users.controller.js';
  * Swagger and `/uploads` are served outside the guards. Needs
  * `JWT_ACCESS_SECRET` in the configuration. `AuthController` serves
  * `/api/auth/*` (ACC-01 registration, ACC-04 login, ACC-06 refresh/logout,
- * ACC-08 change password, ACC-19 current user)
+ * ACC-07 forgot/reset password by email, ACC-08 change password, ACC-19
+ * current user)
  * and `UsersController` serves `/api/users/me` (ACC-09 profile; supported
  * currencies come from `ReferenceDataService`, looked up from the app, so
  * `ReferenceDataModule` must be registered beside this module; ACC-12
- * self-deactivation); `AuthService`, `ProfileService` and
+ * self-deactivation); `AuthService`, `PasswordResetService`, `ProfileService` and
  * `SelfDeactivationService` stay internal. Other
  * modules use the exported `AccountsService` and
  * `ActiveBookingsCheckRegistry`; tests use
@@ -44,6 +51,7 @@ import { UsersController } from './users/users.controller.js';
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
       { name: Session.name, schema: SessionSchema },
+      { name: PasswordResetToken.name, schema: PasswordResetTokenSchema },
     ]),
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -61,6 +69,8 @@ import { UsersController } from './users/users.controller.js';
     AccountsService,
     AccountEmailRecipient,
     AuthService,
+    PasswordResetService,
+    EmailVerificationService,
     ProfileService,
     SelfDeactivationService,
     RefreshAuthCookiesInterceptor,

@@ -10,6 +10,16 @@ import type {
   ItineraryVisibility,
   TransportMode,
 } from './schemas/itinerary.schema.js';
+import type { BookingType } from '../../common/database/booking-type.js';
+
+/** ITN-27: cost snapshot; bookingId is omitted publicly and on detached clone costs. */
+export interface BookingCostView {
+  _id: string;
+  bookingType: BookingType;
+  bookingId?: string;
+  amountMinor: number;
+  currency: string;
+}
 
 /** An image attached to an activity (GEN-08). */
 export interface ActivityImageView {
@@ -103,6 +113,11 @@ export interface BudgetSummaryInput {
     activities: ReadonlyArray<{
       cost?: { amountMinor: number; currency: string };
     }>;
+    bookings?: ReadonlyArray<{
+      bookingType: BookingType;
+      amountMinor: number;
+      currency: string;
+    }>;
   }[];
   transportCosts: ReadonlyArray<{
     dayId: string;
@@ -122,6 +137,8 @@ export interface ItineraryDayView {
   notes?: string;
   activities: ActivityView[];
   budgetEntries: BudgetEntryView[];
+  /** ITN-27; omitted when empty for compatibility with existing day views. */
+  bookings?: BookingCostView[];
 }
 
 /** A group of consecutive days in the same city, computed on read (ITN-09). */
@@ -245,4 +262,12 @@ export interface PublicItineraryQuery {
   countryCode?: string;
   /** Filter by city id (ITN-21). */
   cityId?: string;
+}
+
+/** Public itinerary summary for batched favourite card lookups (`BON-02`). */
+export interface PublicItineraryCardSummary {
+  id: string;
+  title: string;
+  authorName: string | null;
+  dayCount: number;
 }

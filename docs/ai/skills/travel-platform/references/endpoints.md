@@ -24,6 +24,7 @@ Auth & accounts · Admin · Reference & supporting · Airlines & flights · Flig
 | PATCH | /api/users/me | ACC-09 | User | accounts |
 | DELETE | /api/users/me | ACC-12 | User (role USER) | accounts |
 | GET | /api/auth/verify-email | ACC-02 (B) | Pub | accounts |
+| POST | /api/auth/resend-verification | ACC-02 (B) | Pub (generic 204; replaces pending links) | accounts |
 | POST | /api/auth/forgot-password · /api/auth/reset-password | ACC-07 (B) | Pub | accounts |
 
 ## Admin (all Adm)
@@ -171,3 +172,9 @@ Auth & accounts · Admin · Reference & supporting · Airlines & flights · Flig
 | GET | /api/tags/:tag/posts | BLG-08 | Pub | blog |
 | GET | /api/authors/:id | BLG-12 | Pub | blog |
 | PATCH | /api/posts/:id/itinerary | BLG-13 (B) | Own | blog |
+
+## Favourites
+| Method | Path | Req | Access | Module |
+|---|---|---|---|---|
+| POST · GET | /api/favourites **added** | BON-02 (B) | User | favourites |
+| DELETE | /api/favourites/:targetType/:targetId **added** | BON-02 (B) | User | favourites |

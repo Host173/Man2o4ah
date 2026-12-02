@@ -1,4 +1,5 @@
 import type { Schema } from 'mongoose';
+import { PasswordResetTokenSchema } from '../../src/modules/accounts/schemas/password-reset-token.schema.js';
 import { SessionSchema } from '../../src/modules/accounts/schemas/session.schema.js';
 import { UserSchema } from '../../src/modules/accounts/schemas/user.schema.js';
 import { AuditLogSchema } from '../../src/modules/audit/schemas/audit-log.schema.js';
@@ -6,6 +7,7 @@ import { CommentSchema } from '../../src/modules/blog/schemas/comment.schema.js'
 import { LikeSchema } from '../../src/modules/blog/schemas/like.schema.js';
 import { PostSchema } from '../../src/modules/blog/schemas/post.schema.js';
 import { PostImageCleanupSchema } from '../../src/modules/blog/schemas/post-image-cleanup.schema.js';
+import { FavouriteSchema } from '../../src/modules/favourites/schemas/favourite.schema.js';
 import { FlightBookingSchema } from '../../src/modules/flight-bookings/schemas/flight-booking.schema.js';
 import { AirlineSchema } from '../../src/modules/flights/schemas/airline.schema.js';
 import { FlightSchema } from '../../src/modules/flights/schemas/flight.schema.js';
@@ -30,7 +32,7 @@ import { CitySchema } from '../../src/modules/reference-data/schemas/city.schema
 import { CountrySchema } from '../../src/modules/reference-data/schemas/country.schema.js';
 import { CurrencySchema } from '../../src/modules/reference-data/schemas/currency.schema.js';
 
-/** The 30 collections of data-model §2, each with its Mongoose schema. */
+/** The 31 collections of data-model §2, each with its Mongoose schema. */
 export const ALL_SCHEMAS: Record<string, Schema> = {
   countries: CountrySchema,
   cities: CitySchema,
@@ -39,6 +41,7 @@ export const ALL_SCHEMAS: Record<string, Schema> = {
   currencies: CurrencySchema,
   users: UserSchema,
   sessions: SessionSchema,
+  password_reset_tokens: PasswordResetTokenSchema,
   airlines: AirlineSchema,
   flights: FlightSchema,
   flight_seat_assignments: SeatAssignmentSchema,
@@ -62,4 +65,5 @@ export const ALL_SCHEMAS: Record<string, Schema> = {
   notifications: NotificationSchema,
   email_deliveries: EmailDeliverySchema,
   audit_logs: AuditLogSchema,
+  favourites: FavouriteSchema,
 };

@@ -9,7 +9,7 @@ Generated from `data-model.md`. If they disagree, `data-model.md` wins.
 - **Solid arrow = reference by ID inside the same module.**
 - **Dashed arrow = reference by ID to another module's collection.** Only that module's service may read it.
 - `<<embedded>>` marks subdocuments, not collections. Enum values are written `a/b/c`.
-- Rendered SVGs are snapshots in `diagrams/`; use the `.mmd` sources and this file for the current model. The overview/community SVG snapshots predate GEN-01-B.
+- Rendered SVGs are snapshots in `diagrams/`; use the `.mmd` sources and this file for the current model. The accounts/community SVG snapshots predate ACC-02; the overview/community snapshots also predate GEN-01-B and BON-02.
 
 ## Overview
 
@@ -26,6 +26,7 @@ classDiagram
   namespace accounts {
     class users
     class sessions
+    class password_reset_tokens
   }
   namespace flights {
     class airlines
@@ -72,12 +73,16 @@ classDiagram
   namespace audit {
     class audit_logs
   }
+  namespace favourites {
+    class favourites_["favourites"]
+  }
 
   cities --> countries
   airports --> cities
   attractions --> cities
   countries --> currencies
   sessions --> users
+  password_reset_tokens --> users
   flights_ --> airlines
   flight_seat_assignments --> flights_ : flightId and cabinId
   flight_seat_assignments ..> flight_bookings_ : bookingId and passengerId
@@ -104,6 +109,9 @@ classDiagram
   reports ..> posts : target (post, comment, review, itinerary)
   email_deliveries --> notifications_ : notificationId (optional)
   email_deliveries ..> users : recipient
+  favourites_ ..> users : userId
+  favourites_ ..> hotels_ : targetId when hotel
+  favourites_ ..> itineraries_ : targetId when itinerary
 ```
 
 ## Accounts Reference
@@ -144,6 +152,9 @@ classDiagram
     class User {
       name : string
       email : string unique
+      emailVerifiedAt : Date? (null means pending)
+      emailVerificationId : string?
+      emailVerificationExpiresAt : Date?
       passwordHash : string
       role : user/admin/airline_moderator/hotel_moderator
       status : active/suspended/deactivated
@@ -167,6 +178,11 @@ classDiagram
       expiresAt : Date (TTL)
       absoluteExpiresAt : Date (immutable)
     }
+    class PasswordResetToken {
+      userId : ObjectId (unique)
+      tokenHash : string (unique)
+      expiresAt : Date (TTL)
+    }
   }
   City --> Country : countryCode
   Airport --> City : cityId
@@ -175,6 +191,7 @@ classDiagram
   User *-- "0..1" ModeratorOf
   User ..> Currency : preferredCurrency
   Session "*" --> "1" User : userId
+  PasswordResetToken "0..1" --> "1" User : userId
 ```
 
 ## Flights
@@ -483,6 +500,7 @@ classDiagram
       notes : string?
       activities : Activity[]
       budgetEntries : BudgetEntry[]
+      bookings : BookingCost[] optional
     }
     class Activity {
       <<embedded>>
@@ -509,6 +527,13 @@ classDiagram
       amountMinor : int
       currency : string
     }
+    class BookingCost {
+      <<embedded>>
+      bookingType : flight/hotel
+      bookingId : ObjectId? private, absent on clones
+      amountMinor : int snapshot
+      currency : string
+    }
   }
   namespace fx {
     class ExchangeRate {
@@ -523,6 +548,7 @@ classDiagram
   Itinerary *-- "0..*" TransportCost
   Day *-- "0..*" Activity
   Day *-- "0..*" BudgetEntry
+  Day *-- "0..*" BookingCost
   TransportCost ..> Day : dayId
 ```
 
@@ -583,10 +609,11 @@ classDiagram
     }
     class EmailDelivery {
       deliveryKey : string (unique)
-      kind : notification/moderator_invitation
+      kind : notification/moderator_invitation/email_verification
       userId : ObjectId
       notificationId : ObjectId?
       invitationEventId : string?
+      verificationRequestId : string?
       status : pending/sending/sent/failed
       attempts : int
       nextAttemptAt : Date
@@ -608,6 +635,20 @@ classDiagram
   namespace itineraries {
     class Itinerary
   }
+  namespace accounts {
+    class User
+  }
+  namespace hotels {
+    class Hotel
+  }
+  namespace favourites {
+    class Favourite {
+      userId : ObjectId
+      targetType : hotel/itinerary
+      targetId : ObjectId
+      createdAt : Date
+    }
+  }
   Comment "*" --> "1" Post : postId
   Post "*" ..> "0..1" Itinerary : itineraryId (BLG-13)
   Like "*" --> "1" Post : postId (unique postId+userId)
@@ -615,4 +656,8 @@ classDiagram
   Report ..> Post : targetType + targetId
   Report ..> Comment : targetType + targetId
   EmailDelivery "*" --> "0..1" Notification : notificationId
+  Favourite "*" ..> "1" User : userId
+  Favourite ..> Hotel : targetId when hotel
+  Favourite ..> Itinerary : targetId when itinerary
+  note for Favourite "Unique userId + targetType + targetId<br/>List index userId + createdAt DESC + _id DESC"
 ```

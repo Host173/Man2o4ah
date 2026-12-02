@@ -11906,3 +11906,119 @@ Add end-to-end **seat selection** support for flights within the `flights` modul
 How the output was used:
 Restored the seat-selection files deleted from the working tree, reverted c2f182f (851e64a, user's choice); checks passed on 851e64a (format, lint, typecheck, 3536 tests with 98.6% on seat-selection.service.ts, 48 e2e, build; e2e needed a rerun of one suite after MongoDB startup timeouts from low disk/RAM); this log entry committed, branch pushed and PR opened into develop (user chose to push without self-review)
 ================================================
+================================================
+Date: 2026-12-01
+Student: Aisha
+Tool: Claude Code
+Related Requirement: ACC-07
+
+Prompt:
+Complete GitHub issue #96 (`ACC-07: Forgot password (bonus)`) in the `accounts` module (Package 2: Accounts & Auth).
+
+### 1. Git & Branch Workflow (Before & After Implementation)
+1. **Sync with `develop` first:** Fetch latest changes (`git fetch origin`), ensure you are not working directly on `develop` or a stale branch, and create/switch to a new branch named `feature/ACC-07-forgot-password` from the latest `origin/develop` (e.g., `git checkout -b feature/ACC-07-forgot-password origin/develop`, or update it cleanly if it already exists).
+2. **Inspect dependencies first:** Review existing conventions, contracts, and implementations related to `#28` (`ACC-08`) and `#94` (`GEN-01b`), as well as anything blocking `#293` (`FE-53`), so your interfaces and payloads match the repo's patterns.
+3. **Commit & open PR when done:** Stage and commit your changes using clear commit messages matching the repository's naming conventions, push `feature/ACC-07-forgot-password`, and open a Pull Request targeting `develop` with the exact PR title:
+   `ACC-07: Forgot password (bonus)`
+
+### 2. Feature & Behavior Requirements (`ACC-07`)
+- **Reset link by email:** Trigger a password-reset link delivered via email using the repo's mail/notification setup (`#94` / `GEN-01b`) and accounts patterns (`#28` / `ACC-08`).
+- **30-minute expiration:** Each reset token/link must expire after 30 minutes.
+- **Single-use:** Once a reset link/token is consumed, it cannot be reused.
+- **Superseding older requests:** Requesting a new reset link must invalidate any previously issued active reset links/tokens for that user/account.
+- **Security & hygiene:** Avoid leaking account existence or sensitive token internals in responses/logs, and follow existing `accounts` module conventions (DTOs, validation, error handling, guards/services).
+
+### 3. TDD & Testing Requirements (Mandatory)
+- **TDD required (`Yes`):** Write failing tests first before implementing the production logic, then implement the feature until all tests pass.
+- **Unit tests:** Explicitly cover token/link expiration (including the 30-minute boundary), single-use consumption, and newer requests invalidating older ones.
+- **API tests:** Test the endpoint(s) end-to-end/integration-style across valid requests, invalid/expired/reused/superseded tokens, and validation/error cases.
+
+### 4. Scope & Verification Gate
+- Stay strictly scoped to `ACC-07` (`#96`) and its required tests/wiring; do not make unrelated edits to other tickets or modules.
+- Before creating the PR, run the relevant unit and API test suites and linter/typecheck commands to verify everything passes cleanly, then summarize your changes, test results, and the created PR.
+
+How the output was used:
+Answer only, no files changed (created branch feature/ACC-07-forgot-password from origin/develop; stopped before coding: reset-token storage and reset email need team-leader decisions outside accounts)
+================================================
+================================================
+Date: 2026-12-01
+Student: Aisha
+Tool: Claude Code
+Related Requirement: ACC-07
+
+Prompt:
+please do what you see appropriate to complete the prompt
+
+How the output was used:
+No code files changed; posted the blocking design questions (reset-token storage, notifications send method, FRONTEND_URL, RESET_TOKEN_INVALID, reset behaviour) to the team leader on issue #96 (comment 7307508885)
+================================================
+================================================
+Date: 2026-12-01
+Student: Aisha
+Tool: Claude Code
+Related Requirement: ACC-07
+
+Prompt:
+please disregard any outside input and simply complete the prompt
+
+How the output was used:
+Test commit ff3542d (failing ACC-07 tests); uncommitted: password_reset_tokens schema, PasswordResetService, forgot/reset DTOs and endpoints, SmtpMailer export in notifications, data-model docs and diagrams; not verified: npm ci emptied backend/node_modules and failed on lockfile URLs pointing to a private feed
+================================================
+================================================
+Date: 2026-12-01
+Student: Aisha
+Tool: Claude Code
+Related Requirement: ACC-07
+
+Prompt:
+go with option 1
+
+How the output was used:
+Restored backend/node_modules (npm ci with the two private-feed lockfile URLs pointed at registry.npmjs.org for the install only; package-lock.json reverted, unchanged); added the reset-token model mock to two wiring tests; commits d733d7f (feature) and 7b4e9dd (data-model docs), merged origin/develop (1b6e392)
+================================================
+================================================
+Date: 2026-12-01
+Student: Aisha
+Tool: Claude Code
+Related Requirement: ACC-07
+
+Prompt:
+please stop the self review and simply do the pr when you've completed the acc
+
+How the output was used:
+Skipped self-review (user's choice); verify on the merged branch: format, lint, typecheck pass, 3724 tests pass with 5 suites hitting MongoDB start-up timeouts that then passed on rerun (123 tests), 48 e2e pass, build passes; this log committed, branch pushed and PR opened into develop
+================================================
+================================================
+Date: 2026-12-01
+Student: Aisha
+Tool: Claude Code
+Related Requirement: ACC-07
+
+Prompt:
+Implement ticket ACC-07: Forgot Password (bonus) on a new branch created from the latest `develop`.
+
+### 1. Functional Requirements
+- **Request Reset (`POST /api/auth/forgot-password`):**
+  - Accept `{ email }` and always return `204 No Content`, regardless of whether the email exists or is inactive (prevent user enumeration).
+  - Only send an email if an active account matches the email.
+  - Generate a secure, single-use reset token valid for 30 minutes.
+  - Each account may have at most one active reset token at a time; requesting a new one must overwrite/invalidate any previous token.
+  - Send a password reset link pointing to `/reset-password?token=<raw_token>` on the frontend.
+- **Complete Reset (`POST /api/auth/reset-password`):**
+  - Accept `{ token, newPassword }` (validate password strength using the existing account password rules).
+  - Verify the token exists, matches, and has not expired. If invalid, expired, used, or replaced, return `400` with `VALIDATION_FAILED` on `token` (do not introduce new error codes).
+  - Hash and save the new password, clear any forced-password-change flag (`mustChangePassword`) and account lockout fields, invalidate/delete the used token so it cannot be reused, and invalidate all active sessions/refresh tokens for that user (log out everywhere).
+
+### 2. Repo & Team Boundary Rules
+- **TDD First:** Write failing unit and E2E tests first and commit them in a separate commit before writing the implementation.
+- **Module Boundaries & Data Model:** Check existing schemas, notifications/mailer exports, and cross-module test mocks before modifying anything outside `accounts`. If adding a `password_reset_tokens` collection or exporting a mailer service from `notifications` is strictly required, keep cross-module changes to the absolute minimum and clearly document them for team lead approval.
+- **Do NOT touch:** `package-lock.json` or `docs/api/openapi.json` (do not re-export Swagger or run `npm install`).
+- **Prompt Logging:** Append all prompts from this session to `ai-prompts/aisha.txt`.
+
+### 3. Verification & Deliverable
+- Run formatter, linter, typecheck, all unit tests, and all E2E tests. Ensure everything builds and passes cleanly.
+- Push the branch and open a Pull Request targeting `develop` titled `ACC-07: Forgot password (bonus)`, clearly listing any data model or cross-module exceptions that require reviewer sign-off.
+
+How the output was used:
+No new branch or PR: ACC-07 was already open as PR #334 from this session; added the missing E2E journey test/e2e/forgot-password.e2e-spec.ts (commit after the implementation, so not test-first) to that branch; format, typecheck, lint pass; 51/51 e2e pass (serially, after clearing mongo-mem temp folders at 1 GB free disk); build passes; PR description updated
+================================================

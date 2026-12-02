@@ -5,8 +5,8 @@ function toUpperSnake(key: string): string {
 }
 
 describe('ErrorCode', () => {
-  it('has 33 entries', () => {
-    expect(Object.keys(ErrorCode)).toHaveLength(33);
+  it('has 35 entries', () => {
+    expect(Object.keys(ErrorCode)).toHaveLength(35);
   });
 
   it('uses the key in UPPER_SNAKE as every value', () => {

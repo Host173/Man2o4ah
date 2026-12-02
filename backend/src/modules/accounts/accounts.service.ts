@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -111,6 +112,25 @@ export class AccountsService {
    */
   private appEvents(): AppEvents {
     return this.moduleRef.get(AppEvents, { strict: false });
+  }
+
+  /**
+   * ACC-02: 403 EMAIL_NOT_VERIFIED only for an explicitly pending account.
+   * Legacy/admin-created accounts have no verification marker and keep access.
+   * This checks email eligibility only; the caller authenticates the user.
+   */
+  async assertEmailVerified(userId: string): Promise<void> {
+    if (
+      await this.userModel.exists({
+        _id: userId,
+        emailVerifiedAt: { $type: 10 },
+      })
+    ) {
+      throw new ForbiddenException({
+        code: ErrorCode.EmailNotVerified,
+        message: 'Verify your email before booking.',
+      });
+    }
   }
 
   /**

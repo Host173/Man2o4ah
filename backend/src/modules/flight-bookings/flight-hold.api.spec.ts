@@ -8,7 +8,8 @@ import { loginAs } from '../../../test/support/auth.js';
 import { HOOK_TIMEOUT } from '../../../test/support/mongo-memory.js';
 import { createTestApp, type TestApp } from '../../../test/support/test-app.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
-import { UserRole } from '../accounts/schemas/user.schema.js';
+import { User, UserRole } from '../accounts/schemas/user.schema.js';
+import { EmailVerificationService } from '../accounts/auth/email-verification.service.js';
 import { FlightsService } from '../flights/flights.service.js';
 import { SeatInventory } from '../flights/seat-inventory.js';
 import { FlightBookingsModule } from './flight-bookings.module.js';
@@ -86,6 +87,39 @@ describe('POST /api/flight-bookings/hold (FLT-22)', () => {
   }, HOOK_TIMEOUT);
 
   afterAll(() => t.close(), HOOK_TIMEOUT);
+
+  it('ACC-02 blocks an unverified user without touching seats, then allows a verified hold', async () => {
+    const user = await loginAs(t.connection, UserRole.USER);
+    const verification = t.moduleRef.get(EmailVerificationService);
+    const request = verification.newRequest();
+    await t.connection
+      .model(User.name)
+      .updateOne(
+        { _id: user.id },
+        { $set: { emailVerifiedAt: null, ...request } },
+      );
+    const before = seats.counters(FLIGHT, CABIN);
+    const count = await bookings.countDocuments();
+    const blocked = await t
+      .http()
+      .post(URL)
+      .set('Cookie', user.cookie)
+      .send(body())
+      .expect(403);
+    expect(blocked.body.code).toBe('EMAIL_NOT_VERIFIED');
+    expect(seats.counters(FLIGHT, CABIN)).toEqual(before);
+    expect(await bookings.countDocuments()).toBe(count);
+    const link = new globalThis.URL(
+      (await verification.getLink(user.id, request.emailVerificationId))!,
+    );
+    await t.http().get(`${link.pathname}${link.search}`).expect(204);
+    await t
+      .http()
+      .post(URL)
+      .set('Cookie', user.cookie)
+      .send(body())
+      .expect(201);
+  });
 
   it('answers 201 with the hold, owned by the logged-in user', async () => {
     const user = await loginAs(t.connection, UserRole.USER);

@@ -5,6 +5,7 @@ import { HealthModule } from '../../src/health/health.module.js';
 import { AdminModule } from '../../src/modules/admin/admin.module.js';
 import { AuditModule } from '../../src/modules/audit/audit.module.js';
 import { BlogModule } from '../../src/modules/blog/blog.module.js';
+import { FavouritesModule } from '../../src/modules/favourites/favourites.module.js';
 import { FlightBookingsModule } from '../../src/modules/flight-bookings/flight-bookings.module.js';
 import { FlightsModule } from '../../src/modules/flights/flights.module.js';
 import { FxModule } from '../../src/modules/fx/fx.module.js';
@@ -46,6 +47,7 @@ describe('PLT-07 OpenAPI export', () => {
         ItinerariesModule,
         FxModule,
         BlogModule,
+        FavouritesModule,
         ModerationModule,
         AdminModule,
         NotificationsModule,

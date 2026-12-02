@@ -2495,4 +2495,56 @@ describe('ItinerariesService (ITN-01, ITN-03)', () => {
       });
     });
   });
+
+  describe('getPublicViewsByIds (BON-02)', () => {
+    it('returns visible public itineraries with authorName and omits private, hidden, deactivated-author, unknown, and malformed ids', async () => {
+      const owner = await loginAs(t.connection, UserRole.USER);
+      const pub = await itineraries.create(createDto(), owner.id);
+      await itineraries.update(
+        pub._id,
+        { visibility: ItineraryVisibility.PUBLIC },
+        owner.id,
+      );
+      const priv = await itineraries.create(createDto(), owner.id);
+      const hidden = await itineraries.create(createDto(), owner.id);
+      await itineraries.update(
+        hidden._id,
+        { visibility: ItineraryVisibility.PUBLIC },
+        owner.id,
+      );
+      await itineraries.onUserDeactivated({ userId: owner.id });
+
+      // Reactivate owner so `pub` is visible again, then hide `hidden` directly
+      await itineraries.onUserReactivated({ userId: owner.id });
+      await t.connection
+        .collection('itineraries')
+        .updateOne(
+          { _id: new Types.ObjectId(hidden._id) },
+          { $set: { isHidden: true } },
+        );
+
+      expect(await itineraries.getPublicViewsByIds([])).toEqual(new Map());
+
+      const views = await itineraries.getPublicViewsByIds([
+        pub._id,
+        pub._id,
+        priv._id,
+        hidden._id,
+        new Types.ObjectId().toHexString(),
+        'bad-id',
+      ]);
+
+      expect([...views.entries()]).toEqual([
+        [
+          pub._id,
+          {
+            id: pub._id,
+            title: expect.any(String),
+            authorName: expect.any(String),
+            dayCount: 0,
+          },
+        ],
+      ]);
+    });
+  });
 });

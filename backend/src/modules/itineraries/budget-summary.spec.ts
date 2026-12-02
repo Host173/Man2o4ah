@@ -132,6 +132,41 @@ describe('budget summary calculator (ITN-14, ITN-18)', () => {
     });
   });
 
+  it('counts booked flight and hotel snapshots once in their day, category and city group (ITN-27)', async () => {
+    const data = input();
+    const withBookings = {
+      ...data,
+      days: data.days.map((day, index) => ({
+        ...day,
+        bookings:
+          index === 0
+            ? [
+                {
+                  bookingType: 'flight' as const,
+                  amountMinor: 100,
+                  currency: 'USD',
+                },
+                {
+                  bookingType: 'hotel' as const,
+                  amountMinor: 200,
+                  currency: 'USD',
+                },
+              ]
+            : [],
+      })),
+    };
+    const result = buildBudgetSummary(withBookings, await converter(), 'EGP');
+    expect(result.total.amountMinor).toBe(57600);
+    expect(result.byCategory.intercity_transport.amountMinor).toBe(40000);
+    expect(result.byCategory.accommodation.amountMinor).toBe(11000);
+    expect(result.byDay.map((day) => day.total.amountMinor)).toEqual([
+      47100, 500, 10000,
+    ]);
+    expect(result.byCityGroup.map((group) => group.total.amountMinor)).toEqual([
+      47600, 10000,
+    ]);
+  });
+
   it('rounds each conversion half up before summing', async () => {
     const data: BudgetSummaryInput = {
       startDate,

@@ -91,6 +91,14 @@ repository root, Bash: bash .github/scripts/check-backend-image.sh man2o4ah-back
 
 Docker must be running in Linux-container mode. The container smoke check does not connect to Atlas or write application data.
 
+If an automatic PR run is missing, a maintainer can explicitly run the existing CI workflow against its branch:
+
+```text
+gh workflow run ci.yml --ref YOUR_BRANCH
+```
+
+Manual CI runs always check both apps, regardless of changed paths. They cannot deploy: the deployment job accepts only pushes to `develop` or `main`. Inspect the resulting run before treating the required `ci-ok` check as satisfied; a successful dispatch request alone does not mean tests passed.
+
 Before calling the first cloud release ready, also test login/refresh, an actual flight-ticket or itinerary PDF, the required booking/payment workflows in test mode, and an uploaded image across both a backend restart and a redeployment. Health checks alone do not prove these workflows or upload persistence.
 
 ## Failure and recovery

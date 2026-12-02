@@ -7,26 +7,37 @@ description: "Warm cream surfaces, deep navy frames, and dusk photography with o
 
 **Provenance:** original Voyara proposal by Jana (`janaelmenshawy`) in
 [PR #317](https://github.com/pierreofficial/Man2o4ah/pull/317), carried from its corrected snapshot
-`a32d6868ddcc055d4ae6ddb8bf91459f5fa197ca`. This replacement documentation proposal is tracked by
+`a32d6868ddcc055d4ae6ddb8bf91459f5fa197ca`. The design specification merged in
+[PR #324](https://github.com/pierreofficial/Man2o4ah/pull/324) on 2026-12-01, tracked by
 [GEN-17, issue #323](https://github.com/pierreofficial/Man2o4ah/issues/323). The original generation
-prompt is unavailable; this handoff does not reconstruct it or imply design approval.
+prompt is unavailable; this handoff does not reconstruct it or turn relayed approval into a formal
+GitHub review.
 
-Visual specification for review: how Voyara looks, behaves and is built on the frontend, based on the
+Visual implementation reference: how Voyara looks, behaves and is built on the frontend, based on the
 Voyara mockups (six screens: Home, Search results, Destination details, Plan your trip, Booking
-summary, My trips). Appendix A specifies the CSS tokens; no token stylesheet is implemented in
-this PR. If a rule you need is missing, ask the team lead, then add it here in the same PR.
+summary, My trips). Appendix A specifies the CSS tokens, implemented in
+[`frontend/src/styles/tokens.css`](frontend/src/styles/tokens.css). If a rule you need is missing,
+ask the team lead, then add it here in the same PR.
 
-Companion documents: _Frontend pages and flows_ (pages P01 to P52, features X01 to X10, flows) and
-_Frontend diagrams_. This file says how pages look. It never changes what they contain.
+**Companion-document gap:** _Frontend pages and flows_ (pages P01 to P52, features X01 to X10,
+flows) and _Frontend diagrams_ were referenced in the original handoff, but their canonical files
+or links have not been supplied in this repository. Do not treat those names as available documents
+or reconstruct their contents. Use the recorded
+[frontend guidance](docs/ai/skills/travel-platform/references/frontend.md) and each ticket's
+acceptance criteria for routes and behavior; they do not replace the missing companion materials.
+Ask the team lead to supply or confirm any missing page/flow design needed for your ticket.
+This file says how pages look. It never changes what they contain.
 
 **Scope rule:** this file only describes what the mockups show, plus the form and feedback controls
 every page needs, drawn from the same tokens. Anything the pages document asks for that is not
 specified here needs a design review under section 18 before implementation. Section 17 records
 the decisions and implementation follow-ups. Nobody invents a component in the meantime.
 
-**Status:** specification prepared for review; mobile typography is defined in section 4 and stack
-approval was relayed by Pierre (section 17). Nothing is built yet. The relayed approval is not a
-formal GitHub review; team lead review is still required before merge.
+**Status (2026-12-02):** the design specification and frontend foundations FE-81, FE-82 and FE-52
+are merged. Tokens, fonts, shared primitives and the development component preview are implemented;
+section 17 links the merged work. This does not mean every component or page in sections 15 and 16
+is implemented. Mobile typography is defined in section 4; historical stack-approval provenance is
+preserved in section 17. Future design changes still follow section 18 and the normal review gate.
 
 ---
 
@@ -385,9 +396,10 @@ rounded:
 ## 7. Iconography
 
 Line icons on a 24px grid, 1.75 stroke, round caps, `currentColor`, shown at 20px (16px inside
-buttons and meta rows). One set only: lucide-react (approval provenance in section 17). Any shared
-wrapper follows the existing `frontend/src/components/ui/` convention and kebab-case filenames;
-its exact filename and exports are implementation details for FE-52, not a public API defined here.
+buttons and meta rows). One set only: lucide-react (approval provenance in section 17). The shared
+wrapper is implemented as [`Icon`](frontend/src/components/ui/icon.tsx) under
+`frontend/src/components/ui/`; reuse it rather than adding a second wrapper. Its types and tests
+define the API, not this design document.
 Decorative icons get `aria-hidden="true"`; icon-only buttons need a label.
 
 Icons the mockups use, with fixed meanings: compass-star mark (logo), search,  bell
@@ -729,9 +741,10 @@ Included Services checklist, "Proceed to Payment". My trips: trip card with the 
 
 ## 17. Decision record and implementation follow-ups
 
-Sections 15 and 16 specify shared controls and page recipes using section 3 tokens; they are not
-implemented components. API-supplied business data (section 14) and role-specific operational rules
-remain governed by the requirements, decisions and data model.
+Sections 15 and 16 specify shared controls and page recipes using section 3 tokens. Some are now
+implemented in the shared component library; the catalog is not a claim that every listed component
+or page exists. API-supplied business data (section 14) and role-specific operational rules remain
+governed by the requirements, decisions and data model.
 
 **Stack approval provenance (2026-12-01):** Pierre relayed: "Kareem approves the proposed CSS
 Modules/variables, fonts and lucide-react stack". Appendix B records those choices. This is a
@@ -744,11 +757,34 @@ title scale, stays above the serif's 28px minimum, and retains the smaller 28px 
 scale on narrow screens. The display and page title keep their distinct weights and page roles.
 The YAML in section 4 is authoritative; the conflicting alternatives are no longer specifications.
 
-**Icon organization follow-up:** the requester answered "Not decided" for the wrapper location.
-No exact file or exports are chosen here, and no canonical wrapper exists in this PR. FE-52 chooses
-the implementation under `frontend/src/components/ui/` with kebab-case filenames, following
-`docs/ai/skills/travel-platform/references/frontend.md` §§2 and 9. This does not add a new public
-component API or require another visual-design decision before document review.
+**Icon organization history:** the requester originally answered "Not decided" for the wrapper
+location. FE-52 has since supplied the canonical [`Icon`](frontend/src/components/ui/icon.tsx)
+wrapper under `frontend/src/components/ui/`, following
+[frontend guidance](docs/ai/skills/travel-platform/references/frontend.md) sections 2 and 9.
+Its source and tests define the implemented API; this records the implementation choice without
+changing the visual specification.
+
+**Merged foundations (2026-12-02):**
+
+- FE-81, [PR #336](https://github.com/pierreofficial/Man2o4ah/pull/336): shared API/auth helpers and
+  route protection. Page tickets reuse this foundation.
+- FE-82, [PR #337](https://github.com/pierreofficial/Man2o4ah/pull/337): frontend component tests,
+  isolated Playwright page/journey tests and automatic CI checks. See
+  [testing guidance](docs/ai/skills/travel-platform/references/testing.md) for the current commands
+  and required checks.
+- FE-52, [PR #335](https://github.com/pierreofficial/Man2o4ah/pull/335): shared primitives,
+  [tokens](frontend/src/styles/tokens.css), root font wiring and the
+  [component preview](frontend/src/app/dev/components/page.tsx), including its browser test.
+
+**Implementation handoff:** check the [shared component sources](frontend/src/components/ui/) and
+the preview for what is available; reuse those implementations rather than building duplicates.
+Unimplemented catalog items and full page flows still need implementation under the relevant ticket
+and ownership rules. This status record does not change any ticket's acceptance criteria.
+
+Run `npm run dev` in `frontend/` and open `/dev/components` to inspect the preview. It is not linked
+from public navigation and sets `noindex`. A normal production build without
+`ENABLE_COMPONENT_PREVIEW=1` returns 404 for this route; the flag is evaluated at build time.
+`npm run build:e2e` enables it for isolated browser tests only. Do not deploy the browser-test build.
 
 ## 18. Governance
 
@@ -866,17 +902,20 @@ html { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; color: 
 
 | Concern             | Choice                                                         | Status                       |
 | ------------------- | -------------------------------------------------------------- | ---------------------------- |
-| Framework           | As set in `frontend.md`                                        | Confirmed by the shell ticket |
-| Component tests     | Vitest + Testing Library + jsdom                               | Confirmed                    |
-| Styling             | CSS Modules + the variables in Appendix A                      | Approval relayed by Pierre (§17) |
-| Fonts               | Cormorant Garamond (500, 600) and Plus Jakarta Sans (400, 500, 600, 700) via the font loader | Approval relayed by Pierre (§17) |
-| Icons               | lucide-react; wrapper organization follows the existing shared-component convention, with no exact file or exports specified here | Stack approval relayed by Pierre (§17); dependency added by implementation ticket |
+| Framework           | As set in [frontend guidance](docs/ai/skills/travel-platform/references/frontend.md) | Implemented in the frontend app |
+| Component tests     | Vitest + Testing Library + jsdom                               | Implemented in FE-82          |
+| Browser tests       | Playwright + Chromium; shared checks from [testing guidance](docs/ai/skills/travel-platform/references/testing.md) | Implemented in FE-82; preview covered in FE-52 |
+| Styling             | CSS Modules + the variables in Appendix A                      | Implemented in FE-52; approval provenance in §17 |
+| Fonts               | Cormorant Garamond (500, 600) and Plus Jakarta Sans (400, 500, 600, 700) via the font loader | Implemented in FE-52; approval provenance in §17 |
+| Icons               | lucide-react through the shared [Icon wrapper](frontend/src/components/ui/icon.tsx) | Implemented in FE-52; approval provenance in §17 |
 | Currency display    | Flight/hotel prices, payments and refunds stay in USD (PAY-04); itinerary budgets use the supported currencies and conversion rules in ITN-18 | Required by PAY-04 / ITN-18 |
 
 ## Components
 
-This PR contains specifications only, not component implementations or HTML sticker sheets.
-Shared primitives belong in `frontend/src/components/ui/`, as defined by
-`docs/ai/skills/travel-platform/references/frontend.md` §§2 and 9. FE-52 (issue #292) implements
-the shared controls after the design is decided; it is not the ticket for this design proposal.
+This document is a specification, not a component library or HTML sticker sheet.
+The shared primitives supplied by FE-52 are in
+[`frontend/src/components/ui/`](frontend/src/components/ui/), following
+[frontend guidance](docs/ai/skills/travel-platform/references/frontend.md) sections 2 and 9.
+Use the [development preview](frontend/src/app/dev/components/page.tsx) to inspect implemented states;
+sections 15 and 16 remain specifications for both implemented and outstanding UI work.
 Do not import nonexistent `components/*.html` files or treat this document as implemented code.

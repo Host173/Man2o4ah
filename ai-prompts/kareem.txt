@@ -5127,3 +5127,150 @@ Prompt:
 How the output was used:
 Imported both bundles into separate worktrees, verified them (FE-52: npm run verify exit 0, Tests 107 passed; FE-81: verify exit 0, vitest 148 passed), pushed both branches and opened PRs #335 (FE-52) and #336 (FE-81) into develop.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-62a
+
+Prompt:
+Kareem's ticket FE-62a. Your full instructions are the execution file below (FE62a_EXECUTION.md, attached by Kareem). Kareem's notes for this session:
+- Work on the branch named in §B, created from the latest origin/develop. This overrides any default `claude/...` branch the environment suggests.
+- Do NOT push, open a PR or merge. When `npm run verify` is green, give the report described in §A and stop. Kareem will review it and then tell you to push/open the PR or what to change.
+- Follow the project rules in README.md "Team rules" and AGENTS.example.md (prompt log in `ai-prompts/kareem.txt`: log this message as the prompt, add `[Attached: FE62a_EXECUTION.md]` and paste the file content below unchanged).
+[Attached: FE62a_EXECUTION.md]
+
+# FE-62a — Trip search bar: shell and flights tab
+
+Execution file for a coding agent. Read all of it before starting: section A is shared by Kareem's frontend tickets, sections B onward are this ticket.
+
+## A. Rules for this run (read first)
+
+**Project.** Man2o4ah, the travel platform. Frontend: `frontend/` (Next.js **16.4** App Router, React 19, TypeScript, CSS Modules, lucide-react). Backend: `backend/` (NestJS) — read it, never change it. Next.js 16 differs from your memory (`proxy.ts`, async `params`/`searchParams`/`cookies()`/`headers()`, `PageProps<'/route'>` and `LayoutProps<'/route'>` global types): read the bundled docs in `frontend/node_modules/next/dist/docs/01-app/` for any API you use.
+
+**Read before coding (only these):** `DESIGN.md` §3–§15 and Appendix A (the look: tokens only, allowed color pairs, states, 44px targets, one orange action per section); `docs/ai/skills/travel-platform/references/frontend.md` §2–§9 and §12; the existing code you build on: `frontend/src/components/ui/*` (FE-52 primitives — reuse them, never restyle them), `frontend/src/lib/{routes,auth,env}.ts`, `frontend/src/lib/api/*` (FE-81: `serverFetch`, `publicFetch`, `apiFetch`, `ApiError`, `withQuery`, generated types in `types.ts`/`schema.d.ts`), `frontend/e2e/support/*` (FE-82: `test`/`expect` fixtures with `role`, `api`, automatic page checks).
+
+**Precondition.** FE-52 (shared UI components) must be merged into `origin/develop` (`git log origin/develop --oneline | grep -q 'FE-52'`). If it isn't, stop and report — the team rule forbids branching from another ticket's branch. The same applies to any ticket listed under "Needs merged" in §B.
+
+**Git.** Branch from the latest `origin/develop`: the branch name given in §B. Commits: Conventional Commits ending with the ticket key, e.g. `feat(ui): add currency picker (FE-64)`; commit each verified unit. Keep the branch current by **merging** `origin/develop` (never rebase, never force-push). **Do not push, open a PR, or touch `develop`/`main` unless Kareem tells you to in this session.** If he asks for a PR: target `develop`, title exactly `<KEY>: <title>` from §B, fill `.github/pull_request_template.md`. Never commit `.env*` files except `.env.example`.
+
+**Prompt log.** Append this session's prompts to `ai-prompts/kareem.txt` in the course format already used in that file (append only; never edit earlier lines; secrets → `<removed>`).
+
+**Scope.** Change only the files this file lists (plus tests and docs it names). If you need to touch another file, do the smallest change and list it in the report. Don't build things other tickets own (listed under "Not in this ticket").
+
+**This file can be wrong.** Follow it, but if something in it contradicts the code, the API (`docs/api/openapi.json`), `DESIGN.md` or the bundled Next docs, or a gate can't pass as written, choose the correct behavior, fix it, and list each deviation in the report ("Exec file said X; did Y because Z"). Never weaken, skip or delete a test to get green.
+
+**Working method (time and tokens).**
+- Start slow commands in the **background** as soon as they can start, keep working, and only wait when you need their result: `npm ci` in `frontend/` and `backend/` at the start; `npx playwright install chromium` if browsers are missing; later the full `npm run verify`. Never sit idle waiting on a command while there is work you can do.
+- While coding, run only the narrow checks for what you changed (`npx vitest run <files>`, `npx tsc --noEmit -p .`, `npx eslint <files>`, `npx playwright test e2e/pages/<file>.spec.ts`). Run the full local CI once at the end.
+- Use at most one helper agent, only for a clearly separable job, with a short prompt (the task, the files, the check that must pass). Don't paste this file into it. Don't re-read files already in your context.
+
+**Local CI (must be green before you report).** In `frontend/`: `npm run verify` (format, lint, typecheck, unit tests, e2e build, ISR check, Playwright). Playwright starts the backend browser server itself (`npm --prefix ../backend run test:browser-server`), so `backend/` needs `npm ci` too. Also check locally what the PR checks would check: branch name matches `^(feature|fix|chore|docs|test|refactor)/<KEY>-…`, every commit subject is Conventional and ends with `(<KEY>)`, and `ai-prompts/kareem.txt` has a new entry with no earlier line changed (`git diff origin/develop -- ai-prompts/` shows only added lines).
+
+**Report (short).** Commits (hash + subject) · each gate with its result line · deviations from this file (one line each) · decisions this file left open (one line each) · anything another ticket must know · manual checks still owed. Then stop.
+
+## B. Ticket
+
+- **Key / title:** `FE-62a: Trip search bar: shell and flights tab` · issue #295 · requirements FLT-11, FLT-12, FLT-02, GEN-14
+- **Branch:** `feature/FE-62a-search-bar-flights`
+- **Needs merged:** FE-52. **Run in round 1** (parallel with FE-64 and FE-65). FE-62b (hotels tab) builds on this.
+- **Model:** Opus, high effort (two accessible composite widgets: a combobox and a date grid).
+
+**Why.** The search bar is the first thing every traveller uses and it appears on Home and every results page. It must only ever produce a valid search (FLT-11/FLT-12 rules), keep every criterion in the URL so back/refresh/share work (GEN-14, frontend.md §4), and be fully usable by keyboard and screen reader.
+
+**URL contract (fixed — FE-02 reads exactly this):** `/flights?from=CAI&to=DXB&depart=YYYY-MM-DD[&return=YYYY-MM-DD]&adults=N&children=N&infants=N[&cabin=economy|premium_economy|business|first]`. `adults`, `children`, `infants` are always present; `return` only for round trips; `cabin` only when chosen. Airport values are IATA codes from the airport list.
+
+**Rules (FLT-11, FLT-12, decided UI limits):** from and to are required, from the airport list only, and different; `depart` ≥ today (the user's local today); `return` ≥ `depart`; adults ≥ 1; infants ≤ adults; adults + children ≤ 9 (UI limit — report it as a decision); children 2–11, infants under 2 (labels only; ages are checked on the booking page).
+
+**Backend facts (verified).** `GET /api/airports?q=&limit=&cityId=` returns `{ items: [{ _id: 'CAI', name: 'Cairo International Airport', cityId: 'cairo', countryCode: 'EG', timeZone }], page, limit, total, totalPages }`; `q` matches the code or the name. `GET /api/cities?q=` returns `{ _id: 'cairo', name: 'Cairo', countryCode }`. Max `limit` is 50. Seeded test airports include CAI, DXB and LHR.
+
+## C. Build (all in `frontend/src/components/search/`, kebab-case files)
+
+| File | What |
+|---|---|
+| `flight-search.ts` | Types, URL build/parse, validation (pure) |
+| `travelers.ts` | Traveller rules and labels (pure) |
+| `date-utils.ts` | `YYYY-MM-DD` date math (pure, no time zones) |
+| `date-range-picker.tsx` (+ css) | `DateRangePicker` (range and single) |
+| `travelers-picker.tsx` (+ css) | `TravelersPicker` |
+| `airport-combobox.tsx` (+ css) | `AirportCombobox` |
+| `flight-search-form.tsx` (+ css) | `FlightSearchForm` |
+| `trip-search.tsx` (+ css) | `TripSearch` shell (tabs, hero and compact variants) |
+| `recent-searches.ts` | Recent searches in `localStorage` |
+| `frontend/src/app/dev/components/trip-search/page.tsx` | Dev preview for Playwright |
+
+### C.1 Pure modules
+- `flight-search.ts`: `type FlightSearch = { from: string; to: string; depart: string; return?: string; adults: number; children: number; infants: number; cabin?: CabinClass }` with `CabinClass` taken from the generated API types. `buildFlightSearchUrl(s)` (exact contract above, params in that order); `parseFlightSearch(params: URLSearchParams | Record<string, string | string[] | undefined>): Partial<FlightSearch>` (drops invalid values; numbers default adults 1 / children 0 / infants 0); `validateFlightSearch(s, today: string): Partial<Record<'from' | 'to' | 'depart' | 'return' | 'travelers', string>>` with plain messages ("Choose a departure airport", "Departure and arrival must be different airports", "Choose a date from today on", "Return can't be before departure", "At least one adult is needed", "Each infant needs an adult", "At most 9 travellers (adults and children)").
+- `travelers.ts`: `canIncrement/canDecrement(kind, counts)` implementing the rules; `travelersLabel(counts)` → `2 adults, 1 child, 1 infant` (singular/plural; zeros omitted except adults).
+- `date-utils.ts`: parse/format `YYYY-MM-DD`, add days/months, compare, start of month, weekday (Monday-first weeks), `todayLocal()` (the user's local date from `new Date()` getters). All arithmetic on UTC `Date`s built from the string so no time-zone shift ever moves a date.
+- `recent-searches.ts`: key `voyara.recentFlightSearches`, max 5, newest first, de-duplicated by URL, every access in `try/catch` (returns `[]` / no-op when storage is unavailable).
+
+### C.2 `AirportCombobox` (`'use client'`) — WAI-ARIA combobox with listbox popup
+Props `{ id, label, value: string | null, onChange(code | null), error?, placeholder? }`. The input has `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-autocomplete="list"`, `aria-activedescendant`; options are `role="option"` with `aria-selected`.
+- Search from 2 characters, debounced 250 ms, with an `AbortController` per query so a slow, older response never overwrites a newer one. Requests: `apiFetch(withQuery('/airports', { q, limit: 8 }))` and `apiFetch(withQuery('/cities', { q, limit: 3 }))` in parallel; for each matched city, `apiFetch(withQuery('/airports', { cityId, limit: 8 }))` (at most 3 extra requests); merge, de-duplicate by code, airports matched directly first, max 8 options.
+- Option: `CAI · Cairo International Airport` (code in 600, the typed part wrapped in `<mark>` styled `accent-tint` with `ink`, DESIGN §3.1) and a second line `.type-caption` `ink-mute`: city name when known from the city results, then the country name from `new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode)`.
+- Keyboard: ArrowDown/ArrowUp move (wrap), Enter selects, Escape closes (second Escape clears), Tab selects nothing and closes. Mouse/touch select. Selected value shows `Cairo International Airport (CAI)`; editing the text clears the value.
+- States inside the popup: "Searching…" (`aria-live="polite"`), "No airports match "{q}"", "Couldn't load airports" with a Retry button. On blur with text but no selection → the parent's validation error "Choose an airport from the list".
+- Popup styling: DESIGN `surface` popover (20px radius, `--shadow-raised`, 1px `line`); option rows 44px min, hover/active `surface-sunken`.
+
+### C.3 `DateRangePicker` (`'use client'`) — DESIGN §15.1 `DateRangePicker`
+Props `{ mode: 'range' | 'single'; start?: string; end?: string; min: string; onChange({ start, end? }); labels: { start: string; end?: string }; error? }`.
+- Trigger: a button showing `Tue 12 Jan → Tue 19 Jan`, `Tue 12 Jan` (single), or "Any date"; lucide `Calendar` icon; it is the labelled control (`aria-haspopup="dialog"`, `aria-expanded`).
+- Popup: a non-modal dialog (`role="dialog"`, `aria-label`) with two month grids from 1000px, one below; previous/next month `IconButton`s. Each grid is a `table role="grid"` with weekday headers; day cells are buttons (44×44) with full accessible names ("Tuesday 12 January 2027"), `aria-selected` on the chosen days, `aria-disabled` before `min`. Endpoints `navy-800` with `on-dark`; days between `accent-tint` with `ink`; today outlined.
+- Keyboard (date grid pattern): arrows ±1 day/±1 week, Home/End start/end of week, PageUp/PageDown ±1 month (Shift ±1 year), Enter/Space selects, Escape closes; roving `tabIndex` (one day in the tab order); focus starts on the selected start or `min`. Clicking outside closes; focus returns to the trigger.
+- Range selection: first pick = start; second pick ≥ start = end and close; second pick < start restarts the range there. Single mode closes after one pick. A footer shows the current selection and a "Clear" text button.
+
+### C.4 `TravelersPicker` (`'use client'`) — DESIGN §15.1 `TravelersPicker`
+Trigger button with lucide `Users` and `travelersLabel`. Popup (280px, DESIGN popover) with three rows — Adults "12+", Children "2–11", Infants "Under 2" — each with the label, the count (`.num`, `aria-live="polite"` on the row), and `−`/`+` `IconButton`s (44px, 1px `line` border) labelled "Remove an adult" / "Add an adult" etc., disabled by the rules (C.1). "Done" closes; Escape closes; focus returns.
+
+### C.5 `FlightSearchForm` (`'use client'`)
+Fields in order: From (`AirportCombobox`), swap `IconButton` (lucide `ArrowLeftRight`, "Swap departure and arrival"), To, trip type `SelectField` (Round trip / One way; one way switches the picker to single and drops `return`), dates (`DateRangePicker`, `min = todayLocal()`), travellers (`TravelersPicker`), cabin `SelectField` (Any cabin / Economy / Premium economy / Business / First), and submit. Props `{ initial?: Partial<FlightSearch>; variant: 'hero' | 'compact' }`. On submit: validate; errors show under their fields (`role="alert"`) and focus moves to the first invalid field; valid → save to recent searches → `router.push(buildFlightSearchUrl(s))`. Hero submit = DESIGN `GoButton` look (52px round `accent`, white `ArrowRight`, accessible name "Search flights"); compact submit = `Button` primary "Search".
+
+### C.6 `TripSearch` (`'use client'`)
+`{ variant: 'hero' | 'compact'; initialFlights?: Partial<FlightSearch>; hotelsTab?: ReactNode; initialTab?: 'flights' | 'hotels' }`. With `hotelsTab` it renders FE-52 `Tabs` ("Flights" / "Hotels") and the matching panel (`tabPanelProps`); without it, only the flights form and no tablist. FE-62b will pass `hotelsTab`.
+- **Hero** (Home): DESIGN's `SearchPill` adapted to five fields: on ≥1000px a single raised `surface` row (radius `--radius-full` when it fits, else `--radius-box`), fields separated by 1px `line` rules, GoButton at the end; 640–999px two rows; below 640px a stacked card (`--radius-box`, fields full width, button full width `lg`). Below the form, up to 3 recent searches as `TextLink`s ("CAI → DXB · 12 Jan"), rendered only after mount (avoid hydration mismatch).
+- **Compact** (results pages): a summary row (`CAI → DXB · Tue 12 Jan – Tue 19 Jan · 3 travellers · Any cabin`) with an "Edit search" secondary `Button` that expands the full form below it (disclosure: `aria-expanded`, `aria-controls`); prefilled from `initialFlights`.
+
+### C.7 Dev preview
+`src/app/dev/components/trip-search/page.tsx`: `if (!isComponentPreviewEnabled()) notFound(); await requireUser();` then a hero `TripSearch` and a compact one prefilled from this page's own `searchParams` via `parseFlightSearch`. Title "Trip search preview".
+
+**Not in this ticket:** the hotels tab (FE-62b), placing the bar on Home (FE-01) and results pages (FE-02), flight results.
+
+## D. Tests
+Vitest:
+- `flight-search.test.ts` (node): build → parse round trip; one-way omits `return`; parse ignores bad values (`adults=abc`, `cabin=gold`, `depart=2027-02-30`); validation table covering every message.
+- `travelers.test.ts`, `date-utils.test.ts` (node): increments at limits; labels singular/plural; month/leap-year math (`2028-02-28` + 1 = `2028-02-29`); weeks start Monday; results identical under `TZ=Pacific/Kiritimati` and `TZ=America/Los_Angeles`.
+- `airport-combobox.test.tsx` (mock `@/lib/api/client`, fake timers): one request batch per typing pause; an older response resolved after a newer one is ignored; city match adds that city's airports; keyboard select sets the value; no-match and error+Retry states; `aria-activedescendant` follows the highlight; axe.
+- `date-range-picker.test.tsx`: opens; days before `min` disabled; arrows/PageDown/Home/End move focus correctly across a month boundary; range pick, reverse pick restarts, single mode closes; Escape closes and focus returns; axe.
+- `travelers-picker.test.tsx`: + disabled at 9 (adults+children); infant + disabled when infants = adults; adult − disabled at 1 and when it would go below infants; label updates.
+- `flight-search-form.test.tsx` (mock `next/navigation`): valid round trip → `router.push` with the exact URL; one way → no `return`; invalid → messages and focus on the first; swap; recent search saved.
+
+Playwright `frontend/e2e/pages/trip-search.spec.ts` (`role: 'user'`), on `/dev/components/trip-search`: type "ca" in From → option "CAI" → select; To "dx" → "DXB"; open dates, pick a start 14 days ahead and end 21 days ahead with the keyboard; travellers 2 adults + 1 child; submit → wait for the URL `…/flights?from=CAI&to=DXB&depart=…&return=…&adults=2&children=1&infants=0` (assert the URL only — the results page is FE-02), then go back to the preview page so the automatic page checks run on it; the recent search link now shows. A one-way search with from = to shows the error and doesn't navigate. At 375px width the form stacks without overflow (the automatic checks cover overflow at all widths).
+
+## E. Docs (same PR)
+- `frontend.md` §4: the flight search URL contract above, and that search forms use `TripSearch`.
+- `DESIGN.md` §15 (governance §18): record `TripSearch` (hero five-field adaptation of `SearchPill`, compact summary + disclosure), `AirportCombobox` (popover, option rows, highlight), the trip-type select and the swap button; add lucide `ArrowLeftRight` and `Calendar`/`Users` meanings to §7 if missing.
+
+## F. Gates
+- **G1** Local CI — `cd frontend && npm run verify` → exit 0.
+- **G2** Narrow — `npx vitest run src/components/search` → pass (also under `TZ=Pacific/Kiritimati`).
+- **G3** Stale-response pin — temporarily remove the abort/ignore of older responses in `AirportCombobox` → its race test fails; restore.
+- **G4** Rule pin — temporarily drop the `infants ≤ adults` check from `validateFlightSearch` → `flight-search.test.ts` fails; restore.
+- **G5** Playwright — `npx playwright test e2e/pages/trip-search.spec.ts` → passes.
+- **G6** Scope — only §C/§D/§E files and `ai-prompts/kareem.txt`.
+
+How the output was used:
+Branch feature/FE-62a-search-bar-flights from origin/develop (24b4f3a); added frontend/src/components/search (flight-search, travelers, date-utils, recent-searches, AirportCombobox, DateRangePicker, TravelersPicker, FlightSearchForm, TripSearch with tests), the /dev/components/trip-search preview, e2e/pages/trip-search.spec.ts, the preview flag for the Playwright server in playwright.config.ts, and the DESIGN.md / frontend.md docs; commits 3e0d47c, 9f6c7e3, 875e68d, df570f4. Not pushed.
+================================================
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-62a
+
+Prompt:
+(answer to the agent's question about the blocked npm install) Allow the registry rewrite (Recommended)
+
+How the output was used:
+Installed frontend and backend dependencies from registry.npmjs.org with the lockfiles' private-feed URLs rewritten only for the install (lockfiles restored, no file changes), then ran the gates.
+================================================

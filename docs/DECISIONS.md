@@ -94,6 +94,9 @@ Infrastructure (not domain modules):
 ## 7. Hosting
 
 - **MongoDB Atlas,** the shared team database required by the course (section 8.11). No self-hosted MongoDB.
+- **Azure App Service (PLT-09):** separate development and production backend/frontend pairs. Backend Linux containers include Chromium and PDF fonts; frontend Node.js 26 apps run Next.js standalone output. Local and browser-test builds keep their existing `next start` output.
+- **Continuous deployment:** a successful push CI run on `develop` deploys the GitHub `development` environment; `main` deploys `production`. OIDC identities and Azure Container Registries are scoped per environment. No GitHub deployment approval gates are required; repository PR rules are unchanged.
+- **Uploads:** backend apps mount persistent App Service storage and use `/home/uploads`, outside the image and frontend ZIP. Seeding and migrations are not run by CD. See [the deployment runbook](deployment.md) for Azure prerequisites, environment settings, smoke checks and recovery.
 
 ## 8. Local databases
 

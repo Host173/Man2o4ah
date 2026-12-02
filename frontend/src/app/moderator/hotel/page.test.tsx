@@ -69,6 +69,8 @@ beforeEach(() => {
     name: 'Test Moderator',
     email: 'moderator@example.com',
     role: 'hotel_moderator',
+    status: 'active',
+    preferredCurrency: 'USD',
     mustChangePassword: false,
     moderatorOf: { providerType: 'hotel', providerId: 'hotel' },
   });

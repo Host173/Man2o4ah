@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
+import { Pagination, type PaginationProps } from '@/components/ui/pagination';
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge';
 import { TextLink } from '@/components/ui/text-link';
 import { requireRole } from '@/lib/auth';
@@ -75,14 +76,49 @@ const reservationColumns: DataTableColumn<Reservation>[] = [
   },
 ];
 
+type SearchParams = Record<string, string | string[] | undefined>;
+const PAGE_SIZE = 10;
+
+/** GEN-05: each daily list has its own URL page; other criteria remain untouched. */
+function reservationPagination(
+  total: number,
+  key: 'arrivalsPage' | 'departuresPage',
+  searchParams: SearchParams,
+): PaginationProps {
+  const requested = searchParams[key] ?? '1';
+  if (typeof requested !== 'string' || !/^[1-9]\d*$/.test(requested))
+    notFound();
+  const page = Number(requested);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (!Number.isSafeInteger(page) || page > totalPages) notFound();
+
+  return {
+    page,
+    totalPages,
+    hrefFor: (nextPage) => {
+      const query = new URLSearchParams();
+      for (const [name, value] of Object.entries(searchParams)) {
+        if (value === undefined) continue;
+        for (const item of Array.isArray(value) ? value : [value]) {
+          query.append(name, item);
+        }
+      }
+      query.set(key, String(nextPage));
+      return `/moderator/hotel?${query}`;
+    },
+  };
+}
+
 function ReservationTable({
   rows,
   caption,
   emptyTitle,
+  pagination,
 }: {
   rows: Reservation[];
   caption: string;
   emptyTitle: string;
+  pagination?: PaginationProps;
 }) {
   if (!rows.length) {
     return (
@@ -107,15 +143,32 @@ function ReservationTable({
     <DataTable
       caption={caption}
       columns={reservationColumns}
-      rows={rows}
+      rows={
+        pagination
+          ? rows.slice(
+              (pagination.page - 1) * PAGE_SIZE,
+              pagination.page * PAGE_SIZE,
+            )
+          : rows
+      }
       rowKey={(row) => row._id}
+      footer={
+        pagination && (
+          <Pagination {...pagination} aria-label={`${caption} pagination`} />
+        )
+      }
     />
   );
 }
 
-export default async function HotelDashboardPage() {
+export default async function HotelDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   const me = await requireRole('hotel_moderator');
   if (me.moderatorOf?.providerType !== 'hotel') notFound();
+  const query = await searchParams;
 
   let data: Awaited<ReturnType<typeof loadHotelDashboard>>;
   try {
@@ -196,6 +249,11 @@ export default async function HotelDashboardPage() {
             caption="Today's check-ins"
             rows={arrivals}
             emptyTitle="No check-ins today"
+            pagination={reservationPagination(
+              arrivals.length,
+              'arrivalsPage',
+              query,
+            )}
           />
         </section>
         <section aria-labelledby="departures-title" className={styles.section}>
@@ -206,6 +264,11 @@ export default async function HotelDashboardPage() {
             caption="Today's check-outs"
             rows={departures}
             emptyTitle="No check-outs today"
+            pagination={reservationPagination(
+              departures.length,
+              'departuresPage',
+              query,
+            )}
           />
         </section>
         <section

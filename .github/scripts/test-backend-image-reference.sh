@@ -17,7 +17,8 @@ export AZURE_CONTAINER_REGISTRY=example
 export AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP=example-group
 export DEPLOY_SHA=1111111111111111111111111111111111111111
 export TEST_REGISTRY=example.azurecr.io
-export TEST_DIGEST="sha256:$(printf 'a%.0s' {1..64})"
+valid_digest="sha256:$(printf 'a%.0s' {1..64})"
+export TEST_DIGEST="$valid_digest"
 export TEST_LOOKUP_FAILURE=0
 GITHUB_OUTPUT="$(mktemp)"
 run_log="$(mktemp)"
@@ -28,8 +29,16 @@ az() {
   case "$1 $2" in
     "acr show") printf '%s\n' "$TEST_REGISTRY" ;;
     "acr login") ;;
-    "acr repository")
-      if [[ "$3" != show || " $* " != *" --image man2o4ah-backend:$DEPLOY_SHA "* ]]; then
+    *) echo "Unexpected Azure command: $*" >&2; return 2 ;;
+  esac
+}
+
+docker() {
+  case "$1" in
+    tag|push) ;;
+    inspect) printf 'man2o4ah-backend@%s\n' "$TEST_DIGEST" ;;
+    buildx)
+      if [[ "$2 $3" != "imagetools inspect" || "$4" != "$TEST_REGISTRY/man2o4ah-backend:$DEPLOY_SHA" ]]; then
         echo "Unexpected registry lookup: $*" >&2
         return 2
       fi
@@ -39,14 +48,6 @@ az() {
       fi
       printf '%s\n' "$TEST_DIGEST"
       ;;
-    *) echo "Unexpected Azure command: $*" >&2; return 2 ;;
-  esac
-}
-
-docker() {
-  case "$1" in
-    tag|push) ;;
-    inspect) printf 'man2o4ah-backend@%s\n' "$TEST_DIGEST" ;;
     *) echo "Unexpected Docker command: $*" >&2; return 2 ;;
   esac
 }
@@ -66,6 +67,7 @@ echo "PASS: deploy the pushed ACR digest, not a local unqualified RepoDigest"
 
 for failure in empty-digest malformed-digest registry-error; do
   : >"$GITHUB_OUTPUT"
+  TEST_DIGEST="$valid_digest"
   case "$failure" in
     empty-digest) TEST_DIGEST="" ;;
     malformed-digest) TEST_DIGEST="not-a-digest" ;;

@@ -130,15 +130,16 @@ jobs:
             --resource-group "$AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP" --query loginServer --output tsv)"
           az acr login --name "$AZURE_CONTAINER_REGISTRY" \
             --resource-group "$AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP"
-          image="$registry/man2o4ah-backend:$DEPLOY_SHA"
+          repository="$registry/man2o4ah-backend"
+          image="$repository:$DEPLOY_SHA"
           docker tag "man2o4ah-backend:$DEPLOY_SHA" "$image"
           docker push "$image"
-          reference="$(docker inspect --format='{{index .RepoDigests 0}}' "$image")"
-          if [[ ! "$reference" =~ @sha256:[a-f0-9]{64}$ ]]; then
+          digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
             echo "::error::The pushed backend image has no valid immutable digest"
             exit 1
           fi
-          echo "reference=$reference" >> "$GITHUB_OUTPUT"
+          echo "reference=$repository@$digest" >> "$GITHUB_OUTPUT"
       - name: Configure application runtime
         if: steps.revision.outputs.current == 'true'
         run: |

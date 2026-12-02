@@ -77,7 +77,7 @@ Application database/JWT/Stripe secrets are not needed by GitHub builds. Registr
 2. CI calls the reusable `Azure CD` workflow only after its `ci-ok` gate succeeds on a **push** to `develop` or `main`. PR CI runs cannot deploy. There is no manual trigger that bypasses CI. Keeping the caller's push ref also preserves the main-only production environment restriction; `workflow_run` would instead use the repository's default-branch ref.
 3. CD checks out the exact successful CI commit, builds and smoke-tests the backend image, and builds the frontend with its environment's real `BACKEND_URL`. It does not deploy `build:e2e` output, whose rewrites intentionally point at the local isolated test backend.
 4. Before authenticating to Azure, it checks that the commit is still the target branch head. Superseded releases are logged and skipped rather than rolling an environment back to stale code. Deployments to the same environment are serialized.
-5. The backend image is pushed with the commit tag and deployed by immutable image digest. The frontend ZIP is retained as a workflow artifact for seven days.
+5. The backend image is pushed with the commit tag, then Docker Buildx inspects that exact remote tag to resolve its immutable digest. The deployed reference always includes the ACR login server and repository (`REGISTRY/man2o4ah-backend@sha256:...`); local Docker `RepoDigests` can contain an unqualified build name and must not be used as the deployment reference. An empty, malformed or failed digest lookup stops deployment. CI regression-tests this publication step without contacting Azure. The frontend ZIP is retained as a workflow artifact for seven days.
 6. Smoke checks retry startup and require both direct and frontend-proxied `/api/health` responses to contain `status: "ok"` and `database: "up"`. The frontend root must also return a successful HTTP response.
 
 Local validation, with each app's dependencies installed:
@@ -87,6 +87,7 @@ backend: npm run verify
 frontend: npm run verify
 repository root: docker build --tag man2o4ah-backend:check backend
 repository root, Bash: bash .github/scripts/check-backend-image.sh man2o4ah-backend:check
+repository root, Bash: bash .github/scripts/test-backend-image-reference.sh
 ```
 
 Docker must be running in Linux-container mode. The container smoke check does not connect to Atlas or write application data.

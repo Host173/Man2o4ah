@@ -1,0 +1,111 @@
+# Azure deployment (PLT-09)
+
+## What is deployed
+
+- `develop` deploys the GitHub `development` environment.
+- `main` deploys `production`.
+- Each environment has its own Linux backend App Service, Node.js 26 frontend App Service, deployment identity and Azure Container Registry (ACR). Use separate App Service plans to isolate compute.
+- The backend image includes Chromium, its Linux dependencies and the bundled PDF fonts. A plain Node.js ZIP does not provision this runtime.
+- The frontend is a standalone Next.js build with `public` and `.next/static` included. `NEXT_OUTPUT_STANDALONE=1` enables this build only; local development and the isolated browser suite retain their existing behavior.
+- MongoDB stays on Atlas. Separate web apps do not isolate data if they use the same database. This workflow does not change the recorded shared-database arrangement.
+
+## One-time Azure setup
+
+Create these resources before the first deployment; the workflow does not create paid infrastructure.
+
+1. Prepare both backend apps for classic Linux single-container hosting (sidecars disabled) and both frontend apps for the built-in Node.js 26 runtime. An existing code-hosted backend must be reconfigured for containers; do not assume its previous Node startup configuration provisions Chromium.
+2. Create one ACR per environment. For the `AcrPush`/`AcrPull` setup below, use registry RBAC permission mode, not the repository ABAC permission mode. Keep the registry admin user disabled.
+3. Give each environment's user-assigned GitHub deployment identity:
+   - `Website Contributor` on its two web apps.
+   - `AcrPush` and `Reader` on its registry. `Reader` permits the workflow's registry metadata lookup; `AcrPush` alone only grants image pull/push.
+4. Enable a separate system-assigned identity on each backend web app. Give that identity `AcrPull` on its environment's registry and configure the app's `acrUseManagedIdentityCreds` setting to `true`. ACR must accept ARM audience authentication tokens. The runtime identity does not need push permission.
+5. Set both `PORT=8080` and `WEBSITES_PORT=8080` on each backend; do not retain an old code-hosting port override. The workflow's image deployment targets the classic single-container model, not sidecars.
+6. On each backend, set `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` and `UPLOAD_DIR=/home/uploads`. Linux custom containers do not enable persistent storage by default. Keep uploads outside the deployed image.
+7. Enable HTTPS Only and Always On on both apps. Start with one backend instance; scheduled jobs run inside that process.
+8. Allow each backend's outbound addresses in the appropriate Atlas project's IP access list. Recheck the list when changing App Service tiers or recreating apps.
+
+See Microsoft's [custom-container configuration](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container) for the container, identity, port and storage settings. Creating resources alone does not grant permission to assign Azure roles.
+
+### Application settings
+
+Set secrets privately in Azure, never in the repository or PR.
+
+- Backend: `MONGODB_URI`, `JWT_ACCESS_SECRET`, `FRONTEND_URL`, and the feature settings from [the environment example](../.env.example). Keep Stripe in test mode. Use the intended database name explicitly in the connection configuration.
+- Frontend: `BACKEND_URL` matching that environment's backend, `NODE_ENV=production`, and any required public feature settings. Set `SCM_DO_BUILD_DURING_DEPLOYMENT=false`: the ZIP already contains the built runtime.
+- Both URLs must be HTTPS origins without a trailing slash. The browser continues to call `/api/*` and `/uploads/*` through the frontend; do not point development at the production backend.
+
+CD sets the backend startup command to `node dist/main.js` and the frontend command to `env HOSTNAME=0.0.0.0 node server.js`. Do not use the development server or `next start` for the standalone package.
+
+On each release, CD reapplies the non-secret production-mode, port, upload-storage and frontend/backend URL settings above, disables remote frontend builds and disables the component preview. The CLI suppresses settings output so existing secret values are not printed. Future `NEXT_PUBLIC_*` client settings must be provided at frontend build time too; setting them only in Azure does not rebuild browser bundles.
+
+## GitHub environments and OIDC
+
+Create `development` and `production` under repository Settings > Environments.
+
+- Allow only the `develop` branch in `development` and only `main` in `production`.
+- Leave required reviewers and wait timers disabled for automatic deployment. This does not remove branch protection or PR checks.
+- Add a federated credential to each environment's Azure deployment identity, using the exact GitHub repository owner, repository and **Environment** entity name. If Azure asks for numeric owner/repository IDs, obtain them from the GitHub repository API. Use the current owner after a repository transfer; the subject must match GitHub's actual OIDC claims, including immutable IDs where enabled.
+
+Add these **secrets to each environment**:
+
+| Secret                  | Value                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `AZURE_CLIENT_ID`       | That environment's deployment identity Client ID, not its Principal/Object ID |
+| `AZURE_TENANT_ID`       | Directory tenant ID associated with the subscription                          |
+| `AZURE_SUBSCRIPTION_ID` | Subscription containing the target resources                                  |
+
+Add these **variables to each environment**, not shared production defaults:
+
+| Variable                                  | Value                                           |
+| ----------------------------------------- | ----------------------------------------------- |
+| `AZURE_BACKEND_APP`                       | Exact backend App Service name                  |
+| `AZURE_BACKEND_RESOURCE_GROUP`            | Backend app's resource group                    |
+| `AZURE_FRONTEND_APP`                      | Exact frontend App Service name                 |
+| `AZURE_FRONTEND_RESOURCE_GROUP`           | Frontend app's resource group                   |
+| `AZURE_CONTAINER_REGISTRY`                | ACR resource name, not a URL                    |
+| `AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP` | Registry's resource group                       |
+| `BACKEND_URL`                             | Backend HTTPS origin, without a trailing slash  |
+| `FRONTEND_URL`                            | Frontend HTTPS origin, without a trailing slash |
+
+The three resource-group values may be the same. Supplying them explicitly avoids subscription-wide resource discovery with the resource-scoped deployment identity.
+
+Application database/JWT/Stripe secrets are not needed by GitHub builds. Registry pushes use short-lived Azure authentication; backend image pulls use the backend's runtime identity. Frontend ZIP deployment cleans its application directory; user uploads belong only on the backend's persistent storage.
+
+## Pipeline and verification
+
+1. Existing CI runs formatting, lint, type checks, tests, coverage, browser journeys and audits. It also builds the backend image, imports its compiled application with fixture configuration (without bootstrapping Nest or connecting a database), and verifies Chromium can print a PDF with the bundled font module available. The frontend job checks standalone output after its isolated browser tests.
+2. CI calls the reusable `Azure CD` workflow only after its `ci-ok` gate succeeds on a **push** to `develop` or `main`. PR CI runs cannot deploy. There is no manual trigger that bypasses CI. Keeping the caller's push ref also preserves the main-only production environment restriction; `workflow_run` would instead use the repository's default-branch ref.
+3. CD checks out the exact successful CI commit, builds and smoke-tests the backend image, and builds the frontend with its environment's real `BACKEND_URL`. It does not deploy `build:e2e` output, whose rewrites intentionally point at the local isolated test backend.
+4. Before authenticating to Azure, it checks that the commit is still the target branch head. Superseded releases are logged and skipped rather than rolling an environment back to stale code. Deployments to the same environment are serialized.
+5. The backend image is pushed with the commit tag and deployed by immutable image digest. The frontend ZIP is retained as a workflow artifact for seven days.
+6. Smoke checks retry startup and require both direct and frontend-proxied `/api/health` responses to contain `status: "ok"` and `database: "up"`. The frontend root must also return a successful HTTP response.
+
+Local validation, with each app's dependencies installed:
+
+```text
+backend: npm run verify
+frontend: npm run verify
+repository root: docker build --tag man2o4ah-backend:check backend
+repository root, Bash: bash .github/scripts/check-backend-image.sh man2o4ah-backend:check
+```
+
+Docker must be running in Linux-container mode. The container smoke check does not connect to Atlas or write application data.
+
+If an automatic PR run is missing, a maintainer can explicitly run the existing CI workflow against its branch:
+
+```text
+gh workflow run ci.yml --ref YOUR_BRANCH
+```
+
+Manual CI runs always check both apps, regardless of changed paths. They cannot deploy: the deployment job accepts only pushes to `develop` or `main`. Inspect the resulting run before treating the required `ci-ok` check as satisfied; a successful dispatch request alone does not mean tests passed.
+
+Before calling the first cloud release ready, also test login/refresh, an actual flight-ticket or itinerary PDF, the required booking/payment workflows in test mode, and an uploaded image across both a backend restart and a redeployment. Health checks alone do not prove these workflows or upload persistence.
+
+## Failure and recovery
+
+- Inspect the failed GitHub Actions step and App Service Log stream. An OIDC failure is different from the backend runtime identity failing to pull its ACR image.
+- For image pulls, verify the runtime identity, `AcrPull`, `acrUseManagedIdentityCreds` and ACR ARM audience authentication. For database failures, verify Atlas network access and private application settings.
+- A failed smoke check does not automatically undo a deployment. The backend and frontend deploy sequentially; this is not an atomic or zero-downtime release.
+- Keep known-good image digests in ACR and successful frontend ZIPs. Restore both matching artifacts if emergency manual recovery is needed, then create a reviewed revert/release commit so the branch and the next automated deployment match the restored source.
+- To retry a transient failure, rerun the failed CI deployment job in Actions. The original CI commit must still be the branch head. To deploy older source, use a new revert/release commit rather than bypassing the current-commit guard.
+- Seeding and migrations remain explicit operations against a confirmed destination; deployment never runs them automatically.

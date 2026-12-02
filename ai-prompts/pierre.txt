@@ -2598,3 +2598,42 @@ owner_agreement=true, update_pr=true
 How the output was used:
 Recorded Pierre's relayed Kareem agreement for the FE-52 repairs and permission to commit/push to PR #335, without merging it, in docs/DECISIONS.md.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-52
+
+Prompt:
+does now we are ready to start in the frontend part ?
+
+How the output was used:
+Answer only, no files changed
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+lets fix design md
+
+How the output was used:
+Changed DESIGN.md; no commit.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: GEN-17
+
+Prompt:
+make a pr
+
+How the output was used:
+Prepared DESIGN.md and ai-prompts/pierre.txt for a PR to develop.
+================================================

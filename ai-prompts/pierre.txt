@@ -3714,3 +3714,45 @@ make apr
 How the output was used:
 Prepared the FE-52 shared controls, tests, design handoff, supplied PDFs and prompt log for commit and a pull request into develop.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-09
+
+Prompt:
+ok make pr
+
+How the output was used:
+Prepared the PLT-09 CI/CD workflows, backend Dockerfile and PDF smoke script, frontend standalone configuration, environment example, deployment documentation and prompt log for commit and PR; backend and frontend npm run verify passed.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-09
+
+Prompt:
+still have the same problem
+
+How the output was used:
+Added a checks-only workflow_dispatch trigger and recovery documentation after explicit approval to push and run it on PR 342; manual runs force both apps through existing CI gates and remain excluded from Azure deployment.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: PLT-09
+
+Prompt:
+check again
+[Attached: Browser Pages]
+The following browser pages are currently shared with you and can be interacted with using the browser tools:
+- [106a76c3-b7ea-4be4-a992-71d9c33b6154] PLT-09: Cloud deployment (bonus) by pierreofficial · Pull Request #342 · pierreofficial/Man2o4ah (https://github.com/pierreofficial/Man2o4ah/pull/342) (visible)
+
+How the output was used:
+Added the CD image-reference regression test after approval for a follow-up fix PR; the test reproduces deployment of a local digest without the ACR hostname.
+================================================

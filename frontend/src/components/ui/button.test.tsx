@@ -107,6 +107,42 @@ describe('Button', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('keeps click callbacks on an enabled link', async () => {
+    const onClick = vi.fn();
+    const onClickCapture = vi.fn();
+    render(
+      <Button href="#next" onClick={onClick} onClickCapture={onClickCapture}>
+        Next
+      </Button>,
+    );
+    await userEvent.click(screen.getByRole('link', { name: 'Next' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClickCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['disabled', 'loading'] as const)(
+    'does not run link click callbacks while %s',
+    async (state) => {
+      const onClick = vi.fn();
+      const onClickCapture = vi.fn();
+      render(
+        <Button
+          href="#next"
+          disabled={state === 'disabled'}
+          loading={state === 'loading'}
+          onClick={onClick}
+          onClickCapture={onClickCapture}
+        >
+          Next
+        </Button>,
+      );
+      const link = screen.getByRole('link', { name: 'Next' });
+      await userEvent.click(link);
+      expect(onClick).not.toHaveBeenCalled();
+      expect(onClickCapture).not.toHaveBeenCalled();
+    },
+  );
+
   it('a disabled link has no href and is aria-disabled', async () => {
     const { container } = render(
       <Button href="/next" disabled>

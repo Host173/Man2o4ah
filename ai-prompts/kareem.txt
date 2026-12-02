@@ -5127,3 +5127,121 @@ Prompt:
 How the output was used:
 Imported both bundles into separate worktrees, verified them (FE-52: npm run verify exit 0, Tests 107 passed; FE-81: verify exit 0, vitest 148 passed), pushed both branches and opened PRs #335 (FE-52) and #336 (FE-81) into develop.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-65
+Prompt:
+Kareem's ticket FE-65. Your full instructions are the execution file below (FE65_EXECUTION.md, attached by Kareem). Kareem's notes for this session:
+- Work on the branch named in §B, created from the latest origin/develop. This overrides any default `claude/...` branch the environment suggests.
+- Do NOT push, open a PR or merge. When `npm run verify` is green, give the report described in §A and stop. Kareem will review it and then tell you to push/open the PR or what to change.
+- Follow the project rules in README.md "Team rules" and AGENTS.example.md (prompt log in `ai-prompts/kareem.txt`: log this message as the prompt, add `[Attached: FE65_EXECUTION.md]` and paste the file content below unchanged).
+
+[Attached: FE65_EXECUTION.md]
+# FE-65 — Images: uploader and gallery
+
+Execution file for a coding agent. Read all of it before starting: section A is shared by Kareem's frontend tickets, sections B onward are this ticket.
+
+## A. Rules for this run (read first)
+
+**Project.** Man2o4ah, the travel platform. Frontend: `frontend/` (Next.js **16.4** App Router, React 19, TypeScript, CSS Modules, lucide-react). Backend: `backend/` (NestJS) — read it, never change it. Next.js 16 differs from your memory (`proxy.ts`, async `params`/`searchParams`/`cookies()`/`headers()`, `PageProps<'/route'>` and `LayoutProps<'/route'>` global types): read the bundled docs in `frontend/node_modules/next/dist/docs/01-app/` for any API you use.
+
+**Read before coding (only these):** `DESIGN.md` §3–§15 and Appendix A (the look: tokens only, allowed color pairs, states, 44px targets, one orange action per section); `docs/ai/skills/travel-platform/references/frontend.md` §2–§9 and §12; the existing code you build on: `frontend/src/components/ui/*` (FE-52 primitives — reuse them, never restyle them), `frontend/src/lib/{routes,auth,env}.ts`, `frontend/src/lib/api/*` (FE-81: `serverFetch`, `publicFetch`, `apiFetch`, `ApiError`, `withQuery`, generated types in `types.ts`/`schema.d.ts`), `frontend/e2e/support/*` (FE-82: `test`/`expect` fixtures with `role`, `api`, automatic page checks).
+
+**Precondition.** FE-52 (shared UI components) must be merged into `origin/develop` (`git log origin/develop --oneline | grep -q 'FE-52'`). If it isn't, stop and report — the team rule forbids branching from another ticket's branch. The same applies to any ticket listed under "Needs merged" in §B.
+
+**Git.** Branch from the latest `origin/develop`: the branch name given in §B. Commits: Conventional Commits ending with the ticket key, e.g. `feat(ui): add currency picker (FE-64)`; commit each verified unit. Keep the branch current by **merging** `origin/develop` (never rebase, never force-push). **Do not push, open a PR, or touch `develop`/`main` unless Kareem tells you to in this session.** If he asks for a PR: target `develop`, title exactly `<KEY>: <title>` from §B, fill `.github/pull_request_template.md`. Never commit `.env*` files except `.env.example`.
+
+**Prompt log.** Append this session's prompts to `ai-prompts/kareem.txt` in the course format already used in that file (append only; never edit earlier lines; secrets → `<removed>`).
+
+**Scope.** Change only the files this file lists (plus tests and docs it names). If you need to touch another file, do the smallest change and list it in the report. Don't build things other tickets own (listed under "Not in this ticket").
+
+**This file can be wrong.** Follow it, but if something in it contradicts the code, the API (`docs/api/openapi.json`), `DESIGN.md` or the bundled Next docs, or a gate can't pass as written, choose the correct behavior, fix it, and list each deviation in the report ("Exec file said X; did Y because Z"). Never weaken, skip or delete a test to get green.
+
+**Working method (time and tokens).**
+- Start slow commands in the **background** as soon as they can start, keep working, and only wait when you need their result: `npm ci` in `frontend/` and `backend/` at the start; `npx playwright install chromium` if browsers are missing; later the full `npm run verify`. Never sit idle waiting on a command while there is work you can do.
+- While coding, run only the narrow checks for what you changed (`npx vitest run <files>`, `npx tsc --noEmit -p .`, `npx eslint <files>`, `npx playwright test e2e/pages/<file>.spec.ts`). Run the full local CI once at the end.
+- Use at most one helper agent, only for a clearly separable job, with a short prompt (the task, the files, the check that must pass). Don't paste this file into it. Don't re-read files already in your context.
+
+**Local CI (must be green before you report).** In `frontend/`: `npm run verify` (format, lint, typecheck, unit tests, e2e build, ISR check, Playwright). Playwright starts the backend browser server itself (`npm --prefix ../backend run test:browser-server`), so `backend/` needs `npm ci` too. Also check locally what the PR checks would check: branch name matches `^(feature|fix|chore|docs|test|refactor)/<KEY>-…`, every commit subject is Conventional and ends with `(<KEY>)`, and `ai-prompts/kareem.txt` has a new entry with no earlier line changed (`git diff origin/develop -- ai-prompts/` shows only added lines).
+
+**Report (short).** Commits (hash + subject) · each gate with its result line · deviations from this file (one line each) · decisions this file left open (one line each) · anything another ticket must know · manual checks still owed. Then stop.
+
+## B. Ticket
+
+- **Key / title:** `FE-65: Images: uploader and gallery` · issue #299 · requirement GEN-08
+- **Branch:** `feature/FE-65-image-uploader-gallery`
+- **Needs merged:** FE-52. **Run in round 1** (parallel with FE-64 and FE-62a).
+- **Model:** Sonnet, high effort.
+
+**Why.** Six pages add or show images (hotel photos, airline logo, activity images, post images, galleries). One uploader and one gallery keep the rules (GEN-08: JPG or PNG, ≤ 5 MB each, ≤ 5 per post/activity/hotel, 1 airline logo) and the feel identical, and stop a user from waiting for an upload the server will reject anyway. The server still validates everything; the browser checks are for feedback.
+
+**Backend facts (verified).** Uploads are `multipart/form-data` with one field **`file`**, one image per request: `POST /api/posts/{id}/images`, `POST /api/activities/{id}/images`, `POST /api/hotels/{id}/photos` (each returns the parent object with its images array), `POST /api/airlines/{id}/logo` (replaces the logo). Removal: `DELETE /api/posts/{id}/images/{imageId}`, `/api/activities/{id}/images/{imageId}`, `/api/hotels/{id}/photos/{photoId}`. Limits live in `backend/src/modules/storage/image-rules.ts` (`MAX_IMAGE_BYTES = 5 * 1024 * 1024`, `ALLOWED_IMAGE_TYPES` jpeg/png, `MAX_IMAGES_PER_ITEM = 5`); the server also checks the file's magic bytes. Image URLs look like `/uploads/<key>.jpg` and are served same-origin through the rewrite (api-contract §6: plain `<img>` is fine).
+
+## C. Build
+
+| File | What |
+|---|---|
+| `frontend/src/lib/images.ts` | Rules + `validateImageFile` |
+| `frontend/src/lib/api/upload.ts` | `uploadFile` with progress (XHR) |
+| `frontend/src/lib/api/client.ts` | **Small change:** export the existing single-flight `refreshOnce()` as `refreshSession` and the existing `needsRefresh(res)` check, so uploads use exactly the same rule — behavior unchanged |
+| `frontend/src/components/images/image-uploader.tsx` (+ css) | `ImageUploader` |
+| `frontend/src/components/images/image-gallery.tsx` (+ css) | `ImageGallery` with a lightbox |
+| `frontend/src/app/dev/components/images/page.tsx` + `images-demo.tsx` | Dev preview wired to a real post (for Playwright) |
+| `frontend/package.json` / lock | `npm i react-dropzone` (only new dependency) |
+| Tests, docs | §D, §E |
+
+### C.1 `images.ts`
+`IMAGE_RULES = { types: ['image/jpeg', 'image/png'], extensions: ['.jpg', '.jpeg', '.png'], maxBytes: 5 * 1024 * 1024, maxPerItem: 5, maxLogo: 1 } as const`. `validateImageFile(file: File): string | null` → `"{name} isn't a JPG or PNG image."` (type **and** extension must match the rules), `"{name} is {x.x} MB; images can be at most 5 MB."`, `"{name} is empty."`, else `null`. `formatBytes(n)`.
+
+### C.2 `upload.ts` (browser only)
+`uploadFile<T>(path: string, file: File, opts?: { field?: string = 'file'; onProgress?: (fraction: number) => void; signal?: AbortSignal }): Promise<T>`:
+- `XMLHttpRequest` `POST /api{path}` (same origin; never the backend URL), `FormData` with the field; don't set content-type.
+- `upload.onprogress` → `onProgress(loaded / total)` (only when `lengthComputable`); `onProgress(1)` on completion.
+- 2xx → parsed JSON (204 → `undefined`). Non-2xx → build `new Response(xhr.responseText, { status })` and reuse `ApiError.from` so the error shape is identical to `apiFetch`.
+- A 401 that `apiFetch` would refresh (use the exported `needsRefresh` on the built `Response`; today: `TOKEN_EXPIRED` or `NOT_AUTHENTICATED`) → `await refreshSession()` (it throws an `ApiError` when the refresh fails — rethrow it), then retry **once** (new XHR, same file). Same contract as `apiFetch`; read `client.ts` first and match it.
+- Network error → `ApiError.network(...)`; abort through `signal` → reject with a `DOMException` named `AbortError`, and abort the XHR.
+
+### C.3 `ImageUploader` (`'use client'`, react-dropzone)
+Props: `{ label: string; images: { id: string; url: string; alt: string }[]; max?: number = 5; upload: (file: File, onProgress: (f: number) => void) => Promise<void>; remove?: (id: string) => Promise<void>; disabled?: boolean; hint?: string }`. The parent owns the list: after a successful `upload`/`remove` it refreshes `images` (e.g. `router.refresh()`).
+- **Drop zone** (react-dropzone `getRootProps`/`getInputProps`, `accept` from the rules, `noClick: false`, `multiple: max > 1`): a `<div role="button" tabIndex={0}>` with the label as its accessible name; Enter/Space opens the file dialog. Text: "Drag images here or **choose files**" and the hint "JPG or PNG, up to 5 MB · {remaining} of {max} left" (`max === 1`: "Drag a logo here or choose a file" / "Replace logo" when one exists). Drag-active state changes the background.
+- **Validation before upload:** each file through `validateImageFile`; if more files than `remaining` are chosen, the first `remaining` valid ones are accepted and the rest get "You can add {remaining} more image(s)." All messages appear in one inline list with `role="alert"` under the zone (not toasts: the user must act on them, DESIGN §11). `max === 1` replaces: one valid file is accepted even when a logo exists.
+- **Pending tiles:** each accepted file shows a 96×80 tile with a local preview (`URL.createObjectURL`, revoked when the tile goes away), the name, and a progress bar (`role="progressbar"`, `aria-valuenow` 0–100, `aria-label="Uploading {name}"`). Files upload **one at a time** in order. Success → the tile disappears (the parent's `images` now contains it) and an `aria-live="polite"` message "Uploaded {name}". Failure → the tile shows the `ApiError` message (or field error for `file`) with **Retry** and **Remove** buttons.
+- **Existing images:** a grid of 96×80 thumbnails (`alt` from the image), each with an `IconButton` (lucide `X`, label "Remove image {n}") when `remove` is given → `ConfirmDialog` (destructive, "Remove this image?") → `remove(id)` → toast "Image removed"; failure → error toast.
+- **Limit reached** (`images.length >= max`, `max > 1`): the zone is disabled (`aria-disabled`, not focusable as a button) with "You've added the maximum of {max} images." `disabled` prop disables everything.
+- No image upload while another is in progress for the same uploader; leaving the page doesn't need a warning.
+
+### C.4 `ImageGallery` (`'use client'`)
+Props `{ images: { id: string; url: string; alt: string }[]; label: string }`. Grid of thumbnail buttons (4:3, `object-fit: cover`, 14px radius, `loading="lazy"`), accessible name "Open image {n} of {total}: {alt}". Opening shows a **lightbox**: reuse FE-52 `Dialog` if it accepts a `className` (or equivalent) to widen it to `min(960px, 100vw - 32px)`; otherwise build a minimal native `<dialog>` with the same focus/Escape/return-focus behavior and say so in the report. Inside: the image (`max-height: 70vh`, `object-fit: contain`), "Image {n} of {total}" (`.type-caption`, `aria-live="polite"`), Previous/Next `IconButton`s (lucide `ChevronLeft`/`ChevronRight`, disabled at the ends, no wrap-around), ArrowLeft/ArrowRight keys. Missing or broken image → DESIGN §8 missing-photo box (`surface-sunken`, 32px image icon, `ink-mute`). Zero images → render nothing.
+
+### C.5 Dev preview
+`src/app/dev/components/images/page.tsx` (server): `if (!isComponentPreviewEnabled()) notFound();`, `await requireUser();`. Reads `postId` from `searchParams`; without it shows "Add ?postId=<your draft post id>". With it: `serverFetch('/posts/' + id)` and renders `images-demo.tsx` (client) with the post's images mapped to `{ id, url, alt: 'Post image {n}' }` — check the real field names of `PostImageResponseDto` in `src/lib/api/schema.d.ts` — wiring `upload` to `uploadFile('/posts/{id}/images', …)` and `remove` to `apiFetch('/posts/{id}/images/{imageId}', { method: 'DELETE' })`, each followed by `router.refresh()`; and an `ImageGallery` of the same images. Plus a second uploader with `max={1}` and a local-only fake `upload` (a timer that reports progress) so the logo mode is visible.
+
+**Not in this ticket:** using the components on real pages (P05, P09, P24, P26, P28, P34 owners do), image editing/cropping, server-side resizing.
+
+## D. Tests
+Vitest (jsdom unless stated):
+- `images.test.ts` (node): accepts jpg/jpeg/png; rejects `.gif`, `image/png` named `x.gif`, `x.png` with type `image/gif`, 0 bytes, 5 MB + 1 byte; accepts exactly 5 MB. **Parity:** reads `backend/src/modules/storage/image-rules.ts` as text and asserts the byte limit, the two MIME types and `MAX_IMAGES_PER_ITEM` equal `IMAGE_RULES`.
+- `upload.test.ts`: with a fake `XMLHttpRequest` class (`vi.stubGlobal`): progress fractions reported; success JSON; 204; 400 `VALIDATION_FAILED` → `ApiError` with `details`; `TOKEN_EXPIRED` → one `refreshSession` → retry once → success; refresh fails → the refresh's `ApiError` (e.g. `SESSION_EXPIRED`), no second retry; network error → `NETWORK_ERROR`; abort → `AbortError` and `xhr.abort` called; the request uses `/api…` and field `file`.
+- `client.test.ts`: the existing tests still pass unchanged; add one test that `refreshSession` shares the in-flight refresh with `apiFetch`.
+- `image-uploader.test.tsx` (`upload` mocked, `File` objects built in the test; drive react-dropzone through its input with `userEvent.upload`): gif and 6 MB rejected with messages and **no** `upload` call; 3 files with 2 remaining → 2 uploads in order + the "add 2 more" message; progress bar values follow `onProgress`; failure → Retry calls `upload` again; Remove on a failed tile drops it; existing image remove → confirm → `remove(id)` + toast; limit reached → zone `aria-disabled`; `max=1` with an existing logo still accepts one file; the zone is focusable and has its label; axe.
+- `image-gallery.test.tsx`: open from a thumbnail; ArrowRight/ArrowLeft change "n of total"; buttons disabled at the ends; Escape closes and focus returns to the thumbnail; broken image shows the fallback; axe.
+
+Playwright `frontend/e2e/pages/image-uploader.spec.ts` (`test.use({ role: 'user' })`): `api.createPost({ title, body, status: 'draft' })` → open `/dev/components/images?postId=…`. Build files in the test: a valid 1×1 PNG from a base64 constant, and a fake `x.gif`. Upload the PNG through the zone's input (`setInputFiles`) → a thumbnail appears; the gif → error text and **no** request to `/api/posts/*/images` (watch `page.on('request')`); add PNGs until 5 → the zone says the maximum is reached; remove one → confirm → 4 remain; open the gallery, ArrowRight moves to "Image 2 of 4", Escape closes. The automatic page checks run on this page.
+
+## E. Docs (same PR)
+- `frontend.md` §8: a bullet: uploads go through `ImageUploader` + `uploadFile` (field `file`, one image per request, parent refreshes its list); show images with `ImageGallery`.
+- `DESIGN.md` §15 (governance §18): add `ImageUploader` (drop zone: `page` background, 1px dashed `line-strong`, 18px radius, min-height 120px, 32px `ImagePlus` icon `ink-mute`, `.type-body-sm`; drag-active `accent-tint` with `ink` text; disabled `surface-sunken`; tiles 96×80, 12px radius; progress 4px track `line`, fill `navy-700`) and `ImageGallery` / lightbox, matching what you built. Add lucide `ImagePlus`, `X`, `ChevronLeft`/`ChevronRight` to the §7 icon list with their meanings.
+
+## F. Gates
+- **G1** Local CI — `cd frontend && npm run verify` → exit 0.
+- **G2** Narrow — `npx vitest run src/lib/images.test.ts src/lib/api/upload.test.ts src/lib/api/client.test.ts src/components/images` → pass.
+- **G3** Validation pin — temporarily remove the extension check from `validateImageFile` → `images.test.ts` fails (`image/png` named `x.gif` case); restore.
+- **G4** Retry pin — temporarily remove the refresh-and-retry from `uploadFile` → `upload.test.ts` fails; restore.
+- **G5** Playwright — `npx playwright test e2e/pages/image-uploader.spec.ts` → passes.
+- **G6** Scope — only §C/§D/§E files and `ai-prompts/kareem.txt` changed; `client.ts` diff is the export only.
+
+How the output was used:
+Branched feature/FE-65-image-uploader-gallery from origin/develop; added the image rules, uploadFile (XHR with progress and the apiFetch refresh rule), ImageUploader, ImageGallery, the /dev/components/images preview, unit and Playwright tests and the DESIGN.md and frontend.md docs; checks pass locally; nothing pushed.
+================================================

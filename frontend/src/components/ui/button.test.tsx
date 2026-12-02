@@ -128,6 +128,7 @@ describe('Button', () => {
       render(
         <Button
           href="#next"
+          prefetch="auto"
           disabled={state === 'disabled'}
           loading={state === 'loading'}
           onClick={onClick}
@@ -137,6 +138,7 @@ describe('Button', () => {
         </Button>,
       );
       const link = screen.getByRole('link', { name: 'Next' });
+      expect(link).not.toHaveAttribute('prefetch');
       await userEvent.click(link);
       expect(onClick).not.toHaveBeenCalled();
       expect(onClickCapture).not.toHaveBeenCalled();

@@ -3,6 +3,46 @@
 // Source of truth: docs/ai/skills/travel-platform/references/api-contract.md §4.
 
 export interface paths {
+    "/api/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ACC-02 Verify an email
+         * @description Single-use link, valid for 24 hours. Does not log in or change existing sessions.
+         */
+        get: operations["AuthController_verifyEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ACC-02 Resend email verification
+         * @description Replaces earlier links. Always 204 for a valid email, including unknown and already verified accounts.
+         */
+        post: operations["AuthController_resendVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -120,6 +160,46 @@ export interface paths {
         patch: operations["AuthController_changePassword"];
         trace?: never;
     };
+    "/api/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ACC-07 Request a password reset link (bonus)
+         * @description Accepts the request without waiting for account lookup, token persistence or email delivery. Active accounts receive a single-use link valid for 30 minutes; a newer request replaces the older link. Always 204 for a valid email. In-process failures are logged privately; delivery is not guaranteed and users can request again. Email uses the GEN-01-B SMTP settings (the test inbox outside production); when SMTP is disabled, nothing is sent.
+         */
+        post: operations["AuthController_forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ACC-07 Set a new password from a reset link (bonus)
+         * @description Uses the token from the emailed link. Stores the new password, clears a forced change and a lockout, revokes every session and clears both authentication cookies; log in again with the new password.
+         */
+        post: operations["AuthController_resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/me": {
         parameters: {
             query?: never;
@@ -143,6 +223,74 @@ export interface paths {
          * @description Send only the fields to change. All must pass validation, or nothing is saved.
          */
         patch: operations["UsersController_update"];
+        trace?: never;
+    };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GEN-01 List my notifications, newest first */
+        get: operations["NotificationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GEN-01 Count my unread notifications */
+        get: operations["NotificationsController_unreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** GEN-01 Mark all my notifications as read */
+        patch: operations["NotificationsController_readAll"];
+        trace?: never;
+    };
+    "/api/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** GEN-01 Mark one of my notifications as read */
+        patch: operations["NotificationsController_markRead"];
         trace?: never;
     };
     "/api/health": {
@@ -458,6 +606,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/flights/{id}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * FLT-28 Show the seat map of a flight
+         * @description Every cabin’s seats, numbered row by row from 1A, with whether each is free. Numbers restart in every cabin.
+         */
+        get: operations["SeatSelectionController_getSeatMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flight-bookings": {
         parameters: {
             query?: never;
@@ -562,6 +730,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/flight-bookings/{id}/change-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * FLT-27 Preview changing one flight of my booking
+         * @description Prices the booking with the new flight (same route, same cabin class) against what was paid. A positive difference is paid by card, a negative one refunded in full. Nothing is changed.
+         */
+        get: operations["FlightBookingsController_changePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/flight-bookings/{id}/change-flight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * FLT-27 Change one flight of my booking
+         * @description Moves one direction to another flight on the same route, in the same cabin class, and moves the seats. A lower fare is refunded in full; the same fare moves no money. A higher fare waits for payment: the new seats are held for 10 minutes (applied: false) and the change applies once the difference is paid with POST /api/payments and the changeId. The body accepts the new flight’s policies (acceptPolicies: true). A booking can be changed once.
+         */
+        patch: operations["FlightBookingsController_changeFlight"];
+        trace?: never;
+    };
     "/api/flight-bookings/{id}/cancel": {
         parameters: {
             query?: never;
@@ -614,6 +822,43 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/flight-bookings/{id}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FLT-28 Show the seats chosen on my flight booking */
+        get: operations["FlightSeatSelectionController_getBookingSeats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/flight-bookings/{id}/seat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * FLT-28 Choose, change or release a passenger’s seat
+         * @description Only on an unexpired pending or confirmed booking of a scheduled flight before departure. Infants take no seat. `seatNumber: null` releases the seat. Returns all seats of the booking.
+         */
+        patch: operations["FlightSeatSelectionController_selectSeat"];
         trace?: never;
     };
     "/api/payments": {
@@ -1198,6 +1443,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/itineraries/{id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ITN-27 Link a booked flight or hotel to an itinerary day
+         * @description Snapshots the owned confirmed/completed booking total on one day. Flights feed intercity transport; hotels feed accommodation. Later booking changes do not rewrite the snapshot.
+         */
+        post: operations["ItinerariesController_linkBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/itineraries/{id}/days/{dayId}/budgets": {
         parameters: {
             query?: never;
@@ -1672,6 +1937,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/favourites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** BON-02 List the current user's saved favourites */
+        get: operations["FavouritesController_list"];
+        put?: never;
+        /** BON-02 Save a hotel or public itinerary to favourites */
+        post: operations["FavouritesController_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/favourites/{targetType}/{targetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** BON-02 Remove a hotel or itinerary from favourites */
+        delete: operations["FavouritesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/bookings": {
         parameters: {
             query?: never;
@@ -1791,6 +2091,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** BE-01 List airlines and hotels with status and moderator counts */
+        get: operations["AdminController_listProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/moderators": {
         parameters: {
             query?: never;
@@ -1893,78 +2210,14 @@ export interface paths {
         patch: operations["AdminController_reactivateProvider"];
         trace?: never;
     };
-    "/api/notifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** GEN-01 List my notifications, newest first */
-        get: operations["NotificationsController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/notifications/unread-count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** GEN-01 Count my unread notifications */
-        get: operations["NotificationsController_unreadCount"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/notifications/read-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** GEN-01 Mark all my notifications as read */
-        patch: operations["NotificationsController_readAll"];
-        trace?: never;
-    };
-    "/api/notifications/{id}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** GEN-01 Mark one of my notifications as read */
-        patch: operations["NotificationsController_markRead"];
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ResendVerificationDto: {
+            /** @example traveler@example.test */
+            email: string;
+        };
         RegisterDto: {
             /** @example Aisha Al Rawahi */
             name: string;
@@ -2021,6 +2274,22 @@ export interface components {
              */
             newPassword: string;
         };
+        ForgotPasswordDto: {
+            /** @example aisha@example.com */
+            email: string;
+        };
+        ResetPasswordDto: {
+            /**
+             * @description The token from the reset link
+             * @example q3Jx0dB5yR8lW2nT6vZ1kM4pS7uC9eG0hI3jK5lN8oQ
+             */
+            token: string;
+            /**
+             * @description 8 to 72 characters, including at least one letter and one digit.
+             * @example journey2027
+             */
+            newPassword: string;
+        };
         ProfileDto: {
             /** @example 665f1c2e8b3a4d0012345678 */
             _id: string;
@@ -2062,6 +2331,59 @@ export interface components {
              * @enum {boolean}
              */
             confirm: true;
+        };
+        NotificationEntityDto: {
+            /** @example flight_booking */
+            type: string;
+            /** @example 6736f0b2c5a1b2c3d4e5f602 */
+            id: string;
+        };
+        NotificationResponseDto: {
+            /** @example 6736f0b2c5a1b2c3d4e5f601 */
+            _id: string;
+            /**
+             * @example booking_confirmed
+             * @enum {string}
+             */
+            type: "booking_confirmed" | "booking_cancelled" | "refund_updated" | "flight_schedule_changed" | "flight_cancelled" | "account_suspended" | "account_reactivated" | "provider_deactivated" | "provider_reactivated";
+            /** @example Flight booking confirmed */
+            title: string;
+            /** @example Your flight booking FB-1234 is confirmed. */
+            message: string;
+            entity?: components["schemas"]["NotificationEntityDto"];
+            /**
+             * Format: date-time
+             * @description null while the notification is unread
+             * @example null
+             */
+            readAt: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-11-15T12:00:00.000Z
+             */
+            createdAt: string;
+        };
+        PaginatedNotificationsResponseDto: {
+            items: components["schemas"]["NotificationResponseDto"][];
+            /** @example 1 */
+            page: number;
+            /** @example 10 */
+            limit: number;
+            /** @example 12 */
+            total: number;
+            /** @example 2 */
+            totalPages: number;
+        };
+        UnreadCountResponseDto: {
+            /** @example 3 */
+            count: number;
+        };
+        ReadAllResponseDto: {
+            /**
+             * @description How many notifications were marked as read
+             * @example 3
+             */
+            updated: number;
         };
         CountryResponseDto: {
             /** @example EG */
@@ -2359,6 +2681,25 @@ export interface components {
             /** @description Unique non-negative daysBefore thresholds and integer refund percentages from 0 to 100. An empty array is allowed. */
             tiers: components["schemas"]["AirlineCancellationTierDto"][];
         };
+        SeatResponseDto: {
+            /** @example 12C */
+            seatNumber: string;
+            available: boolean;
+        };
+        CabinSeatMapResponseDto: {
+            /** @description `_id` of the cabin inside the flight */
+            cabinId: string;
+            /** @enum {string} */
+            cabinClass: "economy" | "premium_economy" | "business" | "first";
+            seatsPerRow: number;
+            /** @description false for a cabin too large for a seat map; `seats` is then empty */
+            seatSelection: boolean;
+            seats: components["schemas"]["SeatResponseDto"][];
+        };
+        FlightSeatMapResponseDto: {
+            _id: string;
+            cabins: components["schemas"]["CabinSeatMapResponseDto"][];
+        };
         FlightSegmentRequestDto: {
             /** @example 6553a1f0c2b4e8a9d0f1a234 */
             flightId: string;
@@ -2630,7 +2971,7 @@ export interface components {
             /** @example USD */
             currency: string;
             /** @enum {string} */
-            reason: "user_cancellation" | "provider_cancellation" | "late_payment";
+            reason: "user_cancellation" | "provider_cancellation" | "late_payment" | "booking_change";
             /** @enum {string} */
             status: "pending" | "refunded" | "failed";
         };
@@ -2665,6 +3006,8 @@ export interface components {
             cancellation?: components["schemas"]["CancellationResponseDto"];
             /** @description PAY-03 refund and its status (pending, refunded, failed); null when no refund was issued */
             refund: components["schemas"]["FlightRefundResponseDto"] | null;
+            /** @description FLT-27 change refund with its independent status; null when none was issued */
+            changeRefund: components["schemas"]["FlightRefundResponseDto"] | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -2678,6 +3021,65 @@ export interface components {
             amountMinor: number;
             /** @example USD */
             currency: string;
+        };
+        FlightChangePreviewResponseDto: {
+            /** @enum {string} */
+            direction: "outbound" | "return";
+            segment: components["schemas"]["QuotedSegmentResponseDto"];
+            /** @description The booking’s pricing once the change is applied */
+            pricing: components["schemas"]["QuotePricingResponseDto"];
+            /**
+             * @description New total − paid total, minor units: > 0 to pay, < 0 refunded in full, 0 nothing moves
+             * @example 10000
+             */
+            differenceMinor: number;
+        };
+        FlightChangeRequestDto: {
+            /**
+             * @description The segment to replace
+             * @enum {string}
+             */
+            direction: "outbound" | "return";
+            /**
+             * @description The new flight, same route; the same cabin class is used
+             * @example 6553a1f0c2b4e8a9d0f1b004
+             */
+            flightId: string;
+            /**
+             * @description Accepts the new flight’s policies (shown by the preview)
+             * @example true
+             * @enum {boolean}
+             */
+            acceptPolicies: true;
+        };
+        ChangedFlightBookingResponseDto: {
+            /** @enum {string} */
+            direction: "outbound" | "return";
+            segment: components["schemas"]["QuotedSegmentResponseDto"];
+            /** @description The booking’s pricing once the change is applied */
+            pricing: components["schemas"]["QuotePricingResponseDto"];
+            /**
+             * @description New total − paid total, minor units: > 0 to pay, < 0 refunded in full, 0 nothing moves
+             * @example 10000
+             */
+            differenceMinor: number;
+            /** @example 6553a1f0c2b4e8a9d0f1a2b3 */
+            bookingId: string;
+            /** @example FBABC123 */
+            reference: string;
+            /** @enum {string} */
+            status: "confirmed";
+            /** @description True when applied now (same or lower fare); false when it waits for payment */
+            applied: boolean;
+            /**
+             * Format: date-time
+             * @description When the held seats are released if unpaid; null when applied
+             */
+            holdExpiresAt: string | null;
+            /** @description The change’s id in the booking’s history */
+            changeId: string;
+            /** @description The lower fare refunded in full; null when the fare is the same */
+            refund: components["schemas"]["FlightRefundResponseDto"] | null;
         };
         CancelFlightBookingDto: Record<string, never>;
         FlightCancellationResponseDto: {
@@ -2700,6 +3102,8 @@ export interface components {
             cancellation: components["schemas"]["FlightCancellationResponseDto"];
             /** @description Null when no refund is due (0%) */
             refund: components["schemas"]["FlightRefundResponseDto"] | null;
+            /** @description Additional paid-change cancellation refund and its independent status; null when none is due */
+            changeRefund: components["schemas"]["FlightRefundResponseDto"] | null;
         };
         FlightModeratorBookingResponseDto: {
             /** @example FBABC123 */
@@ -2742,6 +3146,24 @@ export interface components {
             totalPages: number;
             seatsRemainingPerCabin: components["schemas"]["FlightCabinAvailabilityResponseDto"][];
         };
+        BookingSeatResponseDto: {
+            flightId: string;
+            cabinId: string;
+            passengerId: string;
+            /** @example 12C */
+            seatNumber: string;
+        };
+        SelectSeatDto: {
+            /** @description A flight of this booking (`segments[].flightId`) */
+            flightId: string;
+            /** @description A passenger of this booking (`passengers[]._id`) */
+            passengerId: string;
+            /**
+             * @description Row and letter from the seat map (GET /api/flights/:id/seats); `null` releases the passenger’s seat
+             * @example 12C
+             */
+            seatNumber: string | null;
+        };
         CreatePaymentDto: {
             /**
              * @example flight
@@ -2750,6 +3172,11 @@ export interface components {
             bookingType: "flight" | "hotel";
             /** @example 6553a1f0c2b4e8a9d0f1a2b3 */
             bookingId: string;
+            /**
+             * @description FLT-27: pay the flight change waiting for payment (the changeId from PATCH change-flight) instead of the booking
+             * @example 6553a1f0c2b4e8a9d0f1a2b9
+             */
+            changeId?: string;
         };
         PaymentSessionResponseDto: {
             /** @example 6553a1f0c2b4e8a9d0f1a2b4 */
@@ -2890,7 +3317,7 @@ export interface components {
             /** @example USD */
             currency: string;
             /** @enum {string} */
-            reason: "user_cancellation" | "provider_cancellation" | "late_payment";
+            reason: "user_cancellation" | "provider_cancellation" | "late_payment" | "booking_change";
             /** @enum {string} */
             status: "pending" | "refunded" | "failed";
         };
@@ -3676,6 +4103,18 @@ export interface components {
             /** @example Lunch */
             note?: string;
         };
+        BookingCostResponseDto: {
+            /** @example 6736f0b2c5a1b2c3d4e5f608 */
+            _id: string;
+            /** @enum {string} */
+            bookingType: "flight" | "hotel";
+            /** @description Owner-only; omitted publicly and on cloned costs */
+            bookingId?: string;
+            /** @example 12345 */
+            amountMinor: number;
+            /** @example USD */
+            currency: string;
+        };
         ItineraryDayResponseDto: {
             /** @example 6736f0b2c5a1b2c3d4e5f604 */
             _id: string;
@@ -3692,6 +4131,8 @@ export interface components {
             notes?: string;
             activities: components["schemas"]["ActivityResponseDto"][];
             budgetEntries: components["schemas"]["BudgetEntryResponseDto"][];
+            /** @description ITN-27 price snapshots; omitted when empty */
+            bookings?: components["schemas"]["BookingCostResponseDto"][];
         };
         CityGroupResponseDto: {
             /** @example cairo */
@@ -3991,6 +4432,23 @@ export interface components {
             clonedFrom?: components["schemas"]["ClonedFromResponseDto"];
             /** @description In the platform currency; null when exchange rates are unavailable. */
             budget: components["schemas"]["BudgetSummaryResponseDto"] | null;
+        };
+        LinkItineraryBookingDto: {
+            /**
+             * @description A day of this itinerary
+             * @example 6736f0b2c5a1b2c3d4e5f604
+             */
+            dayId: string;
+            /**
+             * @example flight
+             * @enum {string}
+             */
+            bookingType: "flight" | "hotel";
+            /**
+             * @description An owned confirmed or completed booking
+             * @example 6736f0b2c5a1b2c3d4e5f607
+             */
+            bookingId: string;
         };
         CreateBudgetEntryDto: {
             /**
@@ -4493,6 +4951,61 @@ export interface components {
             posts: components["schemas"]["PaginatedPublishedPostsResponseDto"];
             itineraries: components["schemas"]["PaginatedPublicItinerariesResponseDto"];
         };
+        FavouriteHotelSummaryDto: {
+            /** @example Nile View Hotel */
+            name: string;
+            /** @example cairo */
+            cityId: string;
+            /** @example EG */
+            countryCode: string;
+        };
+        FavouriteItinerarySummaryDto: {
+            /** @example Cairo Weekend */
+            title: string;
+            /** @example Aisha */
+            authorName?: string | null;
+            /** @example 3 */
+            dayCount: number;
+        };
+        SaveFavouriteDto: {
+            /**
+             * @example hotel
+             * @enum {string}
+             */
+            targetType: "hotel" | "itinerary";
+            /** @example 6736f0b2c5a1b2c3d4e5f601 */
+            targetId: string;
+        };
+        FavouriteItemResponseDto: {
+            /** @example 6736f0b2c5a1b2c3d4e5f610 */
+            _id: string;
+            /**
+             * @example hotel
+             * @enum {string}
+             */
+            targetType: "hotel" | "itinerary";
+            /** @example 6736f0b2c5a1b2c3d4e5f601 */
+            targetId: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-01T10:00:00.000Z
+             */
+            savedAt: string;
+            /** @example true */
+            available: boolean;
+            summary?: (components["schemas"]["FavouriteHotelSummaryDto"] | components["schemas"]["FavouriteItinerarySummaryDto"]) | null;
+        };
+        PaginatedFavouritesResponseDto: {
+            items: components["schemas"]["FavouriteItemResponseDto"][];
+            /** @example 1 */
+            page: number;
+            /** @example 10 */
+            limit: number;
+            /** @example 1 */
+            total: number;
+            /** @example 1 */
+            totalPages: number;
+        };
         AdminBookingResponseDto: {
             /**
              * @example flight
@@ -4643,6 +5156,50 @@ export interface components {
             /** @example 1 */
             totalPages: number;
         };
+        AdminProviderResponseDto: {
+            /** @example 6736f0b2c5a1b2c3d4e5f601 */
+            _id: string;
+            /**
+             * @example airline
+             * @enum {string}
+             */
+            type: "airline" | "hotel";
+            /** @example EgyptAir */
+            name: string;
+            /**
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "inactive";
+            /** @example 2 */
+            moderatorCount: number;
+            /**
+             * @description Present for airlines only
+             * @example MS
+             */
+            code?: string;
+            /**
+             * @description Present for hotels only
+             * @example cairo
+             */
+            cityId?: string;
+            /**
+             * @description Present for hotels only
+             * @example EG
+             */
+            countryCode?: string;
+        };
+        PaginatedAdminProvidersResponseDto: {
+            items: components["schemas"]["AdminProviderResponseDto"][];
+            /** @example 1 */
+            page: number;
+            /** @example 10 */
+            limit: number;
+            /** @example 1 */
+            total: number;
+            /** @example 1 */
+            totalPages: number;
+        };
         CreateModeratorDto: {
             /** @example Nile Hotel Moderator */
             name: string;
@@ -4672,59 +5229,6 @@ export interface components {
              */
             temporaryPassword: string;
         };
-        NotificationEntityDto: {
-            /** @example flight_booking */
-            type: string;
-            /** @example 6736f0b2c5a1b2c3d4e5f602 */
-            id: string;
-        };
-        NotificationResponseDto: {
-            /** @example 6736f0b2c5a1b2c3d4e5f601 */
-            _id: string;
-            /**
-             * @example booking_confirmed
-             * @enum {string}
-             */
-            type: "booking_confirmed" | "booking_cancelled" | "refund_updated" | "flight_schedule_changed" | "flight_cancelled" | "account_suspended" | "account_reactivated" | "provider_deactivated" | "provider_reactivated";
-            /** @example Flight booking confirmed */
-            title: string;
-            /** @example Your flight booking FB-1234 is confirmed. */
-            message: string;
-            entity?: components["schemas"]["NotificationEntityDto"];
-            /**
-             * Format: date-time
-             * @description null while the notification is unread
-             * @example null
-             */
-            readAt: string | null;
-            /**
-             * Format: date-time
-             * @example 2026-11-15T12:00:00.000Z
-             */
-            createdAt: string;
-        };
-        PaginatedNotificationsResponseDto: {
-            items: components["schemas"]["NotificationResponseDto"][];
-            /** @example 1 */
-            page: number;
-            /** @example 10 */
-            limit: number;
-            /** @example 12 */
-            total: number;
-            /** @example 2 */
-            totalPages: number;
-        };
-        UnreadCountResponseDto: {
-            /** @example 3 */
-            count: number;
-        };
-        ReadAllResponseDto: {
-            /**
-             * @description How many notifications were marked as read
-             * @example 3
-             */
-            updated: number;
-        };
     };
     responses: never;
     parameters: never;
@@ -4734,6 +5238,63 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    AuthController_verifyEmail: {
+        parameters: {
+            query: {
+                /** @description The single-use token from the verification email */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email verified; booking is now allowed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_VERIFICATION_LINK: expired, replaced, used or invalid link; VALIDATION_FAILED: malformed token. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_resendVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendVerificationDto"];
+            };
+        };
+        responses: {
+            /** @description Verification requested, if the account requires it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED: invalid email. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AuthController_register: {
         parameters: {
             query?: never;
@@ -4747,7 +5308,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Account created. The user is not logged in. */
+            /** @description Account created. The user is not logged in. ACC-02: verification email queued; verify before booking. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4921,6 +5482,64 @@ export interface operations {
             };
         };
     };
+    AuthController_forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordDto"];
+            };
+        };
+        responses: {
+            /** @description Request accepted. A link is emailed only if an active account has this email. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED: email missing or malformed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordDto"];
+            };
+        };
+        responses: {
+            /** @description Password reset. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED: on token when the link is unknown, expired (30 minutes), already used or replaced by a newer request; on newPassword when it breaks the password rule */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     UsersController_get: {
         parameters: {
             query?: never;
@@ -5041,6 +5660,136 @@ export interface operations {
             };
             /** @description PASSWORD_CHANGE_REQUIRED: change the password first */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedNotificationsResponseDto"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_unreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponseDto"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_readAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAllResponseDto"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponseDto"];
+                };
+            };
+            /** @description Malformed notification id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Notification not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5969,6 +6718,41 @@ export interface operations {
             };
         };
     };
+    SeatSelectionController_getSeatMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlightSeatMapResponseDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: malformed flight ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND: no such flight */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     FlightBookingsController_listMine: {
         parameters: {
             query: {
@@ -6085,7 +6869,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description FORBIDDEN_ROLE: users only */
+            /** @description FORBIDDEN_ROLE: users only; EMAIL_NOT_VERIFIED: verify email before booking (ACC-02) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6249,6 +7033,127 @@ export interface operations {
             };
         };
     };
+    FlightBookingsController_changePreview: {
+        parameters: {
+            query: {
+                /** @description The segment to replace */
+                direction: "outbound" | "return";
+                /** @description The new flight, same route; the same cabin class is used */
+                flightId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlightChangePreviewResponseDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: malformed ID or query, no such direction, or a new flight that is unknown, the same, on another route, without the cabin class, not bookable, or out of order with the other flight */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE: users only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND: no such booking, or another user’s */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATUS_TRANSITION: not confirmed, a change already waits for payment, or that flight has departed. SEATS_UNAVAILABLE: not enough seats on the new flight */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FlightBookingsController_changeFlight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlightChangeRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedFlightBookingResponseDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: malformed ID or body, no such direction, or a new flight that is unknown, the same, on another route, without the cabin class, not bookable, or out of order with the other flight */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE: users only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND: no such booking, or another user’s */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATUS_TRANSITION: not confirmed, a change already waits for payment, or that flight has departed. SEATS_UNAVAILABLE: not enough seats on the new flight. CONCURRENT_CHANGE: the booking changed meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     FlightBookingsController_cancel: {
         parameters: {
             query?: never;
@@ -6404,6 +7309,101 @@ export interface operations {
             };
             /** @description NOT_FOUND: missing flight or not assigned to this moderator */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FlightSeatSelectionController_getBookingSeats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingSeatResponseDto"][];
+                };
+            };
+            /** @description VALIDATION_FAILED: malformed booking ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND: no such booking, or another user’s */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FlightSeatSelectionController_selectSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectSeatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingSeatResponseDto"][];
+                };
+            };
+            /** @description VALIDATION_FAILED: malformed body, flight or passenger not in the booking, an infant, or a seat not in the booked cabin */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND: no such booking, or another user’s */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SEATS_UNAVAILABLE: seat taken; INVALID_STATUS_TRANSITION: booking or flight no longer allows seat selection; CONCURRENT_CHANGE: the same passenger’s seat changed at the same time */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7608,7 +8608,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description FORBIDDEN_ROLE: users only */
+            /** @description FORBIDDEN_ROLE: users only; EMAIL_NOT_VERIFIED: verify email before booking (ACC-02) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8320,6 +9320,66 @@ export interface operations {
             };
             /** @description Itinerary not found or owned by another user */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ItinerariesController_linkBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkItineraryBookingDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingCostResponseDto"];
+                };
+            };
+            /** @description Invalid itinerary, day, booking ID or type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Registered-user role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Itinerary, day or owned booking not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Booking already linked or not confirmed/completed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10024,6 +11084,161 @@ export interface operations {
             };
         };
     };
+    FavouritesController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Optional filter by targetType (hotel or itinerary) */
+                type?: "hotel" | "itinerary";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedFavouritesResponseDto"];
+                };
+            };
+            /** @description Invalid filter or pagination query */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Registered user role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FavouritesController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFavouriteDto"];
+            };
+        };
+        responses: {
+            /** @description Target was already saved; returns existing favourite */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavouriteItemResponseDto"];
+                };
+            };
+            /** @description Favourite saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavouriteItemResponseDto"];
+                };
+            };
+            /** @description Invalid targetType or targetId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Registered user role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Target does not exist or is not publicly visible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FavouritesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                targetType: "hotel" | "itinerary";
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Favourite removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid targetType or targetId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Registered user role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Favourite not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminController_listBookings: {
         parameters: {
             query?: {
@@ -10376,6 +11591,55 @@ export interface operations {
             };
         };
     };
+    AdminController_listProviders: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Filter providers by type */
+                type?: "airline" | "hotel";
+                /** @description Filter providers by active status */
+                status?: "active" | "inactive";
+                /** @description Case-insensitive literal search matching provider name (or code for airlines) */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAdminProvidersResponseDto"];
+                };
+            };
+            /** @description Invalid filter or pagination query */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminController_createModerator: {
         parameters: {
             query?: never;
@@ -10690,136 +11954,6 @@ export interface operations {
                 content?: never;
             };
             /** @description Provider not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    NotificationsController_list: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedNotificationsResponseDto"];
-                };
-            };
-            /** @description Validation failed */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    NotificationsController_unreadCount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnreadCountResponseDto"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    NotificationsController_readAll: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadAllResponseDto"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    NotificationsController_markRead: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationResponseDto"];
-                };
-            };
-            /** @description Malformed notification id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Notification not found */
             404: {
                 headers: {
                     [name: string]: unknown;

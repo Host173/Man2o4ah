@@ -74,7 +74,7 @@ export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionConte
 `JwtAuthGuard.canActivate`:
 1. If `reflector.getAllAndOverride(IS_PUBLIC, [handler, class])` is true, try to attach the user if a valid cookie exists (so public pages can personalize), and always return true.
 2. Read `req.cookies.access_token`. If it's missing, return `401 NOT_AUTHENTICATED`.
-3. `jwtService.verifyAsync`. On failure, return `401 TOKEN_EXPIRED`; the frontend then calls refresh.
+3. `jwtService.verifyAsync`. On failure, return `401 TOKEN_EXPIRED`. The browser API client refreshes once for this or the missing-cookie `401 NOT_AUTHENTICATED` in step 2; the access cookie expires with the JWT, while the refresh session may still be live (api-contract.md §5).
 4. Load the session by `sid` (lean). If it's missing, either expiry has passed, or the absolute deadline is absent, return `401 SESSION_EXPIRED`. Slide the activity time, capped at the absolute deadline.
 5. Enforce the `mustChangePassword` allow-list, then set `req.user = { id: sub, role, providerId, sid }`.
 

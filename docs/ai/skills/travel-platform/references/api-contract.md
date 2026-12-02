@@ -123,7 +123,7 @@ const bookings = await serverFetch<Paginated<Booking>>(withQuery('/flight-bookin
 const post = await publicFetch<Post>(`/posts/${id}`, { revalidate: 300, tags: [`post:${id}`] });
 ```
 
-**`apiFetch<T>(path, { method?, json?, body?, headers?, signal? })`** (`client.ts`, Client Components): same origin `/api<path>`. On `401 TOKEN_EXPIRED` it calls `POST /api/auth/refresh` once (shared by concurrent calls) and retries once; a failed refresh throws `SESSION_EXPIRED`. A `FormData` body gets no content-type (the browser sets the boundary). It never redirects (FE-66 turns `SESSION_EXPIRED` into "go to login").
+**`apiFetch<T>(path, { method?, json?, body?, headers?, signal? })`** (`client.ts`, Client Components): same origin `/api<path>`. On `401 TOKEN_EXPIRED` or `401 NOT_AUTHENTICATED` it calls `POST /api/auth/refresh` once (shared by concurrent calls) and retries once. The browser removes the access cookie after 15 minutes, so a still-live refresh session normally sees `NOT_AUTHENTICATED`, not `TOKEN_EXPIRED` (auth.md §2/§5). Only a refresh **401** throws `SESSION_EXPIRED`; other HTTP failures preserve the refresh response's `ApiError`, and network/timeout failures throw `NETWORK_ERROR`. No retry of the original request follows a failed refresh, but a later action may refresh again. Other API errors (including `SESSION_EXPIRED`, invalid login credentials and role failures) do not trigger refresh. One-shot stream bodies are not retried. A `FormData` body gets no content-type (the browser sets the boundary). It never redirects (FE-66 turns `SESSION_EXPIRED` into "go to login").
 ```ts
 await apiFetch(`/posts/${id}/like`, { method: 'POST' }); router.refresh();
 ```

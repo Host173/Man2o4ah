@@ -8,18 +8,27 @@ import {
   type FetchInit,
 } from './request';
 
-// The one refresh in flight, shared by every caller that got TOKEN_EXPIRED. Cleared when it settles.
-let refreshing: Promise<boolean> | null = null;
+// Missing and expired access cookies share one refresh. Cleared on success or failure.
+let refreshing: Promise<void> | null = null;
 
-function refreshOnce(): Promise<boolean> {
+function refreshOnce(): Promise<void> {
   if (!refreshing) {
-    refreshing = fetch('/api/auth/refresh', {
+    refreshing = send('/api/auth/refresh', {
       method: 'POST',
       credentials: 'same-origin',
       signal: timeoutSignal(),
     })
-      .then((res) => res.ok)
-      .catch(() => false)
+      .then(async (res) => {
+        if (res.status === 401) {
+          throw new ApiError({
+            statusCode: 401,
+            code: ErrorCode.SessionExpired,
+            message: 'Your session has expired',
+            path: '/api/auth/refresh',
+          });
+        }
+        if (!res.ok) throw await ApiError.from(res);
+      })
       .finally(() => {
         refreshing = null;
       });
@@ -27,7 +36,7 @@ function refreshOnce(): Promise<boolean> {
   return refreshing;
 }
 
-async function isTokenExpired(res: Response): Promise<boolean> {
+async function needsRefresh(res: Response): Promise<boolean> {
   if (res.status !== 401) return false;
   const body: unknown = await res
     .clone()
@@ -36,7 +45,8 @@ async function isTokenExpired(res: Response): Promise<boolean> {
   return (
     typeof body === 'object' &&
     body !== null &&
-    (body as { code?: unknown }).code === ErrorCode.TokenExpired
+    ((body as { code?: unknown }).code === ErrorCode.TokenExpired ||
+      (body as { code?: unknown }).code === ErrorCode.NotAuthenticated)
   );
 }
 
@@ -48,7 +58,8 @@ function canRetry(init: FetchInit): boolean {
 
 /**
  * Browser calls to the backend, same origin through the /api rewrite.
- * On 401 TOKEN_EXPIRED: one shared refresh, then one retry. A failed refresh → ApiError SESSION_EXPIRED.
+ * On 401 TOKEN_EXPIRED or NOT_AUTHENTICATED: one shared refresh, then one retry.
+ * Only refresh 401 means SESSION_EXPIRED; server/network failures stay retryable ApiErrors.
  * No redirects here (FE-66 handles SESSION_EXPIRED).
  */
 export async function apiFetch<T>(
@@ -66,15 +77,8 @@ export async function apiFetch<T>(
     });
 
   let res = await attempt();
-  if (canRetry(init) && (await isTokenExpired(res))) {
-    if (!(await refreshOnce())) {
-      throw new ApiError({
-        statusCode: 401,
-        code: ErrorCode.SessionExpired,
-        message: 'Your session has expired',
-        path: url,
-      });
-    }
+  if (canRetry(init) && (await needsRefresh(res))) {
+    await refreshOnce();
     res = await attempt();
   }
   return readResponse<T>(res);

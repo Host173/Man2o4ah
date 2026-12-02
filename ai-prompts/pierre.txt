@@ -2572,3 +2572,29 @@ true
 How the output was used:
 Recorded approval to report absent ISR target pages as explicitly pending and enforce positive revalidation once implemented; updated the ISR gate, its tests and testing documentation.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-52
+
+Prompt:
+now ckeck the bugs in the comment of 335 if they are real fix them
+
+How the output was used:
+Confirmed the disabled/loading link callbacks and missing preview browser test in PR #335; integrated merged FE-81/FE-82 runners while preserving the original UI tests and append-only logs.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-52
+
+Prompt:
+owner_agreement=true, update_pr=true
+
+How the output was used:
+Recorded Pierre's relayed Kareem agreement for the FE-52 repairs and permission to commit/push to PR #335, without merging it, in docs/DECISIONS.md.
+================================================

@@ -1,0 +1,22 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  color: var(--color-navy-700);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-xs);
+}
+
+.link:hover span,
+.link:focus-visible span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:active {
+  color: var(--color-navy-800);
+}

@@ -15,9 +15,11 @@
     "check:isr": "node scripts/check-isr.mjs",
     "build:e2e": "node scripts/build-e2e.mjs",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build:e2e && npm run check:isr && npm run test:e2e",
+    "test:watch": "vitest",
     "api:types": "node scripts/api-types.mjs"
   },
   "dependencies": {
+    "lucide-react": "^1.80.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -37,12 +39,14 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "jsdom": "^31.0.1",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.9.10",
     "typescript": "^5",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "vitest-axe": "^0.1.0"
   }
 }

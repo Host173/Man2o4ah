@@ -1,0 +1,61 @@
+.iconButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-md);
+  height: var(--control-md);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+.light:hover,
+.light:active {
+  background: var(--color-surface-sunken);
+}
+
+.dark {
+  color: var(--color-on-dark);
+}
+.dark:hover {
+  background: color-mix(in srgb, var(--color-on-dark) 12%, transparent);
+}
+.dark:active {
+  background: color-mix(in srgb, var(--color-on-dark) 20%, transparent);
+}
+.dark:focus-visible {
+  outline-color: var(--color-focus-on-dark);
+}
+
+.iconButton:disabled {
+  color: var(--color-ink-mute);
+  background: transparent;
+  cursor: not-allowed;
+}
+.dark:disabled {
+  color: var(--color-on-dark-mute);
+}
+
+/* Count bubble: on-dark text on navy-800 (an allowed pair, DESIGN.md 3.2), ringed so it reads on navy too. */
+.badge {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-navy-800);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  color: var(--color-on-dark);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 700;
+  text-align: center;
+}

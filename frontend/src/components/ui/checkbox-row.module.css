@@ -1,0 +1,106 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 32px visual row, 44px hit area. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+/* The native input stays in the accessibility tree and takes the clicks; the box is drawn below. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--color-line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface);
+  color: var(--color-on-dark);
+  transition:
+    background-color var(--duration-fast) ease-out,
+    border-color var(--duration-fast) ease-out;
+}
+
+.check {
+  display: inline-flex;
+  opacity: 0;
+}
+
+.check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.row:hover .box {
+  border-color: var(--color-ink-soft);
+}
+
+.input:checked + .box {
+  background: var(--color-navy-800);
+  border-color: var(--color-navy-800);
+}
+
+.input:checked + .box .check {
+  opacity: 1;
+}
+
+.input:focus-visible + .box {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.input[aria-invalid='true'] + .box {
+  border-color: var(--color-danger-600);
+}
+
+.input:disabled + .box {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-line);
+}
+
+.input:disabled:checked + .box {
+  background: var(--color-ink-mute);
+  border-color: var(--color-ink-mute);
+}
+
+.row:has(.input:disabled) {
+  cursor: not-allowed;
+}
+
+.row:has(.input:disabled) .label {
+  color: var(--color-ink-mute);
+}
+
+.label {
+  color: var(--color-ink);
+}
+
+.description {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-1);
+  padding-left: calc(18px + var(--space-3));
+  color: var(--color-ink-mute);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-600);
+}

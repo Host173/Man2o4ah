@@ -151,6 +151,7 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 | Page/journey (frontend, FE-82) | real frontend and isolated backend; role cookies, responsive widths, axe and console checks | with each page/wiring ticket | Playwright, Chromium |
 
 - **FE-82 shared-work authorization (2 Dec):** Pierre explicitly authorized frontend, shared CI and backend test-support changes for this ticket only; production business rules and schemas remain unchanged. This is requester authorization, not a GitHub owner review approval.
+- **FE-52 review repairs (2 Dec, PR #335):** Pierre relayed Kareem's agreement to repair disabled/loading link activation and add the required preview browser test using merged FE-82 infrastructure, and authorized committing/pushing the repairs to the existing PR without merging it. This is requester-relayed owner agreement, not a GitHub review approval.
 - **FE-82 ISR foundation staging (2 Dec):** the requester approved reporting absent `/blog/[id]`, `/authors/[id]`, `/explore/[id]` pages as explicitly pending. Once implemented, each must pass the positive-revalidation ISR build gate; dynamic SSR is not accepted. The initial guest example verifies the real redirect contract until FE-11 supplies login UI.
 
 - **No PR without tests.**

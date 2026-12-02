@@ -42,6 +42,7 @@ jobs:
             frontend:
               - *shared
               - 'frontend/**'
+              - 'backend/**'
 
   backend:
     name: Backend
@@ -99,24 +100,51 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+    env:
+      MONGOMS_DOWNLOAD_DIR: /home/runner/.cache/mongodb-binaries
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
+      - name: Install isolated backend test dependencies
+        run: npm --prefix ../backend ci
       - run: npm ci
+      - name: Install Chromium runtime
+        run: npx playwright install --with-deps chromium
       - name: Format
         run: npm run format:check
       - name: Lint
         run: npm run lint
       - name: Typecheck
         run: npm run typecheck
-      - name: Build
-        run: npm run build
+      - name: Component and unit tests
+        run: npm test
+      - name: Production build for the isolated backend
+        run: npm run build:e2e
+      - name: ISR build gate
+        run: npm run check:isr
+      - name: Browser pages and journeys
+        run: npm run test:e2e
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+      - name: Upload browser failure report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: ignore
 
   # The single check to mark as required. It passes when every job succeeded
   # or was skipped, so a PR that touches one app is never stuck waiting for

@@ -158,16 +158,16 @@ In `backend/` (tests use an in-memory MongoDB replica set and never touch Atlas 
 
 ## Quality gates
 
-Every pull request into `develop` or `main`, and every push to those branches, runs the CI pipeline (`.github/workflows/ci.yml`). Only the app(s) you changed are checked.
+Every pull request into `develop` or `main`, and every push to those branches, runs the CI pipeline (`.github/workflows/ci.yml`). Changed apps are checked; backend changes also run frontend browser tests against the isolated backend.
 
 | Gate | Backend | Frontend |
 | --- | --- | --- |
 | Format | Prettier check, never writes | Prettier check, never writes |
 | Lint | `oxlint`, 0 errors | ESLint, 0 errors |
 | Typecheck | `npm run typecheck` | `npm run typecheck` |
-| Tests and coverage | all tests pass; at least 80% line coverage on `src/modules/**/*.service.ts` | no tests yet |
-| E2E journeys | all journeys pass (`npm run test:e2e`, part of `npm run verify`) | no tests yet |
-| Build | `npm run build` | `npm run build` |
+| Tests and coverage | all tests pass; at least 80% line coverage on `src/modules/**/*.service.ts` | Vitest unit/component tests (`npm test`) |
+| E2E journeys | all journeys pass (`npm run test:e2e`, part of `npm run verify`) | Chromium page/journey tests (`npm run test:e2e`) |
+| Build | `npm run build` | production `npm run build:e2e`, then `npm run check:isr` (unimplemented target pages explicitly pending) |
 | Security | `npm audit --omit=dev --audit-level=high` | same |
 
 Checks on the whole repository, on pull requests only:

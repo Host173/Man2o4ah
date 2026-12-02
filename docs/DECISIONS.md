@@ -139,7 +139,7 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 - **First days:** Kareem's foundation (events, ports, storage, notifications stub), Accounts' auth guards and `@CurrentUser`, and the inventory classes from Flights and Hotels.
 - **Until then, build against fakes;** tests override the auth guard. Requirements that need another package's finished work go last (ACC-17, ITN-25/26, ACC-12's booking check).
 
-## 12. Testing (backend; frontend testing is decided before M2)
+## 12. Testing
 
 | Level | Tests | When written | Tools |
 |---|---|---|---|
@@ -147,6 +147,11 @@ Team: Kareem Sayed Ahmed (leader), Pierre Remon Raafat, Mostafa Elsahy, Aisha Al
 | Integration | one module's service with the real in-memory MongoDB (queries, indexes, transactions, concurrency) | with the feature | Vitest, `@nestjs/testing`, mongodb-memory-server |
 | API | one endpoint over HTTP: success, 400/401/403/404/409, exact response shape | with the feature | Vitest, Supertest |
 | E2E (backend) | whole user journeys across modules, several scenarios per flow | at the end of each sprint, then run on every PR | Vitest, Supertest |
+| Component (frontend, FE-82) | rendering, accessibility and interaction | with the component | Vitest, Testing Library, jsdom |
+| Page/journey (frontend, FE-82) | real frontend and isolated backend; role cookies, responsive widths, axe and console checks | with each page/wiring ticket | Playwright, Chromium |
+
+- **FE-82 shared-work authorization (2 Dec):** Pierre explicitly authorized frontend, shared CI and backend test-support changes for this ticket only; production business rules and schemas remain unchanged. This is requester authorization, not a GitHub owner review approval.
+- **FE-82 ISR foundation staging (2 Dec):** the requester approved reporting absent `/blog/[id]`, `/authors/[id]`, `/explore/[id]` pages as explicitly pending. Once implemented, each must pass the positive-revalidation ISR build gate; dynamic SSR is not accepted. The initial guest example verifies the real redirect contract until FE-11 supplies login UI.
 
 - **No PR without tests.**
 - **TDD (test commit before code commit) is required** for precise business rules: pricing, refund tiers, booking status transitions, inventory, budget totals and conversion, lockout, and every bug fix (a failing test that reproduces the bug comes first). **Tickets mark this as "TDD: required".**

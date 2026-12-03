@@ -5256,3 +5256,14 @@ ok go
 How the output was used:
 Merged the latest origin/develop (417b40f) into feature/FE-65-image-uploader-gallery, re-ran the checks (all pass), logged this prompt, pushed the branch and opened the PR into develop.
 ================================================
+================================================
+Date: 2026-12-03
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-65
+Prompt:
+The review detected a bug solve
+
+How the output was used:
+Fixed the review finding in frontend/src/components/images/image-uploader.tsx (Retry now rechecks the image limit, and a finished upload keeps its slot until the parent shows it), added three regression tests, noted the rule in DESIGN.md; checks pass; committed and pushed to the PR branch.
+================================================

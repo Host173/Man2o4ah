@@ -54,6 +54,26 @@ export function flightSummary(s: Partial<FlightSearch>): string {
   return `${s.from} → ${s.to} · ${dates} · ${travelers} · ${cabin}`;
 }
 
+/**
+ * Identifies a set of search criteria. The forms copy their criteria into state when they mount,
+ * so they are keyed on this: new URL criteria (a new search on the results page, or Back) remount
+ * them with the new search instead of keeping the old one (GEN-14).
+ */
+export function criteriaKey(s: Partial<FlightSearch>): string {
+  return [
+    s.from,
+    s.to,
+    s.depart,
+    s.return,
+    s.adults,
+    s.children,
+    s.infants,
+    s.cabin,
+  ]
+    .map((value) => value ?? '')
+    .join('|');
+}
+
 function RecentSearches() {
   const headingId = useId();
   const all = useSyncExternalStore(
@@ -130,11 +150,18 @@ export function TripSearch({
   const flights =
     variant === 'hero' ? (
       <>
-        <FlightSearchForm variant="hero" initial={initialFlights} />
+        <FlightSearchForm
+          key={criteriaKey(initialFlights)}
+          variant="hero"
+          initial={initialFlights}
+        />
         <RecentSearches />
       </>
     ) : (
-      <CompactFlights initial={initialFlights} />
+      <CompactFlights
+        key={criteriaKey(initialFlights)}
+        initial={initialFlights}
+      />
     );
 
   return (

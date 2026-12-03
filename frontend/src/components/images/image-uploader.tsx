@@ -81,6 +81,16 @@ export function ImageUploader({
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState('');
+  // Uploads that succeeded but are not in `images` yet (the parent refreshes a moment later).
+  // They still hold a slot, so neither a drop nor a Retry can overbook the limit in that gap.
+  const [unseen, setUnseen] = useState(0);
+  const [seenLength, setSeenLength] = useState(images.length);
+  if (images.length !== seenLength) {
+    setSeenLength(images.length);
+    if (images.length > seenLength) {
+      setUnseen((u) => Math.max(0, u - (images.length - seenLength)));
+    }
+  }
   const [toRemove, setToRemove] = useState<{ id: string; n: number } | null>(
     null,
   );
@@ -140,6 +150,7 @@ export function ImageUploader({
               progress: Math.min(1, Math.max(0, fraction)),
             }),
           );
+          if (!single) setUnseen((u) => u + 1);
           dropTile(next.key);
           setAnnouncement(`Uploaded ${next.file.name}`);
         } catch (error) {
@@ -154,13 +165,15 @@ export function ImageUploader({
         }
       })();
     },
-    [patchTile, dropTile],
+    [patchTile, dropTile, single],
   );
 
   const active = tiles.filter(
     (t) => t.status === 'queued' || t.status === 'uploading',
   ).length;
-  const remaining = single ? 1 : Math.max(0, max - images.length - active);
+  const remaining = single
+    ? 1
+    : Math.max(0, max - images.length - unseen - active);
   const full = !single && remaining === 0;
   const zoneDisabled = disabled || full || (single && active > 0);
 
@@ -221,6 +234,14 @@ export function ImageUploader({
   });
 
   const retry = (tile: Tile) => {
+    // The count is checked again: slots may have been filled since this file failed (GEN-08).
+    if (remaining === 0) {
+      setProblems([
+        `${tile.file.name} can't be retried: you've added the maximum of ${max} images. Remove it.`,
+      ]);
+      return;
+    }
+    setProblems([]);
     patchTile(tile.key, { status: 'queued', progress: 0, error: undefined });
     pump();
   };

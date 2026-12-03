@@ -29,20 +29,24 @@ function renderUploader(props: Partial<ImageUploaderProps> = {}) {
     props.upload ??
       vi.fn<ImageUploaderProps['upload']>().mockResolvedValue(undefined),
   );
-  const view = render(
+  const tree = (images: ImageUploaderProps['images']) => (
     <ToastProvider>
       <ImageUploader
         label="Hotel photos"
-        images={[]}
         upload={upload}
         {...props}
+        images={images}
       />
-    </ToastProvider>,
+    </ToastProvider>
   );
+  const view = render(tree(props.images ?? []));
   const input =
     view.container.querySelector<HTMLInputElement>('input[type="file"]');
   if (!input) throw new Error('no file input');
-  return { ...view, upload, input };
+  /** What the parent does after a refresh: pass the new saved list. */
+  const setImages = (images: ImageUploaderProps['images']) =>
+    view.rerender(tree(images));
+  return { ...view, upload, input, setImages };
 }
 
 /** The inline problem list; the toast viewport has an alert region of its own. */
@@ -175,6 +179,78 @@ describe('ImageUploader', () => {
       expect(screen.queryByText('the file is empty')).not.toBeInTheDocument(),
     );
     expect(screen.getByText('Uploaded a.png')).toBeInTheDocument();
+  });
+
+  it('Retry rechecks the limit: a failed tile cannot add a sixth image', async () => {
+    const upload = vi
+      .fn<ImageUploaderProps['upload']>()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue(undefined);
+    const { input, setImages } = renderUploader({
+      upload,
+      images: existing(4),
+    });
+    await user.upload(input, png('a.png'));
+    expect(
+      await screen.findByText('The upload failed. Try again.'),
+    ).toBeVisible();
+
+    // Another file fills the fifth slot, and the parent shows it.
+    await user.upload(input, png('b.png'));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+    setImages(existing(5));
+    await waitFor(() =>
+      expect(zone()).toHaveAttribute('aria-disabled', 'true'),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Retry a.png' }));
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(problems()).toHaveTextContent(
+      "a.png can't be retried: you've added the maximum of 5 images.",
+    );
+    // The failed tile stays, so it can still be removed.
+    await user.click(screen.getByRole('button', { name: 'Remove a.png' }));
+    expect(screen.queryByText('a.png')).not.toBeInTheDocument();
+  });
+
+  it('keeps a slot for a finished upload until the parent shows it', async () => {
+    const upload = vi
+      .fn<ImageUploaderProps['upload']>()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue(undefined);
+    const { input, setImages } = renderUploader({
+      upload,
+      images: existing(4),
+    });
+    await user.upload(input, png('a.png'));
+    await screen.findByText('The upload failed. Try again.');
+    await user.upload(input, png('b.png'));
+    await waitFor(() =>
+      expect(screen.getByText('Uploaded b.png')).toBeInTheDocument(),
+    );
+
+    // The parent has not refreshed yet (still 4 images), but the fifth slot is taken.
+    expect(zone()).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: 'Retry a.png' }));
+    expect(upload).toHaveBeenCalledTimes(2);
+
+    // After the refresh the count is the real one, and nothing is counted twice.
+    setImages(existing(5));
+    expect(zone()).toHaveAttribute('aria-disabled', 'true');
+    setImages(existing(3));
+    await waitFor(() => expect(zone()).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('Retry still works while there is room', async () => {
+    const upload = vi
+      .fn<ImageUploaderProps['upload']>()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue(undefined);
+    const { input } = renderUploader({ upload, images: existing(4) });
+    await user.upload(input, png('a.png'));
+    await screen.findByText('The upload failed. Try again.');
+    await user.click(screen.getByRole('button', { name: 'Retry a.png' }));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
   });
 
   it('Remove on a failed tile drops it without calling upload again', async () => {

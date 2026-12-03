@@ -112,8 +112,18 @@ describe('validateFlightSearch', () => {
     ],
     [
       'ten seated travellers',
-      { ...ok, adults: 5, children: 5 },
+      { ...ok, adults: 5, children: 5, infants: 0 },
       { travelers: M.tooMany },
+    ],
+    [
+      'ten travellers with infants',
+      { ...ok, adults: 5, children: 0, infants: 5 },
+      { travelers: M.tooMany },
+    ],
+    [
+      'nine travellers with infants',
+      { ...ok, adults: 4, children: 1, infants: 4 },
+      {},
     ],
   ];
 
@@ -137,7 +147,7 @@ describe('validateFlightSearch', () => {
       returnBeforeDepart: "Return can't be before departure",
       noAdult: 'At least one adult is needed',
       infantsOverAdults: 'Each infant needs an adult',
-      tooMany: 'At most 9 travellers (adults and children)',
+      tooMany: 'At most 9 travellers, infants included',
     });
   });
 

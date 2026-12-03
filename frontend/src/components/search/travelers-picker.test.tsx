@@ -47,7 +47,7 @@ describe('TravelersPicker', () => {
     expect(button('Remove an adult')).toHaveFocus();
   });
 
-  it('stops adults and children at 9 together', async () => {
+  it('stops adults and children at 9', async () => {
     const { user, onChange } = await open({
       adults: 5,
       children: 4,
@@ -59,6 +59,13 @@ describe('TravelersPicker', () => {
     expect(onChange).not.toHaveBeenCalled();
     await user.click(button('Remove a child'));
     expect(button('Add an adult')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('counts infants towards the 9', async () => {
+    await open({ adults: 5, children: 0, infants: 4 });
+    expect(button('Add an infant')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Add an adult')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Add a child')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('stops infants at the number of adults', async () => {

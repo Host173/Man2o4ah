@@ -15,13 +15,16 @@ const c = (adults: number, children = 0, infants = 0): TravelerCounts => ({
 });
 
 describe('traveller rules', () => {
-  it('stops adults and children at 9 together', () => {
+  it('stops at 9 travellers, infants included (DECISIONS: 9 passengers per booking)', () => {
     expect(canIncrement('adults', c(8, 0))).toBe(true);
     expect(canIncrement('adults', c(5, 4))).toBe(false);
     expect(canIncrement('children', c(5, 4))).toBe(false);
     expect(canIncrement('children', c(1, 7))).toBe(true);
-    // Infants don't count towards the 9.
-    expect(canIncrement('infants', c(9, 0, 8))).toBe(true);
+    // Eight in total: a ninth, infant, is allowed; a tenth is not.
+    expect(canIncrement('infants', c(5, 0, 3))).toBe(true);
+    expect(canIncrement('infants', c(5, 0, 4))).toBe(false);
+    expect(canIncrement('adults', c(5, 0, 4))).toBe(false);
+    expect(canIncrement('children', c(4, 1, 4))).toBe(false);
   });
 
   it('allows at most one infant per adult', () => {

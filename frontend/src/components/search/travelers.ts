@@ -1,14 +1,15 @@
 /**
- * Traveller counts for a flight search (FLT-11, FLT-12 and the UI limits decided in FE-62a):
- * at least one adult, no more infants than adults (each sits on an adult's lap), and at most
- * nine adults and children together. Children are 2–11 and infants under 2 (labels only).
+ * Traveller counts for a flight search (FLT-11, FLT-12): at least one adult, no more infants
+ * than adults (each sits on an adult's lap), and at most nine travellers in total, infants
+ * included (docs/DECISIONS.md: a booking has at most 9 passengers, enforced by the backend's
+ * `MAX_PASSENGERS_PER_BOOKING`). Children are 2–11 and infants under 2 (labels only).
  */
 
 export type TravelerKind = 'adults' | 'children' | 'infants';
 export type TravelerCounts = Record<TravelerKind, number>;
 
-/** UI limit for adults + children in one search. */
-export const MAX_SEATED_TRAVELERS = 9;
+/** Most travellers in one search, infants included (the backend's passenger cap). */
+export const MAX_TRAVELERS = 9;
 export const MIN_ADULTS = 1;
 
 export const TRAVELER_KINDS: readonly TravelerKind[] = [
@@ -37,13 +38,8 @@ export function canIncrement(
   kind: TravelerKind,
   counts: TravelerCounts,
 ): boolean {
-  switch (kind) {
-    case 'adults':
-    case 'children':
-      return counts.adults + counts.children < MAX_SEATED_TRAVELERS;
-    case 'infants':
-      return counts.infants < counts.adults;
-  }
+  if (totalTravelers(counts) >= MAX_TRAVELERS) return false;
+  return kind === 'infants' ? counts.infants < counts.adults : true;
 }
 
 /** Can one traveller of this kind be removed? */

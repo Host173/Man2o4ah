@@ -1,6 +1,6 @@
 import type { Schemas } from '@/lib/api/types';
 import { compareDates, formatDayMonth, isIsoDate } from './date-utils';
-import { DEFAULT_TRAVELERS, MAX_SEATED_TRAVELERS } from './travelers';
+import { DEFAULT_TRAVELERS, MAX_TRAVELERS } from './travelers';
 
 /** The cabin classes the backend knows (generated API types). */
 export type CabinClass = Schemas['AddFlightCabinDto']['cabinClass'];
@@ -50,7 +50,7 @@ export const FLIGHT_SEARCH_MESSAGES = {
   returnBeforeDepart: "Return can't be before departure",
   noAdult: 'At least one adult is needed',
   infantsOverAdults: 'Each infant needs an adult',
-  tooMany: `At most ${MAX_SEATED_TRAVELERS} travellers (adults and children)`,
+  tooMany: `At most ${MAX_TRAVELERS} travellers, infants included`,
 } as const;
 
 const IATA = /^[A-Z]{3}$/;
@@ -88,7 +88,7 @@ function readCount(
   const raw = read(source, key);
   if (raw === undefined || !COUNT.test(raw)) return fallback;
   const n = Number(raw);
-  return n >= min && n <= MAX_SEATED_TRAVELERS ? n : fallback;
+  return n >= min && n <= MAX_TRAVELERS ? n : fallback;
 }
 
 function isCabinClass(value: unknown): value is CabinClass {
@@ -149,7 +149,7 @@ export function validateFlightSearch(
   const infants = s.infants ?? DEFAULT_TRAVELERS.infants;
   if (adults < 1) errors.travelers = m.noAdult;
   else if (infants > adults) errors.travelers = m.infantsOverAdults;
-  else if (adults + children > MAX_SEATED_TRAVELERS)
+  else if (adults + children + infants > MAX_TRAVELERS)
     errors.travelers = m.tooMany;
 
   return errors;

@@ -241,6 +241,44 @@ describe('ImageUploader', () => {
     await waitFor(() => expect(zone()).not.toHaveAttribute('aria-disabled'));
   });
 
+  it('counts an upload once when the parent shows it before the upload resolves', async () => {
+    let finish: () => void = () => {};
+    const upload = vi.fn<ImageUploaderProps['upload']>(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { input, setImages } = renderUploader({
+      upload,
+      images: existing(3),
+    });
+    await user.upload(input, png('a.png'));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+
+    // The parent refreshed and shows the fourth image before the upload callback returns.
+    setImages(existing(4));
+    finish();
+    await waitFor(() =>
+      expect(screen.getByText('Uploaded a.png')).toBeInTheDocument(),
+    );
+
+    // Four saved images: one slot is left, and it is not reserved twice.
+    expect(zone()).not.toHaveAttribute('aria-disabled');
+    expect(zone()).toHaveAccessibleName(/1 of 5 left/);
+  });
+
+  it('does not credit growth the uploader did not cause toward a later upload', async () => {
+    const { input, setImages } = renderUploader({ images: existing(3) });
+    setImages(existing(4)); // another part of the page added an image
+    await user.upload(input, png('a.png'));
+    await waitFor(() =>
+      expect(screen.getByText('Uploaded a.png')).toBeInTheDocument(),
+    );
+    // The parent has not shown a.png yet: 4 saved + 1 finished = full.
+    expect(zone()).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('Retry still works while there is room', async () => {
     const upload = vi
       .fn<ImageUploaderProps['upload']>()

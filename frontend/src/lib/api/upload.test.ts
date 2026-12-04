@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './errors';
+import { TIMEOUT_MS } from './request';
 import { uploadFile } from './upload';
 
 type Reply =
@@ -75,7 +76,10 @@ beforeEach(() => {
   refreshMock.mockReset();
   vi.stubGlobal('XMLHttpRequest', FakeXhr);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('uploadFile', () => {
   it('posts the file in the field `file` to /api{path}, same origin', async () => {
@@ -225,5 +229,44 @@ describe('uploadFile', () => {
       uploadFile('/x', png(), { signal: controller.signal }),
     ).rejects.toMatchObject({ name: 'AbortError' });
     expect(FakeXhr.instances).toHaveLength(0);
+  });
+  it('times out a request that never answers: NETWORK_ERROR and xhr.abort()', async () => {
+    vi.useFakeTimers();
+    FakeXhr.replies.push({ hang: true });
+    const pending = uploadFile('/x', png());
+    const assertion = expect(pending).rejects.toMatchObject({
+      statusCode: 0,
+      code: 'NETWORK_ERROR',
+    });
+    await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 1);
+    await assertion;
+    expect(FakeXhr.instances[0].aborted).toBe(true);
+  });
+
+  it('keeps waiting while bytes are still being sent, then times out when they stop', async () => {
+    vi.useFakeTimers();
+    FakeXhr.replies.push({ hang: true });
+    const pending = uploadFile('/x', png());
+    const outcome = vi.fn();
+    pending.then(outcome, outcome);
+    const [xhr] = FakeXhr.instances;
+
+    await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1_000);
+    xhr.progress(1, 4); // progress restarts the deadline
+    await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1_000);
+    expect(outcome).not.toHaveBeenCalled();
+    expect(xhr.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(outcome).toHaveBeenCalledTimes(1);
+    expect(xhr.aborted).toBe(true);
+  });
+
+  it('does not report a timeout after a normal answer', async () => {
+    vi.useFakeTimers();
+    FakeXhr.replies.push({ status: 201, body: { ok: 1 } });
+    await expect(uploadFile('/x', png())).resolves.toEqual({ ok: 1 });
+    await vi.advanceTimersByTimeAsync(TIMEOUT_MS * 2);
+    expect(FakeXhr.instances[0].aborted).toBe(false);
   });
 });

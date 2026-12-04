@@ -38,7 +38,10 @@ export default defineConfig({
       url: 'http://localhost:3000',
       timeout: 120_000,
       reuseExistingServer: false,
-      env: { BACKEND_URL: 'http://127.0.0.1:4100' },
+      env: {
+        BACKEND_URL: 'http://127.0.0.1:4100',
+        ENABLE_COMPONENT_PREVIEW: '1',
+      },
     },
   ],
 });

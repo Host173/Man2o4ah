@@ -81,16 +81,13 @@ export function ImageUploader({
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState('');
-  // Uploads that succeeded but are not in `images` yet (the parent refreshes a moment later).
-  // They still hold a slot, so neither a drop nor a Retry can overbook the limit in that gap.
-  const [unseen, setUnseen] = useState(0);
+  // Reconciles finished uploads with the parent's list, in either order. A success adds 1; the
+  // parent showing a new image subtracts 1. A positive balance is uploads the list does not show
+  // yet: they still hold a slot, so a drop or a Retry cannot overbook the limit in that gap. A
+  // negative balance is an image shown before its upload callback returned; it is only credited for
+  // uploads actually in flight, so growth caused elsewhere on the page never cancels a later upload.
+  const [balance, setBalance] = useState(0);
   const [seenLength, setSeenLength] = useState(images.length);
-  if (images.length !== seenLength) {
-    setSeenLength(images.length);
-    if (images.length > seenLength) {
-      setUnseen((u) => Math.max(0, u - (images.length - seenLength)));
-    }
-  }
   const [toRemove, setToRemove] = useState<{ id: string; n: number } | null>(
     null,
   );
@@ -150,7 +147,7 @@ export function ImageUploader({
               progress: Math.min(1, Math.max(0, fraction)),
             }),
           );
-          if (!single) setUnseen((u) => u + 1);
+          if (!single) setBalance((b) => b + 1);
           dropTile(next.key);
           setAnnouncement(`Uploaded ${next.file.name}`);
         } catch (error) {
@@ -171,6 +168,14 @@ export function ImageUploader({
   const active = tiles.filter(
     (t) => t.status === 'queued' || t.status === 'uploading',
   ).length;
+  if (images.length !== seenLength) {
+    setSeenLength(images.length);
+    if (images.length > seenLength) {
+      const grown = images.length - seenLength;
+      setBalance((b) => Math.max(-active, b - grown));
+    }
+  }
+  const unseen = Math.max(0, balance);
   const remaining = single
     ? 1
     : Math.max(0, max - images.length - unseen - active);

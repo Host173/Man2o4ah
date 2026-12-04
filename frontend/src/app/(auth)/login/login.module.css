@@ -1,0 +1,58 @@
+/* DESIGN.md section 16 "Auth & Account Settings": one centered surface box on page cream. */
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-height: 100vh;
+  padding: var(--space-8) var(--space-4);
+  background: var(--color-page);
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 440px;
+  padding: var(--space-8);
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* `reason` banner: a neutral hint, so the info pair (DESIGN.md sections 3.1 and 3.2). */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-info-700) 30%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--color-info-50);
+  color: var(--color-info-700);
+}
+
+.noticeIcon {
+  display: inline-flex;
+  flex: none;
+}
+
+.forgot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.switch {
+  margin: 0;
+  text-align: center;
+  color: var(--color-ink-soft);
+}

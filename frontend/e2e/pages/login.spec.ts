@@ -110,7 +110,15 @@ test.describe('log in page (FE-11)', () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('the expired-session banner shows on the page', async ({ page }) => {
+  test('the expired-session banner shows, and a guest browser never asks /auth/me or refresh', async ({
+    page,
+  }) => {
+    const authCalls: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname === '/api/auth/me' || pathname === '/api/auth/refresh')
+        authCalls.push(pathname);
+    });
     await page.goto('/login?reason=expired');
     await expect(page.getByRole('main').getByRole('status')).toHaveText(
       'Your session expired. Log in again.',
@@ -118,14 +126,29 @@ test.describe('log in page (FE-11)', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Log in' }),
     ).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toBeEditable();
+    expect(authCalls).toEqual([]);
   });
 });
 
 test.describe('log in page for a logged-in user', () => {
   test.use({ role: 'hotel_moderator' });
 
-  test('is sent to their landing page', async ({ page }) => {
-    await page.goto('/login');
-    await page.waitForURL((url) => url.pathname === '/moderator/hotel');
+  test('is redirected by the server to their landing page before the page renders', async ({
+    page,
+  }) => {
+    const authCalls: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/auth/me')
+        authCalls.push(request.url());
+    });
+    const response = await page.goto('/login?next=%2Fbookings');
+    expect(new URL(page.url()).pathname).toBe('/moderator/hotel');
+    // The 307 came from proxy.ts on the /login document request itself.
+    const redirectedFrom = response?.request().redirectedFrom();
+    expect(redirectedFrom && new URL(redirectedFrom.url()).pathname).toBe(
+      '/login',
+    );
+    expect(authCalls).toEqual([]);
   });
 });

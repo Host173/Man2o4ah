@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { backendUrl } from './lib/env';
-import { isPublicPath, loginUrl } from './lib/routes';
+import type { Me } from './lib/api/types';
+import { ROLES, isPublicPath, landingFor, loginUrl } from './lib/routes';
 
 // Optimistic checks only: no JWT decoding, no role decisions, no database (frontend.md §5).
-// The backend checks every request.
+// The backend checks every request. One navigation-only exception (FE-11): a logged-in user who
+// opens /login is sent to their landing page, using the role from GET /api/auth/me. It grants no access.
 
 const REFRESH_TIMEOUT_MS = 5_000;
+const ME_TIMEOUT_MS = 5_000;
 
 /** Applies Set-Cookie name=value pairs to a Cookie header. Attributes are ignored; values may contain '='. */
 export function mergeSetCookies(
@@ -47,6 +50,33 @@ async function refresh(cookieHeader: string): Promise<Refresh> {
   }
 }
 
+/**
+ * For a request with a session on /login (FE-11): where to send the user instead of the form,
+ * or null to show the form (no user, a failed call or an unknown role). Server-side, so a guest's
+ * browser never receives a 401 from /auth/me.
+ */
+async function loggedInDestination(
+  cookieHeader: string,
+): Promise<string | null> {
+  try {
+    const res = await fetch(`${backendUrl()}/api/auth/me`, {
+      headers: { cookie: cookieHeader },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(ME_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const me = (await res.json()) as Partial<
+      Pick<Me, 'role' | 'mustChangePassword'>
+    >;
+    const role = ROLES.find((r) => r === me.role);
+    if (!role) return null;
+    return me.mustChangePassword ? '/change-password' : landingFor(role);
+  } catch {
+    // Backend unreachable or a bad body: show the form; logging in again still works.
+    return null;
+  }
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (
@@ -85,8 +115,15 @@ export async function proxy(req: NextRequest) {
     }
   }
 
-  const res =
-    !authenticated && !isPublicPath(pathname)
+  // Only with a session cookie: a guest on /login causes no backend call at all.
+  const loggedInTarget =
+    authenticated && pathname === '/login'
+      ? await loggedInDestination(headers.get('cookie') ?? '')
+      : null;
+
+  const res = loggedInTarget
+    ? NextResponse.redirect(new URL(loggedInTarget, req.url), 307)
+    : !authenticated && !isPublicPath(pathname)
       ? NextResponse.redirect(
           new URL(loginUrl(pathname + search, reason), req.url),
           307,

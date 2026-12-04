@@ -164,6 +164,83 @@ describe('proxy', () => {
   });
 });
 
+describe('a logged-in user on /login (FE-11)', () => {
+  const me = (role: string, mustChangePassword = false) =>
+    Response.json({ _id: 'u1', role, mustChangePassword });
+
+  it('makes no backend call for a guest without session cookies', async () => {
+    const res = await proxy(req('/login?next=%2Fbookings&reason=action'));
+    expect(isNext(res)).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['user', '/'],
+    ['admin', '/admin'],
+    ['airline_moderator', '/moderator/airline'],
+    ['hotel_moderator', '/moderator/hotel'],
+  ])(
+    'sends a %s to %s, asking /auth/me with their cookies',
+    async (role, landing) => {
+      fetchMock.mockResolvedValue(me(role));
+      const res = await proxy(
+        req('/login?next=%2Fbookings', 'access_token=abc'),
+      );
+      expect(res.status).toBe(307);
+      expect(getRedirectUrl(res)).toBe(ORIGIN + landing);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('http://backend:4000/api/auth/me');
+      expect(new Headers(init?.headers).get('cookie')).toBe('access_token=abc');
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    },
+  );
+
+  it('sends a user who must change the password to /change-password', async () => {
+    fetchMock.mockResolvedValue(me('user', true));
+    const res = await proxy(req('/login', 'access_token=abc'));
+    expect(getRedirectUrl(res)).toBe(`${ORIGIN}/change-password`);
+  });
+
+  it.each([
+    ['a 401', () => Promise.resolve(withSetCookies(401, []))],
+    ['a network error', () => Promise.reject(new TypeError('fetch failed'))],
+    ['an unknown role', () => Promise.resolve(me('superuser'))],
+    ['a non-JSON body', () => Promise.resolve(new Response('<html>'))],
+  ])('shows the form on %s from /auth/me', async (_, answer) => {
+    fetchMock.mockImplementation(answer);
+    const res = await proxy(req('/login', 'access_token=abc'));
+    expect(isNext(res)).toBe(true);
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('after a silent refresh, asks /auth/me with the new cookie and keeps its Set-Cookie', async () => {
+    fetchMock
+      .mockResolvedValueOnce(withSetCookies(200, [NEW_ACCESS]))
+      .mockResolvedValueOnce(me('hotel_moderator'));
+    const res = await proxy(req('/login', 'refresh_token=r.t='));
+    expect(getRedirectUrl(res)).toBe(`${ORIGIN}/moderator/hotel`);
+    expect(res.headers.getSetCookie()).toEqual([NEW_ACCESS]);
+    const [, init] = fetchMock.mock.calls[1];
+    expect(new Headers(init?.headers).get('cookie')).toContain(
+      'access_token=new.jwt.value==',
+    );
+  });
+
+  it('a dead session on /login shows the form with the clearing headers and no /auth/me call', async () => {
+    fetchMock.mockResolvedValue(withSetCookies(401, CLEAR));
+    const res = await proxy(req('/login', 'refresh_token=dead'));
+    expect(isNext(res)).toBe(true);
+    expect(res.headers.getSetCookie()).toEqual(CLEAR);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask /auth/me on other pages', async () => {
+    const res = await proxy(req('/register', 'access_token=abc'));
+    expect(isNext(res)).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('mergeSetCookies', () => {
   it('keeps values containing = and replaces existing names', () => {
     expect(

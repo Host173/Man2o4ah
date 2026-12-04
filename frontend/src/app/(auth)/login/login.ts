@@ -56,6 +56,13 @@ export function destinationAfterLogin(
   return safeNext(next) ?? landingFor(user.role);
 }
 
+/** Where an already logged-in user is sent instead of the form (guests only). */
+export function destinationForLoggedIn(
+  user: Pick<Me, 'role' | 'mustChangePassword'>,
+): string {
+  return user.mustChangePassword ? '/change-password' : landingFor(user.role);
+}
+
 /** The "Create account" link, keeping a safe `next` so the user returns afterwards (ACC-10). */
 export function registerHref(next: string | null): string {
   const safe = safeNext(next);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,10 +12,11 @@ import { TextField } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/text-link';
 import { apiFetch } from '@/lib/api/client';
 import { ErrorCode, isApiError } from '@/lib/api/errors';
-import type { Schemas } from '@/lib/api/types';
+import type { Me, Schemas } from '@/lib/api/types';
 import { loginSchema, type LoginValues } from '@/lib/validation/auth';
 import {
   destinationAfterLogin,
+  destinationForLoggedIn,
   loginErrorMessage,
   reasonMessage,
   registerHref,
@@ -24,8 +25,7 @@ import styles from './login.module.css';
 
 /**
  * Email and password form (FE-11, ACC-04, ACC-05, ACC-10). Runs in the browser so the
- * backend's Set-Cookie headers land on this origin (auth.md §7). A logged-in user never
- * sees it: proxy.ts sends them to their landing page before the page renders.
+ * backend's Set-Cookie headers land on this origin (auth.md §7).
  */
 export function LoginForm() {
   const router = useRouter();
@@ -50,6 +50,23 @@ export function LoginForm() {
   // After a successful login the page navigates away: keep the button disabled until it does.
   const [leaving, setLeaving] = useState(false);
   const formErrorId = `${useId()}-form-error`;
+
+  // Guests only. The page shell is static and proxy.ts makes no role decisions (frontend.md §5),
+  // so the logged-in check runs here with the shared API client. For a guest, GET /api/auth/me
+  // and the client's refresh retry both answer 401, which is expected.
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<Me>('/auth/me')
+      .then((me) => {
+        if (!cancelled) router.replace(destinationForLoggedIn(me));
+      })
+      .catch(() => {
+        // A guest (401) or the backend is unreachable: keep showing the form.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   async function onValid(values: LoginValues) {
     setFormError(null);

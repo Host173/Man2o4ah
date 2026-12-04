@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loginSchema } from './auth';
+import { loginSchema } from '@/lib/validation/auth';
 
 function errors(values: { email: string; password: string }) {
   const result = loginSchema.safeParse(values);

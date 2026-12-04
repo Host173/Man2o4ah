@@ -30,12 +30,19 @@ function user(role: Role, mustChangePassword = false): Me {
 }
 
 /** `/auth/login` runs `login`; any other call is a test failure. */
+const notLoggedIn = new ApiError({
+  statusCode: 401,
+  code: ErrorCode.SessionExpired,
+  message: 'Your session has expired',
+});
+
+/** `/auth/me` answers as a guest; `/auth/login` runs `login`; anything else fails the test. */
 function backend(login: () => Promise<unknown>) {
-  vi.mocked(apiFetch).mockImplementation((path: string) =>
-    path === '/auth/login'
-      ? login()
-      : Promise.reject(new Error(`unexpected call to ${path}`)),
-  );
+  vi.mocked(apiFetch).mockImplementation((path: string) => {
+    if (path === '/auth/me') return Promise.reject(notLoggedIn);
+    if (path === '/auth/login') return login();
+    return Promise.reject(new Error(`unexpected call to ${path}`));
+  });
 }
 
 function loginFails(code: string, message: string, statusCode = 401) {
@@ -281,10 +288,34 @@ describe('LoginForm', () => {
     ).toHaveAttribute('href', '/register');
   });
 
-  it('makes no request on mount (the logged-in redirect is in proxy.ts)', async () => {
-    renderForm('next=%2Fbookings&reason=expired');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(apiFetch).not.toHaveBeenCalled();
+  it('sends an already logged-in user to their landing page, ignoring next', async () => {
+    vi.mocked(apiFetch).mockImplementation((path: string) =>
+      path === '/auth/me'
+        ? Promise.resolve(user('hotel_moderator'))
+        : Promise.reject(new Error(`unexpected call to ${path}`)),
+    );
+    renderForm('next=%2Fbookings');
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith('/moderator/hotel'),
+    );
+    expect(apiFetch).toHaveBeenCalledWith('/auth/me');
+  });
+
+  it('sends a logged-in user who must change the password to /change-password', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(user('user', true));
+    renderForm();
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith('/change-password'),
+    );
+  });
+
+  it.each([
+    ['a guest (401)', notLoggedIn],
+    ['an unreachable backend', ApiError.network(new Error('down'))],
+  ])('keeps the form for %s', async (_, failure) => {
+    vi.mocked(apiFetch).mockRejectedValue(failure);
+    renderForm();
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/auth/me'));
     expect(router.replace).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
   });

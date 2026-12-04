@@ -8,6 +8,7 @@ import {
   SUSPENDED_MESSAGE,
   UNKNOWN_MESSAGE,
   destinationAfterLogin,
+  destinationForLoggedIn,
   loginErrorMessage,
   reasonMessage,
   registerHref,
@@ -131,6 +132,20 @@ describe('destinationAfterLogin', () => {
         { role: 'hotel_moderator', mustChangePassword: true },
         '/bookings',
       ),
+    ).toBe('/change-password');
+  });
+});
+
+describe('destinationForLoggedIn', () => {
+  it.each(ROLES)('sends a logged-in %s to their landing page', (role) => {
+    expect(destinationForLoggedIn({ role, mustChangePassword: false })).toBe(
+      LANDING[role],
+    );
+  });
+
+  it('sends a user who must change the password to /change-password', () => {
+    expect(
+      destinationForLoggedIn({ role: 'user', mustChangePassword: true }),
     ).toBe('/change-password');
   });
 });

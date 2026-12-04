@@ -32,10 +32,16 @@ export function addDays(date: string, days: number): string {
     .slice(0, 10);
 }
 
+function nightCount({ from, to }: CalendarRange): number {
+  return (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
+}
+
 /** Every night from `from` through `to`: the grid's columns. */
-export function nightsIn({ from, to }: CalendarRange): string[] {
-  const count = (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
-  return Array.from({ length: count }, (_, index) => addDays(from, index));
+export function nightsIn(range: CalendarRange): string[] {
+  const count = nightCount(range);
+  return Array.from({ length: count }, (_, index) =>
+    addDays(range.from, index),
+  );
 }
 
 /** Today and the next 6 nights, in UTC days like the backend. */
@@ -47,6 +53,7 @@ export function defaultRange(now = new Date()): CalendarRange {
 /**
  * Reads `from` and `to` from the URL. Neither → today plus the next 6 nights (UTC).
  * Anything else invalid → a message for the page; the backend checks the range again.
+ * Oversized ranges are rejected before allocating grid columns.
  */
 export function calendarRange(
   from: SearchParam,
@@ -68,7 +75,7 @@ export function calendarRange(
       message: 'The end date must be on or after the start date.',
     };
   }
-  if (nightsIn({ from, to }).length > MAX_NIGHTS) {
+  if (nightCount({ from, to }) > MAX_NIGHTS) {
     return { ok: false, message: `Choose at most ${MAX_NIGHTS} nights.` };
   }
   return { ok: true, range: { from, to } };

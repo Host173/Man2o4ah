@@ -320,10 +320,10 @@ describe('HotelReservationsService (HTL-20)', () => {
     });
   });
 
-  it('classifies future, ongoing, past, pending_payment, expired, cancelled, and job-boundary reservations', async () => {
+  it('classifies future, ongoing, past, pending_payment (BE-02), expired, cancelled, and job-boundary reservations', async () => {
     const now = new Date('2027-03-10T15:30:00.000Z');
 
-    // Upcoming: future confirmed, ongoing confirmed, checkout today confirmed, future pending
+    // Upcoming: future confirmed, ongoing confirmed, checkout today confirmed
     const futureConfirmed = await seedReservation({
       status: HotelReservationStatus.CONFIRMED,
       reference: 'HRUP0001',
@@ -342,6 +342,7 @@ describe('HotelReservationsService (HTL-20)', () => {
       checkInDate: '2027-03-08',
       checkOutDate: '2027-03-10',
     });
+    // Pending (BE-02): a hold ending 1 ms after now is still running
     const futurePending = await seedReservation({
       status: HotelReservationStatus.PENDING_PAYMENT,
       checkInDate: '2027-03-20',
@@ -349,7 +350,7 @@ describe('HotelReservationsService (HTL-20)', () => {
       holdExpiresAt: new Date(now.getTime() + 1),
     });
 
-    // Past: confirmed awaiting hourly completion job, completed, expired, past/overdue pending
+    // Past: confirmed awaiting hourly completion job, completed
     const awaitingCompletion = await seedReservation({
       status: HotelReservationStatus.CONFIRMED,
       reference: 'HRPAST01',
@@ -364,6 +365,7 @@ describe('HotelReservationsService (HTL-20)', () => {
       checkOutDate: '2027-03-03',
       completedAt: new Date('2027-03-04T01:00:00.000Z'),
     });
+    // No group (BE-02, like flights): expired, and holds whose time is up (ending exactly now included)
     const expiredFutureDates = await seedReservation({
       status: HotelReservationStatus.EXPIRED,
       checkInDate: '2027-04-01',
@@ -408,55 +410,61 @@ describe('HotelReservationsService (HTL-20)', () => {
       },
     });
 
-    const [upcomingList, pastList, cancelledList] = await Promise.all([
-      service.listMine(
-        USER_A,
-        { group: HotelReservationGroup.UPCOMING, limit: 20 },
-        now,
-      ),
-      service.listMine(
-        USER_A,
-        { group: HotelReservationGroup.PAST, limit: 20 },
-        now,
-      ),
-      service.listMine(
-        USER_A,
-        { group: HotelReservationGroup.CANCELLED, limit: 20 },
-        now,
-      ),
-    ]);
+    const [upcomingList, pendingList, pastList, cancelledList] =
+      await Promise.all([
+        service.listMine(
+          USER_A,
+          { group: HotelReservationGroup.UPCOMING, limit: 20 },
+          now,
+        ),
+        service.listMine(
+          USER_A,
+          { group: HotelReservationGroup.PENDING, limit: 20 },
+          now,
+        ),
+        service.listMine(
+          USER_A,
+          { group: HotelReservationGroup.PAST, limit: 20 },
+          now,
+        ),
+        service.listMine(
+          USER_A,
+          { group: HotelReservationGroup.CANCELLED, limit: 20 },
+          now,
+        ),
+      ]);
 
-    expect(upcomingList.total).toBe(4);
+    expect(upcomingList.total).toBe(3);
     expect(new Set(upcomingList.items.map((item) => item._id))).toEqual(
       new Set([
         futureConfirmed._id.toHexString(),
         ongoingConfirmed._id.toHexString(),
         checkingOutToday._id.toHexString(),
-        futurePending._id.toHexString(),
       ]),
     );
-    // Unconfirmed pending_payment keeps no fabricated reference.
-    const pendingItem = upcomingList.items.find(
-      (i) => i._id === futurePending._id.toHexString(),
-    );
-    expect(pendingItem?.reference).toBeUndefined();
-    expect('reference' in pendingItem!).toBe(false);
 
-    expect(pastList.total).toBe(5);
+    expect(pendingList.items.map((item) => item._id)).toEqual([
+      futurePending._id.toHexString(),
+    ]);
+    // Unconfirmed pending_payment keeps no fabricated reference.
+    const pendingItem = pendingList.items[0];
+    expect(pendingItem.reference).toBeUndefined();
+    expect('reference' in pendingItem).toBe(false);
+    expect(pendingItem.holdExpiresAt).toEqual(futurePending.holdExpiresAt);
+
+    expect(pastList.total).toBe(2);
     expect(new Set(pastList.items.map((item) => item._id))).toEqual(
       new Set([
         awaitingCompletion._id.toHexString(),
         completed._id.toHexString(),
-        expiredFutureDates._id.toHexString(),
-        pastPending._id.toHexString(),
-        overduePending._id.toHexString(),
       ]),
     );
-    const overdueItem = pastList.items.find(
-      (i) => i._id === overduePending._id.toHexString(),
+    const listed = [upcomingList, pendingList, pastList, cancelledList].flatMap(
+      (list) => list.items.map((item) => item._id),
     );
-    expect(overdueItem?.status).toBe('pending_payment');
-    expect('reference' in overdueItem!).toBe(false);
+    for (const unlisted of [expiredFutureDates, pastPending, overduePending]) {
+      expect(listed).not.toContain(unlisted._id.toHexString());
+    }
     // Reading does not mutate the confirmed or overdue-pending stays.
     expect(
       pastList.items.find((i) => i._id === awaitingCompletion._id.toHexString())
@@ -564,7 +572,7 @@ describe('HotelReservationsService (HTL-20)', () => {
     });
     await seedReservation({
       _id: pHigh,
-      status: HotelReservationStatus.EXPIRED,
+      status: HotelReservationStatus.COMPLETED,
       checkInDate: '2027-02-15',
       checkOutDate: '2027-02-17',
     });
@@ -605,9 +613,10 @@ describe('HotelReservationsService (HTL-20)', () => {
     hotels.data.rooms[0].type = 'Presidential';
     hotels.data.rooms[0].pricePerNightMinor = 99_900;
 
+    // The unpaid hold is listed under pending (BE-02).
     const list = await service.listMine(
       USER_A,
-      { group: HotelReservationGroup.UPCOMING },
+      { group: HotelReservationGroup.PENDING },
       new Date('2027-03-01T10:05:00.000Z'),
     );
     expect(list.items).toHaveLength(1);

@@ -280,7 +280,7 @@ describe('my flight bookings (FLT-25)', () => {
 
     it.each([
       ['a missing group', ''],
-      ['an unknown group', 'group=pending'],
+      ['an unknown group', 'group=someday'],
       ['a page below 1', 'group=upcoming&page=0'],
       ['a limit above 50', 'group=upcoming&limit=51'],
     ])('answers 400 VALIDATION_FAILED for %s', async (_label, query) => {

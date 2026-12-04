@@ -1,0 +1,76 @@
+name: Deploy branch to development
+run-name: Deploy ${{ inputs.branch }} to shared development
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Existing repository branch to deploy; replaces both shared development apps
+        required: true
+        default: develop
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve development source commit
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - name: Resolve selected branch
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_REF: ${{ github.ref }}
+          DEPLOY_BRANCH: ${{ inputs.branch }}
+        shell: bash
+        run: |
+          if [[ "$WORKFLOW_REF" != refs/heads/develop ]]; then
+            echo "::error::Run this workflow from develop; choose the source in the branch input"
+            exit 1
+          fi
+          if ! git check-ref-format "refs/heads/$DEPLOY_BRANCH"; then
+            echo "::error::The source must be a valid branch name in this repository"
+            exit 1
+          fi
+          encoded_branch="$(node -p 'encodeURIComponent(process.env.DEPLOY_BRANCH)')"
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$encoded_branch" --jq .object.sha)"
+          if [[ ! "$sha" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::The selected branch did not resolve to a full commit SHA"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          {
+            echo '## Shared development deployment'
+            printf 'Source branch: `%s`\n\nSource commit: `%s`\n\n' "$DEPLOY_BRANCH" "$sha"
+            echo 'This replaces both development apps and uses the existing development database and uploads.'
+            echo 'A later successful develop push replaces this version. Select develop to restore its current head.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    name: Check selected commit
+    needs: resolve
+    permissions:
+      contents: read
+      pull-requests: read
+      # Required by the reusable workflow's automatic-deploy job, which is skipped on dispatch.
+      id-token: write
+    uses: ./.github/workflows/ci.yml
+    with:
+      source_sha: ${{ needs.resolve.outputs.sha }}
+
+  deploy:
+    name: Deploy selected commit to development
+    needs: [resolve, checks]
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cd.yml
+    with:
+      manual_development: true
+      source_sha: ${{ needs.resolve.outputs.sha }}
+      source_branch: ${{ inputs.branch }}
+    secrets: inherit

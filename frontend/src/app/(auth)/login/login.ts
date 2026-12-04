@@ -44,22 +44,6 @@ export function loginErrorMessage(error: unknown): string {
   }
 }
 
-export type LoginValues = { email: string; password: string };
-export type LoginFieldErrors = Partial<Record<keyof LoginValues, string>>;
-
-// UX only: the backend validates again (GEN-13). Login accepts any non-empty password (auth.md §4).
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function validateLogin(values: LoginValues): LoginFieldErrors {
-  const errors: LoginFieldErrors = {};
-  const email = values.email.trim();
-  if (email === '') errors.email = 'Enter your email address.';
-  else if (!EMAIL_SHAPE.test(email))
-    errors.email = 'Enter a valid email address.';
-  if (values.password === '') errors.password = 'Enter your password.';
-  return errors;
-}
-
 /**
  * Where to go after a successful login: a forced password change first,
  * then a safe `next` (same-site relative path only, see safeNext), otherwise the role's landing page.
@@ -70,13 +54,6 @@ export function destinationAfterLogin(
 ): string {
   if (user.mustChangePassword) return '/change-password';
   return safeNext(next) ?? landingFor(user.role);
-}
-
-/** Where an already logged-in user is sent instead of the form. */
-export function destinationForLoggedIn(
-  user: Pick<Me, 'role' | 'mustChangePassword'>,
-): string {
-  return user.mustChangePassword ? '/change-password' : landingFor(user.role);
 }
 
 /** The "Create account" link, keeping a safe `next` so the user returns afterwards (ACC-10). */

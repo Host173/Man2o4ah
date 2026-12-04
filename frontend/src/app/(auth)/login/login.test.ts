@@ -8,11 +8,9 @@ import {
   SUSPENDED_MESSAGE,
   UNKNOWN_MESSAGE,
   destinationAfterLogin,
-  destinationForLoggedIn,
   loginErrorMessage,
   reasonMessage,
   registerHref,
-  validateLogin,
 } from './login';
 
 function apiError(code: string, message = 'from the server', statusCode = 401) {
@@ -91,30 +89,6 @@ describe('loginErrorMessage', () => {
   });
 });
 
-describe('validateLogin', () => {
-  it('accepts an email and any non-empty password', () => {
-    expect(
-      validateLogin({ email: ' sara@example.com ', password: 'x' }),
-    ).toEqual({});
-  });
-
-  it('asks for missing values', () => {
-    expect(validateLogin({ email: '  ', password: '' })).toEqual({
-      email: 'Enter your email address.',
-      password: 'Enter your password.',
-    });
-  });
-
-  it('rejects an email without an @ or a domain', () => {
-    expect(validateLogin({ email: 'sara', password: 'x' }).email).toBe(
-      'Enter a valid email address.',
-    );
-    expect(validateLogin({ email: 'sara@example', password: 'x' }).email).toBe(
-      'Enter a valid email address.',
-    );
-  });
-});
-
 describe('destinationAfterLogin', () => {
   it.each(ROLES)('sends a %s without next to their landing page', (role) => {
     expect(
@@ -157,20 +131,6 @@ describe('destinationAfterLogin', () => {
         { role: 'hotel_moderator', mustChangePassword: true },
         '/bookings',
       ),
-    ).toBe('/change-password');
-  });
-});
-
-describe('destinationForLoggedIn', () => {
-  it('sends a logged-in user to their landing page, or to change the password', () => {
-    expect(
-      destinationForLoggedIn({
-        role: 'airline_moderator',
-        mustChangePassword: false,
-      }),
-    ).toBe('/moderator/airline');
-    expect(
-      destinationForLoggedIn({ role: 'user', mustChangePassword: true }),
     ).toBe('/change-password');
   });
 });

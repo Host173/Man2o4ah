@@ -17,12 +17,6 @@ vi.mock('@/lib/api/client', () => ({ apiFetch: vi.fn() }));
 import { apiFetch } from '@/lib/api/client';
 import { LoginForm } from './login-form';
 
-const notLoggedIn = new ApiError({
-  statusCode: 401,
-  code: ErrorCode.SessionExpired,
-  message: 'Your session has expired',
-});
-
 function user(role: Role, mustChangePassword = false): Me {
   return {
     _id: 'u1',
@@ -35,10 +29,12 @@ function user(role: Role, mustChangePassword = false): Me {
   };
 }
 
-/** `/auth/me` answers as a guest; `/auth/login` runs `login`. */
+/** `/auth/login` runs `login`; any other call is a test failure. */
 function backend(login: () => Promise<unknown>) {
   vi.mocked(apiFetch).mockImplementation((path: string) =>
-    path === '/auth/me' ? Promise.reject(notLoggedIn) : login(),
+    path === '/auth/login'
+      ? login()
+      : Promise.reject(new Error(`unexpected call to ${path}`)),
   );
 }
 
@@ -285,23 +281,18 @@ describe('LoginForm', () => {
     ).toHaveAttribute('href', '/register');
   });
 
-  it('sends an already logged-in user to their landing page', async () => {
-    vi.mocked(apiFetch).mockImplementation((path: string) =>
-      path === '/auth/me'
-        ? Promise.resolve(user('hotel_moderator'))
-        : Promise.reject(new Error('unexpected')),
-    );
-    renderForm('next=%2Fbookings');
-    await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith('/moderator/hotel'),
-    );
-  });
-
-  it('keeps the form for a guest or when the backend is down', async () => {
-    vi.mocked(apiFetch).mockRejectedValue(ApiError.network(new Error('down')));
-    renderForm();
-    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/auth/me'));
+  it('makes no request on mount (the logged-in redirect is in proxy.ts)', async () => {
+    renderForm('next=%2Fbookings&reason=expired');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(apiFetch).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
+  });
+
+  it('keeps the button disabled after success while the page navigates away', async () => {
+    renderForm();
+    await submit();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeDisabled();
   });
 });

@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ErrorBanner } from '@/components/ui/error-banner';
@@ -10,21 +12,20 @@ import { TextField } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/text-link';
 import { apiFetch } from '@/lib/api/client';
 import { ErrorCode, isApiError } from '@/lib/api/errors';
-import type { Me, Schemas } from '@/lib/api/types';
+import type { Schemas } from '@/lib/api/types';
+import { loginSchema, type LoginValues } from '@/lib/validation/auth';
 import {
   destinationAfterLogin,
-  destinationForLoggedIn,
   loginErrorMessage,
   reasonMessage,
   registerHref,
-  validateLogin,
-  type LoginFieldErrors,
 } from './login';
 import styles from './login.module.css';
 
 /**
  * Email and password form (FE-11, ACC-04, ACC-05, ACC-10). Runs in the browser so the
- * backend's Set-Cookie headers land on this origin (auth.md §7).
+ * backend's Set-Cookie headers land on this origin (auth.md §7). A logged-in user never
+ * sees it: proxy.ts sends them to their landing page before the page renders.
  */
 export function LoginForm() {
   const router = useRouter();
@@ -32,71 +33,50 @@ export function LoginForm() {
   const next = searchParams.get('next');
   const reason = reasonMessage(searchParams.get('reason'));
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setFocus,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  });
   const [formError, setFormError] = useState<string | null>(null);
   // Counts failed attempts so the same message is announced again on a repeat failure.
   const [attempt, setAttempt] = useState(0);
-  const [pending, setPending] = useState(false);
-  const emailRef = useRef<HTMLInputElement>(null);
-  const passwordRef = useRef<HTMLInputElement>(null);
+  // After a successful login the page navigates away: keep the button disabled until it does.
+  const [leaving, setLeaving] = useState(false);
   const formErrorId = `${useId()}-form-error`;
 
-  // Guests only. The page shell is static, so the logged-in check runs here.
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch<Me>('/auth/me')
-      .then((me) => {
-        if (!cancelled) router.replace(destinationForLoggedIn(me));
-      })
-      .catch(() => {
-        // A guest (401) or the backend is unreachable: keep showing the form.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [router]);
-
-  function showFieldErrors(errors: LoginFieldErrors) {
-    setFieldErrors(errors);
-    (errors.email ? emailRef : passwordRef).current?.focus();
-  }
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    const values: Schemas['LoginDto'] = { email: email.trim(), password };
-    const errors = validateLogin(values);
+  async function onValid(values: LoginValues) {
     setFormError(null);
-    if (errors.email || errors.password) {
-      showFieldErrors(errors);
-      return;
-    }
-    setFieldErrors({});
-    setPending(true);
     try {
       const { user } = await apiFetch<Schemas['AuthUserResponseDto']>(
         '/auth/login',
-        { method: 'POST', json: values },
+        { method: 'POST', json: values satisfies Schemas['LoginDto'] },
       );
-      // Stay pending: the page is navigating away.
+      setLeaving(true);
       router.replace(destinationAfterLogin(user, next));
       router.refresh();
     } catch (error) {
       // Keep the email, clear only the password (GEN-16).
-      setPassword('');
-      setPending(false);
+      setValue('password', '');
       setAttempt((n) => n + 1);
       if (isApiError(error, ErrorCode.ValidationFailed)) {
         const fields = error.fieldErrors();
         if (fields.email || fields.password) {
-          showFieldErrors({ email: fields.email, password: fields.password });
+          if (fields.password)
+            setError('password', { message: fields.password });
+          if (fields.email) setError('email', { message: fields.email });
+          setFocus(fields.email ? 'email' : 'password');
           return;
         }
       }
       setFormError(loginErrorMessage(error));
-      passwordRef.current?.focus();
+      setFocus('password');
     }
   }
 
@@ -110,32 +90,26 @@ export function LoginForm() {
           <span>{reason}</span>
         </p>
       )}
-      <form noValidate onSubmit={onSubmit} className={styles.form}>
+      <form noValidate onSubmit={handleSubmit(onValid)} className={styles.form}>
         {formError && (
           <ErrorBanner key={attempt} id={formErrorId} message={formError} />
         )}
         <TextField
-          ref={emailRef}
           label="Email"
           type="email"
-          name="email"
           autoComplete="email"
           required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={fieldErrors.email}
+          error={errors.email?.message}
+          {...register('email')}
         />
         <TextField
-          ref={passwordRef}
           label="Password"
           type="password"
-          name="password"
           autoComplete="current-password"
           required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          error={fieldErrors.password}
+          error={errors.password?.message}
           aria-describedby={formError ? formErrorId : undefined}
+          {...register('password')}
         />
         <div className={styles.forgot}>
           {/* No prefetch until the forgot password page (FE-53) exists. */}
@@ -148,7 +122,7 @@ export function LoginForm() {
           variant="primary"
           size="lg"
           fullWidth
-          loading={pending}
+          loading={isSubmitting || leaving}
         >
           Log in
         </Button>

@@ -60,6 +60,7 @@ describe('my flight bookings (FLT-25)', () => {
     status: FlightBookingStatus,
     departsIn: number,
     user: LoggedInUser = owner,
+    holdExpiresIn = 10 * 60_000,
   ): Promise<string> {
     const departureAt = new Date(Date.now() + departsIn);
     const booked = status !== 'pending_payment' && status !== 'expired';
@@ -108,7 +109,7 @@ describe('my flight bookings (FLT-25)', () => {
         totalMinor: 20_000,
         currency: 'USD',
       },
-      holdExpiresAt: new Date(Date.now() + 10 * 60_000),
+      holdExpiresAt: new Date(Date.now() + holdExpiresIn),
       firstDepartureAt: departureAt,
       lastDepartureAt: departureAt,
       cancellation:
@@ -183,7 +184,32 @@ describe('my flight bookings (FLT-25)', () => {
       expect(ids(res.body)).toEqual([b.cancelled, b.cancelledEarlier]);
     });
 
-    it('never lists pending or expired bookings', async () => {
+    it('pending (BE-02): my unpaid holds still running, soonest ending first, with their end time', async () => {
+      const stranger = await loginAs(t.connection, UserRole.USER);
+      const endsLater = await seed(
+        'pending_payment',
+        3 * DAY,
+        owner,
+        9 * 60_000,
+      );
+      const endsSoon = await seed('pending_payment', 5 * DAY, owner, 60_000);
+      // Not listed: a hold whose time is up (before the expiry job runs), a paid one, an expired one, a stranger's.
+      await seed('pending_payment', 3 * DAY, owner, -1_000);
+      await seed('confirmed', 3 * DAY);
+      await seed('expired', 3 * DAY);
+      await seed('pending_payment', 3 * DAY, stranger);
+
+      const res = await list('group=pending').expect(200);
+
+      expect(ids(res.body)).toEqual([endsSoon, endsLater]);
+      expect(res.body.total).toBe(2);
+      const held = await model.findById(endsSoon).lean();
+      expect(res.body.items[0].holdExpiresAt).toBe(
+        held!.holdExpiresAt.toISOString(),
+      );
+    });
+
+    it('lists a pending hold only under pending, and expired bookings in no group', async () => {
       const b = await seedEveryKind();
 
       const all = await Promise.all(

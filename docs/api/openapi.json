@@ -1900,7 +1900,7 @@
         ]
       },
       "get": {
-        "description": "upcoming: confirmed, first flight not departed yet (soonest first). past: completed, or confirmed whose first flight has departed (most recent first). cancelled: cancelled (most recent first). Pending and expired bookings are in no group.",
+        "description": "upcoming: confirmed, first flight not departed yet (soonest first). pending (BE-02): unpaid holds not ended yet, with holdExpiresAt (soonest ending first). past: completed, or confirmed whose first flight has departed (most recent first). cancelled: cancelled (most recent first). Expired bookings are in no group.",
         "operationId": "FlightBookingsController_listMine",
         "parameters": [
           {
@@ -1933,6 +1933,7 @@
               "type": "string",
               "enum": [
                 "upcoming",
+                "pending",
                 "past",
                 "cancelled"
               ]
@@ -1962,7 +1963,7 @@
             "cookie": []
           }
         ],
-        "summary": "FLT-25 List my flight bookings: upcoming, past or cancelled",
+        "summary": "FLT-25 List my flight bookings: upcoming, pending, past or cancelled",
         "tags": [
           "flight-bookings"
         ]
@@ -3996,7 +3997,7 @@
         ]
       },
       "get": {
-        "description": "Returns the authenticated owner’s hotel reservations filtered by group (defaulting to upcoming), paginated with page and limit (default 10, max 50). Uses saved room/price/policy snapshots and current hotel display metadata.",
+        "description": "Returns the authenticated owner’s hotel reservations filtered by group (defaulting to upcoming), paginated with page and limit (default 10, max 50). upcoming: confirmed, check-out not passed (soonest check-in first). pending (BE-02): unpaid holds not ended yet, with holdExpiresAt (soonest ending first). past: completed, or confirmed whose check-out has passed (most recent first). cancelled: cancelled (most recent first). Expired reservations are in no group. Uses saved room/price/policy snapshots and current hotel display metadata.",
         "operationId": "HotelBookingsController_listMine",
         "parameters": [
           {
@@ -4024,12 +4025,13 @@
             "name": "group",
             "required": false,
             "in": "query",
-            "description": "Group filter (HTL-20): upcoming, past, or cancelled",
+            "description": "Group filter (HTL-20, BE-02): upcoming, pending, past, or cancelled",
             "schema": {
               "default": "upcoming",
               "type": "string",
               "enum": [
                 "upcoming",
+                "pending",
                 "past",
                 "cancelled"
               ]
@@ -4059,7 +4061,7 @@
             "cookie": []
           }
         ],
-        "summary": "HTL-20 List my hotel reservations grouped as upcoming, past or cancelled",
+        "summary": "HTL-20 List my hotel reservations grouped as upcoming, pending, past or cancelled",
         "tags": [
           "hotel-bookings"
         ]
@@ -10239,6 +10241,11 @@
             "format": "date-time",
             "description": "Outbound departure, UTC"
           },
+          "holdExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the unpaid hold ends, UTC (BE-02); only meaningful while pending_payment"
+          },
           "segments": {
             "type": "array",
             "items": {
@@ -10265,6 +10272,7 @@
           "status",
           "tripType",
           "firstDepartureAt",
+          "holdExpiresAt",
           "segments",
           "passengers",
           "seatCount",
@@ -12411,6 +12419,12 @@
           "currency": {
             "type": "string",
             "example": "USD"
+          },
+          "holdExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-20T10:10:00.000Z",
+            "description": "When the unpaid hold ends, UTC (BE-02); only meaningful while pending_payment"
           }
         },
         "required": [
@@ -12423,7 +12437,8 @@
           "nights",
           "rooms",
           "totalMinor",
-          "currency"
+          "currency",
+          "holdExpiresAt"
         ]
       },
       "PaginatedHotelReservationsResponseDto": {
@@ -12644,13 +12659,14 @@
             "type": "string",
             "example": "USD"
           },
-          "policy": {
-            "$ref": "#/components/schemas/HotelReservationPolicyResponseDto"
-          },
           "holdExpiresAt": {
             "type": "string",
             "format": "date-time",
-            "example": "2026-11-20T10:10:00.000Z"
+            "example": "2026-11-20T10:10:00.000Z",
+            "description": "When the unpaid hold ends, UTC (BE-02); only meaningful while pending_payment"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/HotelReservationPolicyResponseDto"
           },
           "confirmedAt": {
             "type": "string",
@@ -12702,8 +12718,8 @@
           "rooms",
           "totalMinor",
           "currency",
-          "policy",
           "holdExpiresAt",
+          "policy",
           "refund",
           "createdAt",
           "updatedAt"

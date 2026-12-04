@@ -212,6 +212,8 @@ export interface MyFlightBookingSummary {
   tripType: TripType;
   /** Outbound departure, UTC. */
   firstDepartureAt: Date;
+  /** When an unpaid hold ends (BE-02); only meaningful while `pending_payment`. */
+  holdExpiresAt: Date;
   segments: MyFlightBookingSegmentSummary[];
   passengers: { type: PassengerType; fullName: string }[];
   seatCount: number;

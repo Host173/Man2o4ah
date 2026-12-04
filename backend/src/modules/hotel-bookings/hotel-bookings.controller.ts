@@ -90,13 +90,13 @@ export class HotelBookingsController {
     return this.holds.hold(body, user.id);
   }
 
-  /** HTL-20: owner-scoped paginated reservations grouped as upcoming, past or cancelled. */
+  /** HTL-20: owner-scoped paginated reservations grouped as upcoming, pending, past or cancelled. */
   @Get()
   @ApiOperation({
     summary:
-      'HTL-20 List my hotel reservations grouped as upcoming, past or cancelled',
+      'HTL-20 List my hotel reservations grouped as upcoming, pending, past or cancelled',
     description:
-      'Returns the authenticated owner’s hotel reservations filtered by group (defaulting to upcoming), paginated with page and limit (default 10, max 50). Uses saved room/price/policy snapshots and current hotel display metadata.',
+      'Returns the authenticated owner’s hotel reservations filtered by group (defaulting to upcoming), paginated with page and limit (default 10, max 50). upcoming: confirmed, check-out not passed (soonest check-in first). pending (BE-02): unpaid holds not ended yet, with holdExpiresAt (soonest ending first). past: completed, or confirmed whose check-out has passed (most recent first). cancelled: cancelled (most recent first). Expired reservations are in no group. Uses saved room/price/policy snapshots and current hotel display metadata.',
   })
   @ApiOkResponse({ type: PaginatedHotelReservationsResponseDto })
   @ApiBadRequestResponse({

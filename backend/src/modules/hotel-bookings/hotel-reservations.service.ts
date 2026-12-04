@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import type { Model, QueryFilter, SortOrder } from 'mongoose';
+import type { Model } from 'mongoose';
 import { toDateOnly } from '../../common/dates/date-only.js';
 import type { ErrorDetail } from '../../common/errors/error-body.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
@@ -15,6 +15,7 @@ import { toPage } from '../../common/pagination/paginated.js';
 import type { Paginated } from '../../common/pagination/paginated.js';
 import { BookingType } from '../../common/database/booking-type.js';
 import { HotelsService } from '../hotels/hotels.service.js';
+import { groupQuery } from './booking-groups.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import type { RefundView } from '../payments/payments.types.js';
 import {
@@ -25,7 +26,6 @@ import {
 } from './hotel-bookings.types.js';
 import {
   HotelReservation,
-  HotelReservationStatus,
   type ReservedRoom,
 } from './schemas/hotel-reservation.schema.js';
 
@@ -84,11 +84,11 @@ export class HotelReservationsService {
 
     const ownerId = new Types.ObjectId(userId);
     const today = toDateOnly(now.toISOString().slice(0, 10));
-    const { filter, sort } = this.groupQuery(ownerId, group, today, now);
+    const { filter, sort } = groupQuery(group, today, now);
 
     const result = await paginate(
       this.reservationModel,
-      filter,
+      { ...filter, userId: ownerId },
       { page, limit },
       { sort },
     );
@@ -157,7 +157,7 @@ export class HotelReservationsService {
     if (!Object.values(HotelReservationGroup).includes(group)) {
       details.push({
         field: 'group',
-        message: 'must be one of upcoming, past, cancelled',
+        message: 'must be one of upcoming, pending, past, cancelled',
       });
     }
     if (!Number.isSafeInteger(page) || page < 1) {
@@ -175,75 +175,6 @@ export class HotelReservationsService {
         message: 'Invalid reservation list query',
         details,
       });
-    }
-  }
-
-  private groupQuery(
-    userId: Types.ObjectId,
-    group: HotelReservationGroup,
-    today: Date,
-    now: Date,
-  ): {
-    filter: QueryFilter<StoredHotelReservation>;
-    sort: Record<string, SortOrder>;
-  } {
-    switch (group) {
-      case HotelReservationGroup.UPCOMING:
-        return {
-          filter: {
-            userId,
-            $or: [
-              {
-                status: HotelReservationStatus.CONFIRMED,
-                checkOutDate: { $gte: today },
-              },
-              {
-                status: HotelReservationStatus.PENDING_PAYMENT,
-                checkOutDate: { $gte: today },
-                holdExpiresAt: { $gt: now },
-              },
-            ],
-          },
-          sort: { checkInDate: 1, _id: 1 },
-        };
-      case HotelReservationGroup.PAST:
-        return {
-          filter: {
-            userId,
-            $or: [
-              {
-                status: {
-                  $in: [
-                    HotelReservationStatus.COMPLETED,
-                    HotelReservationStatus.EXPIRED,
-                  ],
-                },
-              },
-              {
-                status: {
-                  $in: [
-                    HotelReservationStatus.PENDING_PAYMENT,
-                    HotelReservationStatus.CONFIRMED,
-                  ],
-                },
-                checkOutDate: { $lt: today },
-              },
-              {
-                status: HotelReservationStatus.PENDING_PAYMENT,
-                holdExpiresAt: { $lte: now },
-              },
-            ],
-          },
-          sort: { checkInDate: -1, _id: -1 },
-        };
-      case HotelReservationGroup.CANCELLED:
-        return {
-          filter: {
-            userId,
-            status: HotelReservationStatus.CANCELLED,
-          },
-          sort: { checkInDate: -1, _id: -1 },
-        };
     }
   }
 
@@ -273,6 +204,7 @@ export class HotelReservationsService {
       })),
       totalMinor: reservation.totalMinor,
       currency: reservation.currency,
+      holdExpiresAt: reservation.holdExpiresAt,
     };
   }
 

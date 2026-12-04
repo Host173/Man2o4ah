@@ -2016,3 +2016,51 @@ how much is left??
 How the output was used:
 Answer only, no files changed (status update)
 ================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: FLT-27
+
+Prompt:
+i want to start on  my frontend issues under the member hestiaspace on github
+
+How the output was used:
+Answer only, no files changed (listed assigned GitHub issues and their dependencies)
+================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: FE-38
+
+Prompt:
+lets start with room calender
+
+How the output was used:
+Answer only, no files changed (created branch feature/FE-38-room-calendar from develop; explained the plan and set the first exercise)
+================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: FE-38
+
+Prompt:
+do step 2 too, default is fine
+
+How the output was used:
+Added nightCell, calendarRange, nightsIn and pageNumber in frontend/src/app/moderator/hotel/calendar/calendar.ts, loadRoomCalendar in calendar-data.ts, with calendar.test.ts and calendar-data.test.ts; not committed yet
+================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: FE-38
+
+Prompt:
+finish the steps i approve
+
+How the output was used:
+Room calendar page in frontend/src/app/moderator/hotel/calendar/ (page.tsx, calendar-range-form.tsx, loading.tsx, error.tsx, calendar.module.css, defaultRange in calendar.ts) and frontend/e2e/pages/room-calendar.spec.ts; npm run verify passed; committed test(hotels): add room calendar tests (FE-38), feat(hotels): add room calendar page (FE-38)
+================================================

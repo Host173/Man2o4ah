@@ -60,6 +60,23 @@ async function confirmedNight(
   return reference;
 }
 
+async function findRoomPage(
+  request: APIRequestContext,
+  hotelId: string,
+  roomId: string,
+  range: { from: string; to: string },
+): Promise<number> {
+  for (let page = 1; ; page++) {
+    const response = await request.get(
+      `/api/hotels/${hotelId}/availability?${new URLSearchParams({ ...range, page: String(page) })}`,
+    );
+    const rooms: Paginated<Schemas['ModeratorRoomStatusDto']> =
+      await response.json();
+    if (rooms.items.some((room) => room._id === roomId)) return page;
+    if (page >= rooms.totalPages) throw new Error('Room not listed');
+  }
+}
+
 test.describe('room calendar', () => {
   test.use({ role: 'hotel_moderator' });
 
@@ -105,16 +122,7 @@ test.describe('room calendar', () => {
 
     // Rooms are listed oldest first, so find the page that holds the new room.
     const range = { from: day(0), to: day(4) };
-    let roomPage = 0;
-    for (let next = 1; !roomPage; next++) {
-      const response = await request.get(
-        `/api/hotels/${hotelId}/availability?${new URLSearchParams({ ...range, page: String(next) })}`,
-      );
-      const rooms: Paginated<Schemas['ModeratorRoomStatusDto']> =
-        await response.json();
-      if (rooms.items.some((item) => item._id === room._id)) roomPage = next;
-      else if (next >= rooms.totalPages) throw new Error('Room not listed');
-    }
+    const roomPage = await findRoomPage(request, hotelId, room._id, range);
 
     await page.goto(
       `/moderator/hotel/calendar?${new URLSearchParams({ ...range, page: String(roomPage) })}`,
@@ -155,6 +163,52 @@ test.describe('room calendar', () => {
       `/moderator/hotel/calendar?from=${day(1)}&to=${day(2)}`,
     );
     await expect(table.getByRole('columnheader')).toHaveCount(3);
+  });
+
+  test('wraps a long room name at 375px and keeps the first night in view', async ({
+    page,
+    request,
+    api,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 900 });
+    const me: Me = await (await request.get('/api/auth/me')).json();
+    if (!me.moderatorOf) throw new Error('Expected an assigned hotel');
+    const hotelId = me.moderatorOf.providerId;
+    const room = await api.createRoom(hotelId, {
+      name: `${crypto.randomUUID().replaceAll('-', '')}${'w'.repeat(80)}`,
+      type: 'Double',
+      beds: 1,
+      maxOccupancy: 2,
+      pricePerNightMinor: 10000,
+    });
+    const range = { from: day(0), to: day(0) };
+    await api.setAvailability(hotelId, room._id, [
+      { fromDate: range.from, toDate: range.to },
+    ]);
+    const roomPage = await findRoomPage(request, hotelId, room._id, range);
+    await page.goto(
+      `/moderator/hotel/calendar?${new URLSearchParams({ ...range, page: String(roomPage) })}`,
+    );
+    await page.evaluate(() => document.fonts.ready);
+    const table = page.getByRole('table', { name: 'Room calendar' });
+    const row = table.getByRole('row').filter({ hasText: room.name });
+    const name = row.getByText(room.name, { exact: true });
+    const layout = await name.evaluate((element) => ({
+      height: element.getBoundingClientRect().height,
+      lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+      contentWidth: element.scrollWidth,
+      visibleWidth: element.clientWidth,
+    }));
+    expect(layout.height).toBeGreaterThan(layout.lineHeight);
+    expect(layout.contentWidth).toBeLessThanOrEqual(layout.visibleWidth);
+    const firstNight = row.getByRole('cell').nth(1);
+    await expect(firstNight).toContainText('Available');
+    const nightBox = await firstNight.boundingBox();
+    const regionBox = await page
+      .getByRole('region', { name: 'Room calendar' })
+      .boundingBox();
+    if (!nightBox || !regionBox) throw new Error('Calendar is not visible');
+    expect(nightBox.x).toBeLessThan(regionBox.x + regionBox.width);
   });
 });
 

@@ -3870,3 +3870,32 @@ true
 How the output was used:
 Authorized a failing-regression-test commit followed by a separate verified implementation commit and push to existing PR #340, without merging the PR.
 ================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-38
+
+Prompt:
+fix them and push
+[Attached: Browser Pages]
+The following browser pages are currently shared with you and can be interacted with using the browser tools:
+- [a363b0f4-c446-4c38-b6a4-1efa13baa020] Travel Platform (http://localhost:3000/login?next=%2Fdev%2Fcomponents%2Ftrip-search) (active)
+
+How the output was used:
+Added the extreme-range allocation regression and focused 375px long-room-name wrapping regression for PR #348 before changing range validation; the initial unit run had one expected failure and 23 passing cases. The original CSS repair in 3ffaf90 predates its dedicated wrapping regression, so its historical test-first gap is acknowledged.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-38
+
+Prompt:
+Approval obtained; fix both findings and push
+
+How the output was used:
+Authorized the cross-package FE-38 fixes and publication to the existing PR #348 branch, with a failing-regression-test commit before the range-validation implementation commit.
+================================================

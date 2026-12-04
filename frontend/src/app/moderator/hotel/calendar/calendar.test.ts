@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { calendarRange, nightCell, nightsIn, pageNumber } from './calendar';
 
 const date = '2027-03-10';
@@ -68,6 +68,22 @@ describe('calendarRange (dates from the URL)', () => {
       range: { from: '2027-03-10', to: '2027-03-10' },
     });
     expect(calendarRange('2027-01-01', '2027-12-31', now).ok).toBe(true);
+  });
+
+  it('rejects an extreme range without enumerating its nights', () => {
+    const enumerate = vi.spyOn(Array, 'from').mockImplementation(() => {
+      throw new Error('Rejected ranges must not enumerate nights');
+    });
+    let result: ReturnType<typeof calendarRange>;
+    try {
+      result = calendarRange('0001-01-01', '9999-12-31', now);
+    } finally {
+      enumerate.mockRestore();
+    }
+    expect(result).toEqual({
+      ok: false,
+      message: 'Choose at most 365 nights.',
+    });
   });
 
   it.each([

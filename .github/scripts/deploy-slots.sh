@@ -33,9 +33,9 @@ stop_staging() {
 }
 
 live_uploads="$(backend config storage-account list --query \
-  "values(@)[?mountPath=='/mount/uploads'].{account:accountName,share:shareName,type:type}" --output json)"
+  "[?value.mountPath=='/mount/uploads'].{account:value.accountName,share:value.shareName,type:value.type}" --output json)"
 stage_uploads="$(backend config storage-account list --slot "$AZURE_DEPLOYMENT_SLOT" --query \
-  "values(@)[?mountPath=='/mount/uploads'].{account:accountName,share:shareName,type:type}" --output json)"
+  "[?value.mountPath=='/mount/uploads'].{account:value.accountName,share:value.shareName,type:value.type}" --output json)"
 LIVE_UPLOADS="$live_uploads" STAGE_UPLOADS="$stage_uploads" node --input-type=module -e '
   import assert from "node:assert/strict";
   const live = JSON.parse(process.env.LIVE_UPLOADS);

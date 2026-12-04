@@ -12022,3 +12022,100 @@ Implement ticket ACC-07: Forgot Password (bonus) on a new branch created from th
 How the output was used:
 No new branch or PR: ACC-07 was already open as PR #334 from this session; added the missing E2E journey test/e2e/forgot-password.e2e-spec.ts (commit after the implementation, so not test-first) to that branch; format, typecheck, lint pass; 51/51 e2e pass (serially, after clearing mongo-mem temp folders at 1 GB free disk); build passes; PR description updated
 ================================================
+================================================
+Date: 2026-12-04
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FE-11
+
+Prompt:
+You are implementing GitHub issue #251 "FE-11: Log in page" in the repo pierreofficial/Man2o4ah.
+
+## 0. Before you start (mandatory)
+1. Read the project rules first: `docs/ai/skills/travel-platform/` (especially `frontend.md`), `DESIGN.md`, and any CONTRIBUTING / PR template files (`.github/PULL_REQUEST_TEMPLATE*`, `CONTRIBUTING.md`). Follow them over anything in this prompt if they conflict.
+2. Check the existing conventions with `git log --oneline -20` on `develop` (commit message format), `gh pr list --state merged --limit 10` (PR title/body format, labels) and the existing frontend code (folder layout, form components, API client, test layout).
+3. Confirm the dependencies are merged into `develop`: #239 (FE-81), #240 (FE-82), #292 (FE-52). Run `gh issue view 239`, `240` and `292` and look for the merged PRs. If any of them is not merged, STOP and report back. Do not build on unmerged work.
+
+## 1. Branch setup
+- Make sure the working tree is clean (`git status`). If it isn't, stop and report.
+- `git fetch origin`
+- `git checkout develop && git pull origin develop`
+- `git checkout -b feature/FE-11-login-page`
+- All work goes on this branch only. Never commit to `develop` or `main`.
+
+## 2. What to build
+Summary: Log in with email and password, show the right message for each failure, and return the user to where they were.
+Type: Page · Size: M · Package: 2 · Accounts & Auth · Requirements: ACC-04, ACC-05, ACC-10
+
+Route
+- URL: `/login?next&reason`
+- Access: guests only. A logged-in user is redirected to `landingFor(role)`.
+- Rendering: static shell + client-side form
+- Links out: P12 (create account), P53 (forgot password), role landing
+
+Behaviour
+- Email + password form.
+- Wrong credentials: ONE generic error message (never reveal whether the email exists).
+- Locked account: a separate message that shows the minutes left.
+- Suspended account: a separate message.
+- `reason` query param shows a banner: "Log in to continue" or "Your session expired".
+- After a successful login:
+  - If the user must change their password → `/change-password` first.
+  - Else if `next` is valid → go to `next`.
+  - Else → `landingFor(role)`.
+- Open-redirect protection: only follow a same-site RELATIVE `next` (starts with a single `/`). Reject absolute URLs, protocol-relative `//evil.com`, backslash tricks (`/\evil.com`), `javascript:` and encoded variants. Put this in a small, unit-tested helper (reuse one if FE-81/FE-52 already provides it).
+- Links: "Create account" (keeps `next` in its URL), "Forgot password".
+
+Backend endpoints
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+Use the existing API client and auth/session utilities from the foundation tickets. Map backend error codes to messages; check the backend/API contract for the exact codes rather than guessing.
+
+UI
+- Use the shared form-field (with error) and banner components. Follow `DESIGN.md`.
+- Submit button disabled while the request is pending.
+- Entered email is kept after an error (clear the password only).
+- No confirmations or toasts.
+- Accessible: labelled inputs, errors linked with aria-describedby, error/banner announced (role="alert" / aria-live), sensible autocomplete attributes (`email`, `current-password`).
+
+## 3. Tests (all must pass)
+Component tests (Vitest + Testing Library):
+- `next=https://evil.com` is ignored (plus `//evil.com` and other bad values) → falls back to `landingFor(role)`.
+- Correct message for each error code (wrong credentials, locked with minutes, suspended).
+- `reason` banners render correctly.
+- Submit is disabled while pending; email is kept on error.
+
+Playwright: `frontend/e2e/pages/login.spec.ts`
+- Each role lands on its own page.
+- `next` is followed.
+- Wrong-password message.
+- Locked-account message.
+- Make sure the shared FE-82 fixture checks run on this page (no horizontal overflow at 375/768/1280 px, axe scan with no serious/critical issues, no console errors).
+
+Before pushing, run the project's lint, typecheck, unit tests and e2e tests (use the scripts in package.json). Fix every failure. Do not skip or disable tests.
+
+## 4. Commits
+- Use small, logical commits that follow the repo's existing commit message convention (from step 0). If there is none, use `FE-11: <short imperative description>`.
+- Don't commit unrelated changes, secrets or generated artifacts.
+
+## 5. Push and open the PR
+- `git fetch origin && git rebase origin/develop` (or merge, if that's the repo convention). Resolve conflicts and re-run the tests.
+- `git push -u origin feature/FE-11-login-page`
+- Open the PR against `develop` (NOT main):
+  gh pr create --base develop --head feature/FE-11-login-page --title "FE-11: Log in page" --body-file <file>
+- PR body: follow the repo's PR template if there is one. Otherwise include:
+  - `Closes #251`
+  - Summary of what was built
+  - Requirements covered: ACC-04, ACC-05, ACC-10
+  - How the open-redirect protection works
+  - Test evidence (commands run and their results)
+  - Screenshots at 375 / 768 / 1280 px if the repo convention asks for them
+  - Note that this unblocks #252, #293, #300, #307, #308, #309, #311, #312, #315
+- Apply the labels, assignee (Aisha's GitHub account, if that is the convention) and project/milestone that merged PRs use.
+
+## 6. Report back
+Reply with: the PR URL, the branch name, a short list of the files changed, test results, and any open questions or assumptions (for example, unclear error codes or missing backend behaviour).
+
+How the output was used:
+Branch feature/FE-11-login-page (local only, not pushed, no PR): frontend/src/app/(auth)/login/* and frontend/e2e/pages/login.spec.ts in commits da90748, 91ae2ed, dee12ac; frontend verify not run (npm ci blocked).
+================================================

@@ -12225,3 +12225,74 @@ These come from the real `POST /api/auth/login` response and are correct behavio
 How the output was used:
 FE-11 (feature/FE-11-login-page): commits 040cd25 (form deps), d5189cd (proxy.ts server-side redirect), 2dcfa08 (react-hook-form + zod, probe removed), PR #350 body updated, still draft. Separate fixture PR #351 (test/FE-82-expected-network-errors, commit on that branch) for Kareem's approval.
 ================================================
+================================================
+Date: 2026-12-04
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FE-11
+
+Prompt:
+Your report leaves three scope problems. First, `proxy.ts` is FE-81's shared file, and the new role lookup there breaks the "no role decisions" rule in `frontend.md` §5. Second, npm reshuffled two packages the ticket never asked to change. Third, the screenshots weren't retaken. This prompt fixes all three and keeps every change inside FE-11.
+
+```
+Continue FE-11 (PR #350, branch `feature/FE-11-login-page`, head 656a3f9). The goal is to remove every out-of-scope change and leave the PR waiting only on #351. Work without asking me anything.
+
+For context: my last prompt was not cut off in any way that matters. Its remaining items were about requesting Kareem's review and using the fixture option in FE-11, and both are covered below. Keeping #351 as a separate PR (not merged into FE-11) was the right call.
+
+## Scope rules (apply to every step)
+FE-11 may change only these:
+- `frontend/src/app/(auth)/login/**`
+- `frontend/src/lib/validation/auth.ts` (the login schema)
+- `frontend/e2e/pages/login.spec.ts`
+- `docs/screenshots/fe-11/**`
+- `ai-prompts/aisha.txt`
+- `frontend/package.json` + `frontend/package-lock.json`, ONLY for the three approved packages (react-hook-form, zod, @hookform/resolvers) and their dependencies
+- Route/access entries that FE-81 designed for page tickets to fill in (for example a route table in `routes.ts`), only if they already exist and other merged page PRs edited them the same way
+
+Do NOT change, in either PR: `proxy.ts`/middleware logic, the shared auth client/provider, the FE-82 fixture outside #351, CI workflows, lint/ts/playwright config, `.npmrc`, or any other ticket's files. Do not regenerate the lockfile against npmjs (that's Kareem's task; leave it as a note). Do not approve, merge or push to #351. Do not mark #350 ready unless every condition in step 5 is met.
+
+## 1. Bring the guest-redirect back into scope
+1. Run `git diff origin/develop -- frontend/src/proxy.ts` (and any other file outside the list above) to see every out-of-scope change.
+2. Look at how FE-81/FE-52 already handle guest-only routes (check `routes.ts`, the existing `proxy.ts` behaviour, and any merged page PR with "Access: Guests", such as register or forgot-password):
+   - A. If an existing mechanism already redirects logged-in users away from guest-only routes (a guest-only flag, a route list, a landing resolver), revert `proxy.ts` to `origin/develop` and register `/login` through that mechanism only. No new role logic.
+   - B. If there is no such mechanism, revert `proxy.ts` to `origin/develop` anyway. Do the "logged-in user → landingFor(role)" redirect in the login page's own client code, using the shared auth client exactly as it is (no fork, no options added). The guest `/auth/me` 401 and its refresh 401 are then expected network errors: in the e2e tests that load `/login` as a guest, declare them with #351's `expectedNetworkErrors` option, matching the exact URLs and statuses only. Every other console error must still fail.
+3. Either way, no shared file stays modified, and `frontend.md` §5 is respected.
+4. Update the e2e tests to match (in A, the logged-in redirect test checks the existing mechanism; in B, it checks the client redirect). Don't weaken any functional assertion.
+
+## 2. Trim the lockfile
+- Make the lockfile diff against `origin/develop` contain only the three approved packages and their dependencies. Start from `git checkout origin/develop -- frontend/package-lock.json`, then run `npm install react-hook-form@<ver> zod@<ver> @hookform/resolvers@<ver> --save-exact=false` with the same versions as now (use `--allow-remote=all` on that one command only if npm needs it). After that, run `npm ci` to confirm the install reproduces.
+- If npm still moves the two unrelated packages, compare the versions. If they're unchanged and only their position moved, keep it and say so in the PR body. Do not hand-edit the lockfile.
+
+## 3. Screenshots
+Retake `docs/screenshots/fe-11/` at 375, 768 and 1280 px (default, reason banner, error state) from the current head. Remove the "screenshots not retaken" line from the PR body.
+
+## 4. Verify and push
+- From `frontend/`, run `npm run verify` and the full Playwright suite. Expected result:
+  - Option A: everything passes except wrong password and locked account, which wait for #351 (their only failure is the console gate).
+  - Option B: the guest-load tests also depend on #351. That's acceptable, but list exactly which tests wait on it.
+  Any other failure must be fixed.
+- Add this prompt to `ai-prompts/aisha.txt` (existing format). Commit with the repo convention, one commit per step above.
+- `git fetch origin && git merge origin/develop` (keep every prompt-log entry when resolving conflicts in `ai-prompts/aisha.txt`). Re-run the checks, then push.
+
+## 5. Finish, depending on #351
+Check `gh pr view 351 --json state,mergedAt`.
+- If #351 is merged:
+  - merge `origin/develop` into FE-11 again, keeping both prompt-log entries
+  - in the wrong-password and locked-account tests, add `expectedNetworkErrors: [{ url: '/api/auth/login', status: 401 }]` with no assertion changes (plus the guest `/auth/me`/refresh entries if you chose option B)
+  - run the full checks and push
+  - when `Frontend` and `ci-ok` are green on the exact head, run `gh pr ready 350`
+- If #351 is not merged: leave #350 as a draft and don't add the opt-in yet (the option doesn't exist on develop). Stop after step 4.
+
+## 6. Update the PR and hand off
+- PR #350 body: remove the `proxy.ts` and role-lookup notes and describe the option you chose (A or B), the lockfile scope, the retaken screenshots, the test status, and "Depends on #351".
+- Edit your existing comment on #350 (don't post a new @-mention) so that Kareem is asked only for: #351 review, and the lockfile regeneration (not part of FE-11). Remove the `proxy.ts` confirmation request, because it no longer applies.
+
+## Report
+Reply with: the option chosen (A or B) and why, the files changed outside `(auth)/login/` (should be only the allowed list), the lockfile diff summary, the PR #350 head SHA, draft or ready, CI status, and what still waits on #351.
+```
+
+One trade-off to know about: if the repo has no existing guest-only mechanism (option B), the redirect for logged-in users moves back into the page's own code. Guest page loads then make a 401 call to `/auth/me` again. That call is allowed only through #351's narrow opt-in. More tests would wait on #351, but nothing outside FE-11 changes. If you'd rather keep the server-side redirect, that needs Kareem to sign off on the `proxy.ts` change. Tell the agent to choose that and it will leave `proxy.ts` as it is.
+
+How the output was used:
+Option B on feature/FE-11-login-page: proxy.ts/proxy.test.ts reverted and client redirect restored (commit after 656a3f9), lockfile rebuilt from develop (identical, no commit), screenshots retaken (4ec72cb), develop merged; PR #350 stays draft pending #351.
+================================================

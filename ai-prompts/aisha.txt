@@ -12119,3 +12119,72 @@ Reply with: the PR URL, the branch name, a short list of the files changed, test
 How the output was used:
 Branch feature/FE-11-login-page (local only, not pushed, no PR): frontend/src/app/(auth)/login/* and frontend/e2e/pages/login.spec.ts in commits da90748, 91ae2ed, dee12ac; frontend verify not run (npm ci blocked).
 ================================================
+================================================
+Date: 2026-12-04
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FE-11
+
+Prompt:
+Continue FE-11 (issue #251) on the existing local branch `feature/FE-11-login-page`. Finish it and open the PR with no further human input. Where something is unclear, use the decision rules below. Do not stop to ask.
+
+## Hard constraints: do NOT change the project's tooling
+Do not modify, add or delete any of these:
+- `frontend/package.json`, `frontend/package-lock.json`, or any other lockfile
+- `.npmrc` (project or user level). Do not run `npm config set`. Do not change global npm or git config.
+- package.json scripts, eslint/prettier/tsconfig/vitest/playwright config, CI workflows
+- the shared FE-82 test fixture and any other file owned by another package
+- no new dependencies
+One-time command-line flags on a single command are allowed. Persistent config changes are not.
+Run everything non-interactively (`CI=1`, `--yes` where needed, `gh` with `--body-file`). Never wait on a prompt.
+
+## 1. Install frontend dependencies (authorized)
+In `frontend/`, in this order:
+1. Try `npm ci --replace-registry-host=ms-feed-25.pkgs.visualstudio.com`. This fetches the same packages from the configured public registry without editing the lockfile.
+2. If that fails, run `npm ci --allow-remote=all`. I explicitly authorize this flag for this one command. The lockfile's integrity hashes still verify every tarball. Do not keep or persist this setting.
+3. If a Playwright browser is missing, run `npx playwright install chromium`.
+If both installs fail, skip to step 6 and open a DRAFT PR (see the fallback there).
+After installing, run `git status`. If the install changed any tracked file (for example the lockfile), restore it with `git checkout -- <file>`.
+
+## 2. Decisions already made
+1. Forms library: keep plain React state. Do not add react-hook-form or zod: that would change package.json and the lockfile. In the PR body, note that this deviates from `frontend.md` on purpose and why.
+2. Console errors from expected 4xx responses: first check whether they actually happen when the tests run.
+   - If they don't happen: nothing to do.
+   - The "already logged in?" redirect: if the project already has Next.js middleware (from FE-81/FE-52) that can read the session cookie, do the redirect there. The page stays a static shell and the browser no longer calls `/auth/me` for guests. If no such middleware exists, keep the current approach.
+   - Expected 401s on wrong password and locked account: if the FE-82 fixture already offers a way to allow specific expected console messages or URLs, use it, scoped to `/api/auth/login` and only in those tests. If it doesn't, do NOT edit the fixture. Leave those tests as they are, and treat the failures as the fallback case in step 6.
+3. Placeholder landing pages for `/admin` and `/moderator/airline`: keep them, with the existing removal comment. List them in the PR body.
+
+## 3. Verify
+From `frontend/`, run `npm run verify` (lint, typecheck, unit tests, build). Then run the Playwright suite the way the repo already does (use the existing scripts and webServer config; start the backend the documented way if the e2e tests need it). Fix every failure in OUR files. Do not skip, `.only`, or weaken tests.
+
+## 4. Screenshots
+Following the existing convention, capture the login page at 375, 768 and 1280 px into `docs/screenshots/fe-11/`. Include the default state, the reason banner, and an error state.
+
+## 5. Finalize
+- Add this prompt to `ai-prompts/aisha.txt`, following the existing entry format.
+- Commit using the repo's commit-message convention.
+- `git fetch origin && git merge origin/develop` (or rebase, if that's what the repo does). Resolve conflicts, then re-run step 3.
+- `git push -u origin feature/FE-11-login-page`
+
+## 6. Open the PR
+`gh pr create --base develop --head feature/FE-11-login-page --title "FE-11: Log in page" --body-file <file>`
+Follow the repo's PR template if there is one. No labels, assignee or milestone (the repo doesn't use them). The body includes:
+- `Closes #251`
+- A summary, and the requirements covered (ACC-04, ACC-05, ACC-10)
+- Open-redirect protection (reuses `safeNext` from FE-81)
+- The lockout message is shown as the backend sends it, because the backend has no separate minutes field
+- Plain React state instead of react-hook-form + zod, and why
+- The placeholder landing pages
+- Which install command was used. State that no tooling files were changed.
+- Test results, with the commands you ran, and the screenshots
+- Unblocks #252, #293, #300, #307, #308, #309, #311, #312, #315
+- A note for Kareem/Pierre: the lockfile points at a private Azure DevOps mirror and should be regenerated against registry.npmjs.org
+
+Fallback: if anything is still failing and can't be fixed without breaking the constraints above (the install, or the shared fixture flagging expected 401s), still push and open the PR as a DRAFT (`--draft`). Put a "Blocked by" section at the top that lists exactly which checks fail, why, and who owns the fix (for example, Kareem for the FE-82 fixture). Then stop.
+
+## 7. Report
+Reply with: the PR URL, whether it's a draft or ready, the final check results, and anything left for someone else.
+
+How the output was used:
+Branch feature/FE-11-login-page: screenshots docs/screenshots/fe-11/* (60bb873), merged origin/develop (5734b3a), pushed and opened as a draft PR (9 login e2e tests blocked by the FE-82 console check on expected 401s).
+================================================

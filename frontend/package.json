@@ -19,12 +19,15 @@
     "api:types": "node scripts/api-types.mjs"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.12",
     "lucide-react": "^1.80.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-dropzone": "^20.2.1",
-    "server-only": "^0.0.1"
+    "react-hook-form": "^7.92.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "overrides": {
     "vite": "8.3.7",

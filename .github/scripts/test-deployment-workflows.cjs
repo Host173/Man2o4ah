@@ -23,8 +23,10 @@ const workflowSha = 'b'.repeat(40);
 function expression(value, context) {
   const source = value.replace(/^\$\{\{\s*|\s*\}\}$/g, '');
   return runInNewContext(`(${source})`, {
+    cancelled: () => false,
     contains: (values, value) => values.includes(value),
     fromJSON: JSON.parse,
+    needs: { 'ci-ok': { result: 'success' } },
     ...context,
   });
 }
@@ -133,6 +135,30 @@ test('only automatic protected-branch pushes or explicit develop dispatch can de
         ['develop', 'main'].includes(branch) &&
         !inputs.source_sha,
     );
+  }
+});
+
+test('automatic deployment survives filtered app skips but rejects unsuccessful CI and cancellation', () => {
+  const condition = ci.jobs.deploy.if;
+  assert.match(
+    condition,
+    /\b(?:always|cancelled|failure|success)\s*\(/,
+    'An explicit status function must override GitHub Actions implicit success() across skipped ancestors',
+  );
+  const ctx = context('push', 'refs/heads/develop');
+  for (const result of ['success', 'failure', 'cancelled', 'skipped']) {
+    for (const cancelled of [false, true]) {
+      assert.equal(
+        expression(condition, {
+          ...ctx,
+          needs: { 'ci-ok': { result } },
+          cancelled: () => cancelled,
+          success: () => false,
+        }),
+        result === 'success' && !cancelled,
+        `ci-ok=${result}, workflow cancelled=${cancelled}`,
+      );
+    }
   }
 });
 

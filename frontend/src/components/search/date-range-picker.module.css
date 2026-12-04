@@ -1,0 +1,211 @@
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  color: var(--color-ink);
+}
+
+/* Field box like TextField (DESIGN.md section 15.1). */
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-md);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) ease-out,
+    border-color var(--duration-fast) ease-out;
+}
+
+.trigger:hover {
+  background: var(--color-surface-sunken);
+}
+
+.trigger[data-invalid] {
+  border-color: var(--color-danger-600);
+}
+
+.bare .trigger {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.bare .trigger:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.bare .trigger[data-invalid] {
+  border-color: transparent;
+}
+
+.value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-600);
+}
+
+/* Surface popover (DESIGN.md section 15.1 DateRangePicker). */
+.popup {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 20;
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-ink);
+}
+
+.months {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.monthHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.monthTitle {
+  flex: 1;
+  text-align: center;
+}
+
+.navSpacer {
+  width: var(--control-md);
+  flex: none;
+}
+
+.nav:disabled {
+  visibility: hidden;
+}
+
+.grid {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.weekday {
+  width: var(--control-md);
+  height: 32px;
+  color: var(--color-ink-mute);
+  text-align: center;
+}
+
+.cell,
+.blank {
+  width: var(--control-md);
+  height: var(--control-md);
+  padding: 0;
+}
+
+.cell[data-between] {
+  background: var(--color-accent-tint);
+}
+
+.day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+.day:hover {
+  background: var(--color-surface-sunken);
+}
+
+.cell[data-between] .day:hover {
+  background: var(--color-surface);
+}
+
+.day[aria-current='date'] {
+  border-color: var(--color-navy-700);
+}
+
+/* Range endpoints: navy-800 with on-dark text. */
+.day[data-selected],
+.day[data-selected]:hover {
+  background: var(--color-navy-800);
+  color: var(--color-on-dark);
+  font-weight: 600;
+}
+
+/* Before the first allowed date: muted, not clickable. */
+.day[aria-disabled='true'] {
+  color: var(--color-ink-mute);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.day[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.selection {
+  margin: 0;
+  color: var(--color-ink-soft);
+}
+
+/* Text button in the TextLink colour. */
+.clear {
+  flex: none;
+  min-height: var(--control-md);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-navy-700);
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.clear:hover {
+  text-decoration: underline;
+}

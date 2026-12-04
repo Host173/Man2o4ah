@@ -47,6 +47,10 @@ az() {
       done
       ;;
     "config storage-account")
+      if [[ "$query" != "[?value.mountPath=='/mount/uploads'].{account:value.accountName,share:value.shareName,type:value.type}" ]]; then
+        echo 'Azure CLI lists storage mounts as [{name,value,slotSetting}], not a dictionary' >&2
+        return 2
+      fi
       if [[ "$FAILURE" == mismatched-uploads && "$slot" == stage ]]; then
         echo '[{"account":"uploads","share":"wrong","type":"AzureFiles"}]'
       else

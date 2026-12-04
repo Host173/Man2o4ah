@@ -16,17 +16,7 @@ Stripe ──webhook──► NestJS /api/payments/webhook
 - The browser only ever talks to `:3000`. Next rewrites `/api/:path*` and `/uploads/:path*` to the backend, so cookies are first-party and no CORS preflight happens. CORS is still enabled on Nest for direct tools.
 - Server Components and Server Actions call the backend directly at `BACKEND_URL` and forward the incoming `cookie` header.
 
-```ts
-// frontend/next.config.ts
-const nextConfig: NextConfig = {
-  async rewrites() {
-    return [
-      { source: '/api/:path*', destination: `${process.env.BACKEND_URL}/api/:path*` },
-      { source: '/uploads/:path*', destination: `${process.env.BACKEND_URL}/uploads/:path*` },
-    ];
-  },
-};
-```
+The rewrite lives in `frontend/src/proxy.ts`, before page-auth/refresh logic. It reads `BACKEND_URL` at request time through `lib/env.ts`, not during the build. API requests (including refresh, webhooks and uploads) retain Next's external-rewrite body/header/cookie forwarding without a page-login redirect. This permits testing and promoting the exact same frontend ZIP with a different slot-specific backend origin (PLT-09).
 
 ## 2. Environment variables
 

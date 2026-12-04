@@ -4,7 +4,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ScheduleModule } from '@nestjs/schedule';
 import { EventsModule } from './common/events/events.module.js';
-import { validate } from './config/validate.js';
+import { schedulingOptions, validate } from './config/validate.js';
 import { HealthModule } from './health/health.module.js';
 import { ReferenceDataModule } from './modules/reference-data/reference-data.module.js';
 import { AccountsModule } from './modules/accounts/accounts.module.js';
@@ -34,7 +34,10 @@ import { StorageModule } from './modules/storage/storage.module.js';
       }),
     }),
     EventEmitterModule.forRoot(),
-    ScheduleModule.forRoot(),
+    ScheduleModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: schedulingOptions,
+    }),
     EventsModule,
     HealthModule,
     ReferenceDataModule,

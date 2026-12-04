@@ -1,6 +1,6 @@
 import { needsRefresh, refreshSession } from './client';
 import { ApiError, ErrorCode } from './errors';
-import { assertPath } from './request';
+import { assertPath, TIMEOUT_MS } from './request';
 
 export type UploadOptions = {
   /** The multipart field name; the backend reads `file`. */
@@ -30,16 +30,32 @@ function sendOnce(
       return;
     }
     const xhr = new XMLHttpRequest();
+    // A stalled request must end (api-contract §5: 10 s). The deadline is for silence, not for the
+    // whole upload: every progress event restarts it, so a slow but moving 5 MB upload is not cut off.
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timedOut = true;
+        xhr.abort();
+      }, TIMEOUT_MS);
+    };
     const onAbortSignal = () => xhr.abort();
-    const done = () => signal?.removeEventListener('abort', onAbortSignal);
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbortSignal);
+    };
 
     xhr.open('POST', url);
     xhr.withCredentials = false; // same origin: cookies are sent anyway
     xhr.upload.onprogress = (event) => {
+      arm();
       if (event.lengthComputable && event.total > 0) {
         onProgress?.(event.loaded / event.total);
       }
     };
+    xhr.upload.onload = arm; // body sent: now wait for the answer
     xhr.onload = () => {
       done();
       resolve({ status: xhr.status, text: xhr.responseText });
@@ -48,12 +64,16 @@ function sendOnce(
       done();
       reject(ApiError.network(new Error('XMLHttpRequest failed')));
     };
-    xhr.ontimeout = xhr.onerror;
     xhr.onabort = () => {
       done();
-      reject(abortError());
+      reject(
+        timedOut
+          ? ApiError.network(new Error('The upload timed out'))
+          : abortError(),
+      );
     };
     signal?.addEventListener('abort', onAbortSignal, { once: true });
+    arm();
 
     const body = new FormData();
     body.append(field, file); // no content-type: the browser sets the boundary

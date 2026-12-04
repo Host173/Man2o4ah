@@ -38,9 +38,9 @@ export default defineConfig({
       url: 'http://localhost:3000',
       timeout: 120_000,
       reuseExistingServer: false,
-      // Request-time previews (e.g. /dev/components/trip-search) check the flag when they render.
       env: {
         BACKEND_URL: 'http://127.0.0.1:4100',
+        // Dynamic previews need this flag at request time as well as during build:e2e.
         ENABLE_COMPONENT_PREVIEW: '1',
       },
     },

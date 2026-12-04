@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link, { type LinkProps } from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { Icon } from './icon';
@@ -33,6 +33,7 @@ export type ButtonAsLinkProps = CommonProps &
   Omit<ComponentPropsWithRef<'a'>, keyof CommonProps | 'href'> & {
     /** Renders a Next `Link` with the button look. */
     href: string;
+    prefetch?: LinkProps['prefetch'];
     /** Disabled/loading links have no `href` or click callbacks and set `aria-disabled`. */
     disabled?: boolean;
   };
@@ -76,7 +77,7 @@ export function Button({
   );
 
   if (rest.href !== undefined) {
-    const { href, disabled, ...anchorRest } = rest as Omit<
+    const { href, disabled, prefetch, ...anchorRest } = rest as Omit<
       ButtonAsLinkProps,
       keyof CommonProps
     >;
@@ -96,7 +97,7 @@ export function Button({
       );
     }
     return (
-      <Link href={href} className={classes} {...anchorRest}>
+      <Link href={href} prefetch={prefetch} className={classes} {...anchorRest}>
         {content}
       </Link>
     );

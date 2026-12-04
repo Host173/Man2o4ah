@@ -28,7 +28,12 @@ describe('TextLink', () => {
 
   it('forwards native props', () => {
     render(
-      <TextLink href="/x" data-testid="link" aria-current="page">
+      <TextLink
+        href="/x"
+        prefetch={false}
+        data-testid="link"
+        aria-current="page"
+      >
         X
       </TextLink>,
     );

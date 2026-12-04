@@ -2,19 +2,36 @@ name: Azure CD
 
 on:
   workflow_call:
+    inputs:
+      manual_development:
+        description: Allow a CI-checked branch override from the trusted develop dispatch workflow
+        type: boolean
+        default: false
+      source_sha:
+        description: Full commit SHA that passed the selected branch CI
+        type: string
+        default: ''
+      source_branch:
+        description: Existing repository branch used by the manual development deployment
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: azure-${{ github.ref_name }}
+  # Retain destination lock names shared by releases already in flight.
+  group: azure-${{ github.ref_name == 'main' && 'main' || 'develop' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     if: >-
-      github.event_name == 'push' &&
-      contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref)
+      (github.event_name == 'push' &&
+       contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref) &&
+       !inputs.manual_development && inputs.source_sha == '' && inputs.source_branch == '') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' &&
+       inputs.manual_development && inputs.source_sha != '' && inputs.source_branch != '')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
@@ -33,12 +50,14 @@ jobs:
       AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP: ${{ vars.AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP }}
       BACKEND_URL: ${{ vars.BACKEND_URL }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
-      DEPLOY_SHA: ${{ github.sha }}
+      AZURE_DEPLOYMENT_SLOT: ${{ vars.AZURE_DEPLOYMENT_SLOT }}
+      AZURE_UPLOAD_DIR: ${{ vars.AZURE_UPLOAD_DIR || '/home/uploads' }}
+      DEPLOY_SHA: ${{ inputs.manual_development && inputs.source_sha || github.sha }}
 
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.DEPLOY_SHA }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -67,7 +86,7 @@ jobs:
             }
           '
       - name: Build backend container
-        run: docker build --tag "man2o4ah-backend:$DEPLOY_SHA" backend
+        run: docker build --build-arg "RELEASE_SHA=$DEPLOY_SHA" --tag "man2o4ah-backend:$DEPLOY_SHA" backend
       - name: Smoke-test backend PDF runtime
         run: bash .github/scripts/check-backend-image.sh "man2o4ah-backend:$DEPLOY_SHA"
       - name: Install frontend dependencies
@@ -98,7 +117,7 @@ jobs:
       - name: Save frontend deployment package
         uses: actions/upload-artifact@v7
         with:
-          name: frontend-${{ github.ref_name }}-${{ github.sha }}
+          name: frontend-${{ github.ref_name }}-${{ env.DEPLOY_SHA }}
           path: ${{ runner.temp }}/frontend.zip
           retention-days: 7
           overwrite: true
@@ -106,15 +125,19 @@ jobs:
         id: revision
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOY_BRANCH: ${{ github.ref_name }}
+          DEPLOY_BRANCH: ${{ inputs.manual_development && inputs.source_branch || github.ref_name }}
         run: |
-          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEPLOY_BRANCH" --jq .object.sha)"
+          encoded_branch="$(node -p 'encodeURIComponent(process.env.DEPLOY_BRANCH)')"
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$encoded_branch" --jq .object.sha)"
           if [[ "$head" == "$DEPLOY_SHA" ]]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Skipping superseded release $DEPLOY_SHA; $DEPLOY_BRANCH is now $head"
             echo "current=false" >> "$GITHUB_OUTPUT"
           fi
+          printf '## Azure deployment source\n\nBranch: `%s`\n\nCommit: `%s`\n\nCurrent: `%s`\n' \
+            "$DEPLOY_BRANCH" "$DEPLOY_SHA" "$([[ "$head" == "$DEPLOY_SHA" ]] && echo true || echo false)" \
+            >> "$GITHUB_STEP_SUMMARY"
       - name: Sign in to Azure
         if: steps.revision.outputs.current == 'true'
         uses: azure/login@v2
@@ -141,19 +164,19 @@ jobs:
           fi
           echo "reference=$repository@$digest" >> "$GITHUB_OUTPUT"
       - name: Configure application runtime
-        if: steps.revision.outputs.current == 'true'
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT == ''
         run: |
           az webapp config appsettings set \
             --resource-group "$AZURE_BACKEND_RESOURCE_GROUP" --name "$AZURE_BACKEND_APP" \
             --settings NODE_ENV=production PORT=8080 WEBSITES_PORT=8080 \
-            WEBSITES_ENABLE_APP_SERVICE_STORAGE=true UPLOAD_DIR=/home/uploads \
+            WEBSITES_ENABLE_APP_SERVICE_STORAGE=true "UPLOAD_DIR=$AZURE_UPLOAD_DIR" \
             "FRONTEND_URL=$FRONTEND_URL" --output none
           az webapp config appsettings set \
             --resource-group "$AZURE_FRONTEND_RESOURCE_GROUP" --name "$AZURE_FRONTEND_APP" \
             --settings NODE_ENV=production SCM_DO_BUILD_DURING_DEPLOYMENT=false \
             ENABLE_COMPONENT_PREVIEW=0 "BACKEND_URL=$BACKEND_URL" --output none
       - name: Deploy backend
-        if: steps.revision.outputs.current == 'true'
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT == ''
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ env.AZURE_BACKEND_APP }}
@@ -161,7 +184,7 @@ jobs:
           images: ${{ steps.image.outputs.reference }}
           startup-command: node dist/main.js
       - name: Deploy frontend
-        if: steps.revision.outputs.current == 'true'
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT == ''
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ env.AZURE_FRONTEND_APP }}
@@ -171,28 +194,12 @@ jobs:
           restart: true
           startup-command: env HOSTNAME=0.0.0.0 node server.js
       - name: Smoke-test deployed apps
-        if: steps.revision.outputs.current == 'true'
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT == ''
         run: |
-          check_health() {
-            for attempt in {1..12}; do
-              if curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "$1" |
-                node --input-type=module -e '
-                  import assert from "node:assert/strict";
-                  let body = "";
-                  for await (const chunk of process.stdin) body += chunk;
-                  const health = JSON.parse(body);
-                  assert.equal(health.status, "ok");
-                  assert.equal(health.database, "up");
-                '; then
-                return 0
-              fi
-              if [[ "$attempt" -lt 12 ]]; then sleep 10; fi
-            done
-            echo "::error::Health check failed: $1"
-            return 1
-          }
-          check_health "$BACKEND_URL/api/health"
-          check_health "$FRONTEND_URL/api/health"
-          curl --fail --location --silent --show-error \
-            --retry 6 --retry-all-errors --retry-delay 10 --max-time 30 \
-            "$FRONTEND_URL/" > /dev/null
+          bash .github/scripts/check-deployed-apps.sh "$BACKEND_URL" "$FRONTEND_URL" "$DEPLOY_SHA"
+      - name: Stage, verify and promote both apps
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT != ''
+        env:
+          BACKEND_IMAGE: ${{ steps.image.outputs.reference }}
+          FRONTEND_PACKAGE: ${{ runner.temp }}/frontend.zip
+        run: bash .github/scripts/deploy-slots.sh

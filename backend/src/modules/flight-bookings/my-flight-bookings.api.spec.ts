@@ -335,7 +335,7 @@ describe('my flight bookings (FLT-25)', () => {
       expect(res.body).not.toHaveProperty('userId');
     });
 
-    it('shows a pending booking too (it is in no list group)', async () => {
+    it('shows a pending booking too', async () => {
       const id = await seed('pending_payment', 3 * DAY);
 
       const res = await details(id).expect(200);

@@ -22,7 +22,7 @@ How frontend code connects to the backend is in `api-contract.md`; read it too. 
 
 The app already exists (`frontend/`, created without Tailwind). Libraries are added by the tickets that need them: `react-hook-form zod @hookform/resolvers @stripe/stripe-js @stripe/react-stripe-js`, dev `openapi-typescript`.
 Run: `npm run dev` (:3000) · Build: `npm run build` · Lint: `npm run lint` (ESLint) · Format: `npm run format` · Typecheck: `npm run typecheck` (generates Next's route types first) · All CI checks: `npm run verify` · API types: `npm run api:types`.
-Cache Components are **off**: `next.config.ts` leaves `cacheComponents` unset (one consistent caching model for the team; §6 relies on route segment config). `next.config.ts` holds the rewrites from api-contract.md §1.
+Cache Components are **off**: `next.config.ts` leaves `cacheComponents` unset (one consistent caching model for the team; §6 relies on route segment config). `src/proxy.ts` rewrites API/uploads requests using the runtime `BACKEND_URL` (api-contract.md §1), so the same standalone artifact works in staging and after promotion.
 `npm run api:types` regenerates `src/lib/api/schema.d.ts` from the committed `docs/api/openapi.json` (the backend does not need to run); `src/lib/api/schema.test.ts` fails when the committed file is stale.
 `next dev` writes a version-matched `AGENTS.md` section that points to the docs bundled in `node_modules/next/`. Prefer those docs over memory.
 
@@ -71,7 +71,9 @@ Files are kebab-case; components are PascalCase exports. Route folders use URL w
 
 - Page data: in the Server Component via `serverFetch` (api-contract.md §5). No `useEffect` fetching for initial page data.
 - User actions (like, book, save): Client Component → `apiFetch` → on success `router.refresh()` to re-run the server parts, or update local state.
-- Search pages keep all criteria in the URL (`/flights?from=CAI&to=DXB&date=…`). The form pushes a new URL and the page reads `searchParams`. This makes back, refresh and sharing work (GEN-14) and preserves criteria when filtering (FLT-15).
+- Search pages keep all criteria in the URL. The form pushes a new URL and the page reads `searchParams`. This makes back, refresh and sharing work (GEN-14) and preserves criteria when filtering (FLT-15).
+- Flight search URL (FE-62a; FE-02 reads exactly this): `/flights?from=CAI&to=DXB&depart=YYYY-MM-DD[&return=YYYY-MM-DD]&adults=N&children=N&infants=N[&cabin=economy|premium_economy|business|first]`. `adults`, `children` and `infants` are always present, `return` only for round trips, `cabin` only when chosen; airports are IATA codes from the airport list. Build and read it only with `buildFlightSearchUrl` / `parseFlightSearch` (`components/search/flight-search.ts`); the page maps `depart`/`return`/`cabin` to the API's `date`/`returnDate`/`cabinClass`.
+- Search forms use `TripSearch` (`components/search/trip-search.tsx`): `variant="hero"` on Home, `variant="compact"` with `initialFlights={parseFlightSearch(await searchParams)}` on results pages. Don't build another search form.
 - Run independent fetches in parallel: `const [a, b] = await Promise.all([...])`.
 
 ## 5. Auth in the frontend
@@ -84,7 +86,7 @@ Built in FE-81. The frontend only avoids rendering pages the user can't use; the
   - **silent refresh**: no `access_token` but a `refresh_token` → `POST /api/auth/refresh` (5 s timeout). 2xx → the new cookies go to the browser *and* into this render's `cookie` header. 401 → the backend's clearing `Set-Cookie` headers are passed on and the request continues as a guest with `reason=expired`. Network error/other status → cookies kept, guest for this request;
   - a guest on a non-public path gets a 307 to `/login?next=<path>&reason=…`.
 - **`src/lib/auth.ts`** (server only): `getCurrentUser()` (`/auth/me`, React `cache`; 401 → `null`, other errors rethrow), `requireUser({ allowPasswordChange? })` and `requireRole(...roles)`. They redirect to `/login?next=<x-current-path>&reason=expired` (no user), `/change-password` (`mustChangePassword`), `/no-access` (wrong role, FE-50). `next` always goes through `safeNext` (same-site relative paths only, never an auth page).
-- **Browser actions on an already-open page:** `/api` bypasses the page proxy. `apiFetch` refreshes once on `401 NOT_AUTHENTICATED` (the access cookie expired) or `401 TOKEN_EXPIRED`, sharing concurrent refreshes and retrying the action at most once. Only refresh 401 means an expired session; server/network failures remain retryable errors without a client redirect (api-contract.md §5).
+- **Browser actions on an already-open page:** `/api` is rewritten before page-auth logic; it is never redirected to login or silently refreshed by `proxy.ts`. `apiFetch` refreshes once on `401 NOT_AUTHENTICATED` (the access cookie expired) or `401 TOKEN_EXPIRED`, sharing concurrent refreshes and retrying the action at most once. Only refresh 401 means an expired session; server/network failures remain retryable errors without a client redirect (api-contract.md §5).
 - **Call `requireUser()` or `requireRole(...)` at the top of every protected `page.tsx`.** Layouts don't re-run on client navigation. `src/app/page-guards.test.ts` fails the build's tests for a protected page without one.
 - **Role backstops:** `app/admin/layout.tsx`, `app/moderator/airline/layout.tsx`, `app/moderator/hotel/layout.tsx` call `requireRole('<role>')`, so a wrongly-roled user bounces even if a page forgets its check.
 - **No current user in the root layout** (or any layout above public pages): reading cookies or calling `getCurrentUser()` there makes every page dynamic and breaks the ISR pages (blog post, author, public itinerary). The header's user menu (FE-61) loads the user itself; Client Components get the user as props.
@@ -119,6 +121,7 @@ Be ready to explain each choice in the oral defense: public, rarely changing con
 - `Countdown` from `holdExpiresAt` on payment pages.
 - Toasts for success and failure feedback (GEN-16). Notification bell with unread count in the header (GEN-01).
 - Flight times always rendered with the airport's `timeZone` (GEN-06).
+- Images (GEN-08): uploads go through `ImageUploader` + `uploadFile` (`lib/api/upload.ts`: field `file`, one image per request, progress, same 401 refresh as `apiFetch`); the parent refreshes its list after each upload or removal (`router.refresh()`). Show images with `ImageGallery`.
 
 ## 9. Styling and DESIGN.md
 

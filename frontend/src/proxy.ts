@@ -49,6 +49,19 @@ async function refresh(cookieHeader: string): Promise<Refresh> {
 
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  if (
+    pathname === '/api' ||
+    pathname.startsWith('/api/') ||
+    pathname === '/uploads' ||
+    pathname.startsWith('/uploads/')
+  ) {
+    const res = NextResponse.rewrite(new URL(pathname + search, backendUrl()));
+    res.headers.set(
+      'x-frontend-release',
+      process.env.APP_RELEASE_SHA ?? 'local',
+    );
+    return res;
+  }
   const headers = new Headers(req.headers);
   // Always ours: a client must not choose the path used to build `next`.
   headers.set('x-current-path', pathname + search);
@@ -80,11 +93,14 @@ export async function proxy(req: NextRequest) {
         )
       : NextResponse.next({ request: { headers } });
   for (const c of setCookies) res.headers.append('set-cookie', c);
+  res.headers.set('x-frontend-release', process.env.APP_RELEASE_SHA ?? 'local');
   return res;
 }
 
 export const config = {
   matcher: [
+    '/api/:path*',
+    '/uploads/:path*',
     '/((?!api|uploads|_next/static|_next/image|favicon.ico|.*\\..*).*)',
   ],
 };

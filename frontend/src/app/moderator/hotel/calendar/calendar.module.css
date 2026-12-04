@@ -34,6 +34,18 @@
   display: grid;
   gap: var(--space-1);
   justify-items: start;
+}
+
+/* Long room names wrap, so the nights stay in view on small screens. */
+.room {
+  min-width: calc(var(--space-16) * 2);
+  max-width: calc(var(--space-16) * 3);
+  /* DataTable cells never wrap by default; room names may. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cell {
   white-space: nowrap;
 }
 

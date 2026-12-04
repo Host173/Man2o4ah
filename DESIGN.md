@@ -408,7 +408,9 @@ Icons the mockups use, with fixed meanings: compass-star mark (logo), search,  b
 (notifications), home, compass (explore), calendar (my trips, dates), user (profile), users
 (travellers), arrow-right (go, continue), arrow-left (back), chevron-down (menus), plus (add),
 check (selected, included), filter, clock (best time), plane (flight duration), coin (currency),
-star (rating, filled).
+star (rating, filled), image-plus (add images: the `ImageUploader` drop zone), x (remove an
+image, close), chevron-left and chevron-right (previous and next image in the lightbox), image-off
+(missing photo).
 
 ## 8. Imagery
 
@@ -569,6 +571,8 @@ Each component below appears in the mockups. The last column says where.
 | `Skeleton`        | `surface-sunken` (`#ece6e4`) blocks matching target card/row radius (`18px` card, `12px` text bar), subtle opacity pulse disabled under `prefers-reduced-motion`                                          | all                 |
 | `EmptyState`      | Centered `surface` or `page` container (`max 420px`, `32px` padding), `32px` `ink-mute` icon, `.type-box-title` heading, `.type-body-sm` guidance, and one primary `Button`                             | Search, My Trips, System |
 | `ErrorBanner`     | `danger-50` fill, `1px danger-600/30` border, `12px` radius, `16px` padding, `danger-600` icon + `.type-body-sm` message + inline "Try again" `Button`                                                  | all                 |
+| `ImageUploader`   | Label (`.type-label`) over a drop zone: `page` background, `1px dashed line-strong`, `18px` radius, `min-height: 120px`, `32px` `ImagePlus` icon in `ink-mute`, `.type-body-sm` text "Drag images here or **choose files**" and a `.type-caption` hint "JPG or PNG, up to 5 MB · {remaining} of {max} left"; the whole zone is one button (Enter/Space opens the file dialog). Drag-active = `accent-tint` with `ink` text; disabled (limit reached or `disabled`) = `surface-sunken`, `aria-disabled`, not focusable. Problems (wrong type, over 5 MB, too many) list inline under the zone with `role="alert"`, never as toasts. Tiles are 96 by 80px, `12px` radius: a pending file shows a local preview, its name and a `4px` progress bar (`line` track, `navy-700` fill, `role="progressbar"`); a failed one shows the server message with "Retry" and "Remove" (Retry checks the image limit again and refuses when the slots have since been filled); saved images carry a 44px `IconButton` (`X`, "Remove image {n}") that opens a destructive `ConfirmDialog`, then a toast. One file uploads at a time. `max` of 1 is a replace mode ("Drag a logo here or choose a file" / "Replace logo") | Forms with images |
+| `ImageGallery`    | Grid of 4:3 thumbnail buttons (`14px` radius, `object-fit: cover`, `loading="lazy"`, name "Open image {n} of {total}: {alt}"). Opens a lightbox on the `Dialog` widened to `min(960px, 100vw - 32px)`: the image (`max-height: 70vh`, `object-fit: contain`), "Image {n} of {total}" (`.type-caption`, `aria-live="polite"`), Previous and Next `IconButton`s (disabled at the ends, no wrap-around) and the Left and Right arrow keys; Escape closes and focus returns to the thumbnail. A missing or broken image becomes the section 8 missing-photo box. No images renders nothing | Details, Blog |
 
 
 ### DateRangePicker interaction

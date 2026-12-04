@@ -119,6 +119,7 @@ Be ready to explain each choice in the oral defense: public, rarely changing con
 - `Countdown` from `holdExpiresAt` on payment pages.
 - Toasts for success and failure feedback (GEN-16). Notification bell with unread count in the header (GEN-01).
 - Flight times always rendered with the airport's `timeZone` (GEN-06).
+- Images (GEN-08): uploads go through `ImageUploader` + `uploadFile` (`lib/api/upload.ts`: field `file`, one image per request, progress, same 401 refresh as `apiFetch`); the parent refreshes its list after each upload or removal (`router.refresh()`). Show images with `ImageGallery`.
 
 ## 9. Styling and DESIGN.md
 

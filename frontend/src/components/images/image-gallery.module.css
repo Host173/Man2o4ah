@@ -1,0 +1,58 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-surface-sunken);
+  cursor: pointer;
+}
+
+.thumbImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+/* Wider than the standard dialog; doubled selector beats dialog.module.css whatever the CSS order. */
+dialog.lightbox {
+  max-width: min(960px, 100vw - 32px);
+}
+
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  min-height: 160px;
+  object-fit: contain;
+  border-radius: var(--radius-control);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.counter {
+  margin: 0;
+  color: var(--color-ink-soft);
+}

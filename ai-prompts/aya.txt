@@ -2064,3 +2064,39 @@ finish the steps i approve
 How the output was used:
 Room calendar page in frontend/src/app/moderator/hotel/calendar/ (page.tsx, calendar-range-form.tsx, loading.tsx, error.tsx, calendar.module.css, defaultRange in calendar.ts) and frontend/e2e/pages/room-calendar.spec.ts; npm run verify passed; committed test(hotels): add room calendar tests (FE-38), feat(hotels): add room calendar page (FE-38)
 ================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: FE-38
+
+Prompt:
+how can i run to see how it looks
+
+How the output was used:
+Answer only, no files changed (steps to run backend and frontend locally and log in as a demo hotel moderator)
+================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: FE-38
+
+Prompt:
+[Attached: screenshot of VS Code with the backend terminal showing a FlightHoldExpiryJob "Seat counters are inconsistent" error; no text in the message]
+
+How the output was used:
+Answer only, no files changed (explained the backend error; screenshots and PR waiting for port 3000 to be free)
+================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: FE-38
+
+Prompt:
+i stopped the dev server, retry screenshots with mock preview and open the pr
+
+How the output was used:
+Wrapped long room names in calendar.module.css; captured docs/screenshots/fe-38/ from the isolated test backend; npm run verify passed; committed fix(hotels): wrap long room names in the room calendar (FE-38), docs(hotels): add room calendar screenshots (FE-38); opened the FE-38 PR to develop
+================================================

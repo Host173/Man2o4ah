@@ -98,6 +98,8 @@ jobs:
         run: npm run build
       - name: Test backend image reference
         run: bash ../.github/scripts/test-backend-image-reference.sh
+      - name: Test staged release recovery
+        run: bash ../.github/scripts/test-slot-release.sh
       - name: Build backend deployment image
         run: docker build --tag man2o4ah-backend:ci .
       - name: Smoke-test backend PDF runtime
@@ -207,7 +209,10 @@ jobs:
   deploy:
     name: Deploy to Azure
     needs: ci-ok
-    if: github.event_name == 'push' && inputs.source_sha == '' && contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref)
+    if: >-
+      !cancelled() && needs['ci-ok'].result == 'success' &&
+      github.event_name == 'push' && inputs.source_sha == '' &&
+      contains(fromJSON('["refs/heads/develop", "refs/heads/main"]'), github.ref)
     permissions:
       contents: read
       id-token: write

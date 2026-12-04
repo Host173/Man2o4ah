@@ -333,6 +333,6 @@ test('a source branch that moves after CI is skipped before Azure login', (t) =>
     if (!current) assert.match(result.stdout, /Skipping superseded release/);
   }
   for (const step of steps.slice(revisionIndex + 1)) {
-    assert.equal(step.if, "steps.revision.outputs.current == 'true'");
+    assert.ok(step.if.startsWith("steps.revision.outputs.current == 'true'"));
   }
 });

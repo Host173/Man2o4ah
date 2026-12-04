@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Header } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
@@ -12,6 +12,11 @@ export class HealthController {
   constructor(@InjectConnection() private readonly connection: Connection) {}
 
   @Get()
+  @Header('X-Backend-Release', process.env.APP_RELEASE_SHA ?? 'local')
+  @Header(
+    'X-Staging-Mode',
+    process.env.STAGING_MODE === 'true' ? 'true' : 'false',
+  )
   check() {
     return {
       status: 'ok',

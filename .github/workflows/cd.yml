@@ -50,6 +50,8 @@ jobs:
       AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP: ${{ vars.AZURE_CONTAINER_REGISTRY_RESOURCE_GROUP }}
       BACKEND_URL: ${{ vars.BACKEND_URL }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      AZURE_DEPLOYMENT_SLOT: ${{ vars.AZURE_DEPLOYMENT_SLOT }}
+      AZURE_UPLOAD_DIR: ${{ vars.AZURE_UPLOAD_DIR || '/home/uploads' }}
       DEPLOY_SHA: ${{ inputs.manual_development && inputs.source_sha || github.sha }}
 
     steps:
@@ -84,7 +86,7 @@ jobs:
             }
           '
       - name: Build backend container
-        run: docker build --tag "man2o4ah-backend:$DEPLOY_SHA" backend
+        run: docker build --build-arg "RELEASE_SHA=$DEPLOY_SHA" --tag "man2o4ah-backend:$DEPLOY_SHA" backend
       - name: Smoke-test backend PDF runtime
         run: bash .github/scripts/check-backend-image.sh "man2o4ah-backend:$DEPLOY_SHA"
       - name: Install frontend dependencies
@@ -162,19 +164,19 @@ jobs:
           fi
           echo "reference=$repository@$digest" >> "$GITHUB_OUTPUT"
       - name: Configure application runtime
-        if: steps.revision.outputs.current == 'true'
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT == ''
         run: |
           az webapp config appsettings set \
             --resource-group "$AZURE_BACKEND_RESOURCE_GROUP" --name "$AZURE_BACKEND_APP" \
             --settings NODE_ENV=production PORT=8080 WEBSITES_PORT=8080 \
-            WEBSITES_ENABLE_APP_SERVICE_STORAGE=true UPLOAD_DIR=/home/uploads \
+            WEBSITES_ENABLE_APP_SERVICE_STORAGE=true "UPLOAD_DIR=$AZURE_UPLOAD_DIR" \
             "FRONTEND_URL=$FRONTEND_URL" --output none
           az webapp config appsettings set \
             --resource-group "$AZURE_FRONTEND_RESOURCE_GROUP" --name "$AZURE_FRONTEND_APP" \
             --settings NODE_ENV=production SCM_DO_BUILD_DURING_DEPLOYMENT=false \
             ENABLE_COMPONENT_PREVIEW=0 "BACKEND_URL=$BACKEND_URL" --output none
       - name: Deploy backend
-        if: steps.revision.outputs.current == 'true'
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT == ''
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ env.AZURE_BACKEND_APP }}
@@ -182,7 +184,7 @@ jobs:
           images: ${{ steps.image.outputs.reference }}
           startup-command: node dist/main.js
       - name: Deploy frontend
-        if: steps.revision.outputs.current == 'true'
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT == ''
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ env.AZURE_FRONTEND_APP }}
@@ -192,28 +194,12 @@ jobs:
           restart: true
           startup-command: env HOSTNAME=0.0.0.0 node server.js
       - name: Smoke-test deployed apps
-        if: steps.revision.outputs.current == 'true'
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT == ''
         run: |
-          check_health() {
-            for attempt in {1..12}; do
-              if curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "$1" |
-                node --input-type=module -e '
-                  import assert from "node:assert/strict";
-                  let body = "";
-                  for await (const chunk of process.stdin) body += chunk;
-                  const health = JSON.parse(body);
-                  assert.equal(health.status, "ok");
-                  assert.equal(health.database, "up");
-                '; then
-                return 0
-              fi
-              if [[ "$attempt" -lt 12 ]]; then sleep 10; fi
-            done
-            echo "::error::Health check failed: $1"
-            return 1
-          }
-          check_health "$BACKEND_URL/api/health"
-          check_health "$FRONTEND_URL/api/health"
-          curl --fail --location --silent --show-error \
-            --retry 6 --retry-all-errors --retry-delay 10 --max-time 30 \
-            "$FRONTEND_URL/" > /dev/null
+          bash .github/scripts/check-deployed-apps.sh "$BACKEND_URL" "$FRONTEND_URL" "$DEPLOY_SHA"
+      - name: Stage, verify and promote both apps
+        if: steps.revision.outputs.current == 'true' && env.AZURE_DEPLOYMENT_SLOT != ''
+        env:
+          BACKEND_IMAGE: ${{ steps.image.outputs.reference }}
+          FRONTEND_PACKAGE: ${{ runner.temp }}/frontend.zip
+        run: bash .github/scripts/deploy-slots.sh

@@ -7,7 +7,7 @@
 - A separate **Deploy branch to development** manual workflow can temporarily replace both existing development apps with one selected repository branch. Production has no manual branch override.
 - Each environment has its own Linux backend App Service, Node.js 26 frontend App Service, deployment identity and Azure Container Registry (ACR). Use separate App Service plans to isolate compute.
 - The backend image includes Chromium, its Linux dependencies and the bundled PDF fonts. A plain Node.js ZIP does not provision this runtime.
-- The frontend is a standalone Next.js build with `public` and `.next/static` included. `NEXT_OUTPUT_STANDALONE=1` enables this build only; local development and the isolated browser suite retain their existing behavior.
+- The frontend is a standalone Next.js build with `public` and `.next/static` included. `NEXT_OUTPUT_STANDALONE=1` enables this build only; local development and the isolated browser suite retain their existing behavior. API/uploads routing reads the runtime backend origin rather than baking it into the ZIP.
 - MongoDB stays on Atlas. Separate web apps do not isolate data if they use the same database. This workflow does not change the recorded shared-database arrangement.
 
 ## One-time Azure setup
@@ -21,7 +21,7 @@ Create these resources before the first deployment; the workflow does not create
    - `AcrPush` and `Reader` on its registry. `Reader` permits the workflow's registry metadata lookup; `AcrPush` alone only grants image pull/push.
 4. Enable a separate system-assigned identity on each backend web app. Give that identity `AcrPull` on its environment's registry and configure the app's `acrUseManagedIdentityCreds` setting to `true`. ACR must accept ARM audience authentication tokens. The runtime identity does not need push permission.
 5. Set both `PORT=8080` and `WEBSITES_PORT=8080` on each backend; do not retain an old code-hosting port override. The workflow's image deployment targets the classic single-container model, not sidecars.
-6. On each backend, set `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` and `UPLOAD_DIR=/home/uploads`. Linux custom containers do not enable persistent storage by default. Keep uploads outside the deployed image.
+6. On each backend, set `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` and `UPLOAD_DIR=/home/uploads` for direct deployment. Linux custom containers do not enable persistent storage by default. Keep uploads outside the deployed image. Before enabling slot releases, migrate uploads to a shared Azure Files mount as described below.
 7. Enable HTTPS Only and Always On on both apps. Start with one backend instance; scheduled jobs run inside that process.
 8. Allow each backend's outbound addresses in the appropriate Atlas project's IP access list. Recheck the list when changing App Service tiers or recreating apps.
 
@@ -37,7 +37,7 @@ Set secrets privately in Azure, never in the repository or PR.
 
 CD sets the backend startup command to `node dist/main.js` and the frontend command to `env HOSTNAME=0.0.0.0 node server.js`. Do not use the development server or `next start` for the standalone package.
 
-On each release, CD reapplies the non-secret production-mode, port, upload-storage and frontend/backend URL settings above, disables remote frontend builds and disables the component preview. The CLI suppresses settings output so existing secret values are not printed. Future `NEXT_PUBLIC_*` client settings must be provided at frontend build time too; setting them only in Azure does not rebuild browser bundles.
+On direct releases, CD reapplies the non-secret production-mode, port, upload-storage and frontend/backend URL settings above, disables remote frontend builds and disables the component preview. Slot releases configure staging and retain the live slot's sticky origin settings. The CLI suppresses settings output so existing secret values are not printed. Future `NEXT_PUBLIC_*` client settings must be provided at frontend build time too; setting them only in Azure does not rebuild browser bundles.
 
 ## GitHub environments and OIDC
 
@@ -72,14 +72,21 @@ The three resource-group values may be the same. Supplying them explicitly avoid
 
 Application database/JWT/Stripe secrets are not needed by GitHub builds. Registry pushes use short-lived Azure authentication; backend image pulls use the backend's runtime identity. Frontend ZIP deployment cleans its application directory; user uploads belong only on the backend's persistent storage.
 
+Optional environment variables controlling the deployment mechanism:
+
+- `AZURE_DEPLOYMENT_SLOT`: leave unset for the existing direct/bootstrap path. Set to `staging` only after **all** slot prerequisites below are verified. If set, a failed slot preflight/release never falls back to direct deployment.
+- `AZURE_UPLOAD_DIR`: defaults to `/home/uploads` in the direct/bootstrap path. Set to `/mount/uploads` after migrating and validating the shared Azure Files upload mount, before enabling slots.
+
 ## Pipeline and verification
 
 1. Existing CI runs formatting, lint, type checks, tests, coverage, browser journeys and audits. It also builds the backend image, imports its compiled application with fixture configuration (without bootstrapping Nest or connecting a database), and verifies Chromium can print a PDF with the bundled font module available. The frontend job checks standalone output after its isolated browser tests.
 2. Automatic CI calls the reusable `Azure CD` workflow only after its `ci-ok` gate succeeds on a **push** to `develop` or `main`. The separate manual development workflow resolves a selected branch to a full SHA, reuses both app CI jobs at that SHA, and calls CD only after those checks succeed. PR CI and ordinary manual CI runs cannot deploy. Keeping the workflow ref on `develop` for manual releases preserves the existing environment restriction; `workflow_run` would instead use the repository's default-branch ref.
-3. CD checks out the exact successful CI commit, builds and smoke-tests the backend image, and builds the frontend with its environment's real `BACKEND_URL`. It does not deploy `build:e2e` output, whose rewrites intentionally point at the local isolated test backend.
+3. CD checks out the exact successful CI commit, builds and smoke-tests the backend image, and builds the frontend. The exact source SHA is embedded in the image/ZIP and returned as `X-Backend-Release`/`X-Frontend-Release`; the runtime `BACKEND_URL` selects the backend without rebuilding the frontend. CD does not deploy isolated `build:e2e` output.
 4. Before authenticating to Azure, it checks that the commit is still the source branch head, including the selected branch for a manual release. Superseded releases are logged and skipped rather than deploying a revision that moved during CI. Manual and automatic development releases share the same destination-environment concurrency group; production has a separate group. The lock names remain `azure-develop` and `azure-main` so older in-flight releases share them too. GitHub keeps at most one running and one pending release per group, replaces older pending releases and does not guarantee queue order.
 5. The backend image is pushed with the commit tag, then Docker Buildx inspects that exact remote tag to resolve its immutable digest. The deployed reference always includes the ACR login server and repository (`REGISTRY/man2o4ah-backend@sha256:...`); local Docker `RepoDigests` can contain an unqualified build name and must not be used as the deployment reference. An empty, malformed or failed digest lookup stops deployment. CI regression-tests this publication step without contacting Azure. The frontend ZIP is retained as a workflow artifact for seven days.
-6. Smoke checks retry startup and require both direct and frontend-proxied `/api/health` responses to contain `status: "ok"` and `database: "up"`. The frontend root must also return a successful HTTP response.
+6. Smoke checks retry startup and require both direct and frontend-proxied `/api/health` responses to contain `status: "ok"` and `database: "up"`. The frontend root must also return a successful HTTP response. All three probes must identify the matching expected source SHA, so a healthy old process or a frontend still pointing to the old backend does not pass.
+
+Automatic deployment explicitly checks the successful `ci-ok` result with `!cancelled()`. This overrides GitHub Actions' implicit `success()` across skipped dependencies, so an unchanged app skipped by path filtering does not skip CD. Failed/cancelled CI gates, cancelled runs, PRs and ordinary manual CI still cannot deploy.
 
 Local validation, with each app's dependencies installed:
 
@@ -89,6 +96,7 @@ frontend: npm run verify
 repository root: docker build --tag man2o4ah-backend:check backend
 repository root, Bash: bash .github/scripts/check-backend-image.sh man2o4ah-backend:check
 repository root, Bash: bash .github/scripts/test-backend-image-reference.sh
+repository root, Bash: bash .github/scripts/test-slot-release.sh
 repository root: node --test .github/scripts/test-deployment-workflows.cjs
 ```
 
@@ -125,11 +133,38 @@ Changing the input does not merge the selected branch, alter `develop`, deploy p
 
 Before calling the first cloud release ready, also test login/refresh, an actual flight-ticket or itinerary PDF, the required booking/payment workflows in test mode, and an uploaded image across both a backend restart and a redeployment. Health checks alone do not prove these workflows or upload persistence.
 
+## Slot setup and release behavior
+
+This is opt-in infrastructure, not provisioned by CD. Read-only inspection found the four existing apps on one Linux P0v3 plan with zero slots; that tier supports slots without a plan upgrade. Recheck the live configuration before setup. Slots consume the same plan's CPU/memory and are not compute isolation. Azure Files storage can add charges.
+
+Obtain explicit approval for the exact resource/configuration changes, any storage charges, an upload-maintenance window and live app restarts **before** setup:
+
+1. Deploy this release-aware runtime once through the direct path (`AZURE_DEPLOYMENT_SLOT` unset), after reviewed code is merged normally. Verify matching SHA headers from both apps. The live backend must run as a container; a code-hosted production placeholder is not a valid rollback baseline. Slot release refuses an unhealthy/mismatched/unmarked baseline.
+2. Back up existing uploads. Create or choose an approved Azure Storage account with an Azure Files share **per environment**. Copy existing uploads without changing file keys, and verify file counts/content and representative existing upload URLs. Do not mount over `/home/uploads` before copying it.
+3. Mount that environment's share at `/mount/uploads` on its live backend and on its backend staging slot. Set the live `UPLOAD_DIR` and GitHub `AZURE_UPLOAD_DIR` to `/mount/uploads`. Keep development and production shares separate. CD compares the two slots' account/share/type metadata (never keys) and checks the live upload directory before any staging deployment.
+4. Create an empty `staging` slot for each backend/frontend, not a running clone of live code. Configure backend `STAGING_MODE=true` **before** any application starts; copy required database/JWT/provider settings privately, without printing values or committing them. The requester explicitly chose the environment's live database, not an isolated staging database.
+5. Backend staging needs its own managed identity and `AcrPull` on the same environment registry; identities do not swap. Configure classic container hosting, `acrUseManagedIdentityCreds`, port 8080, persistent storage, HTTPS and the same upload share. Match the required Atlas access list to its outbound addresses. The frontend staging slot needs the same Node.js runtime and startup command as live.
+6. Mark backend `STAGING_MODE` and `FRONTEND_URL`, and frontend `BACKEND_URL`, as deployment-slot settings. Live mode is `false`; staging mode is `true`. Each frontend points at its own backend slot, and each backend at its own frontend. Keep other environment secrets correct for both slots; never export them to a prompt or PR.
+7. Leave both staging slots **stopped**. Verify the shared mounts, permissions, intended database, origins and baseline health, then set the GitHub environment's `AZURE_DEPLOYMENT_SLOT=staging`. A nonempty value enables the staged path for automatic and explicit manual releases to that environment. No branch policies/OIDC subjects or approval gates change.
+
+For each enabled release:
+
+1. Build/publish one immutable backend image and one frontend ZIP from the CI-passed SHA. Require an existing healthy matching live pair and stopped staging slots.
+2. Start the staged pair with background jobs, automatic FX fetch, SMTP and Stripe disabled. Test direct backend health, frontend-proxied backend health and frontend root; require the candidate's actual SHA and staging mode. Never seed, migrate, or run mutating journeys against the live database automatically.
+3. Only after staging passes, temporarily set live `STAGING_MODE=true` and verify the old live pair has entered that mode too. This pauses live background work and provider operations during promotion: Azure swap warm-up applies target sticky settings to staging, so pausing only staging would otherwise enable duplicate background work.
+4. Swap backend, then frontend. Verify matching live candidate SHAs/health while integrations are paused. Stop the old apps now in staging, restore live mode to `false`, then verify live health/SHAs/mode again. Changing settings can restart the backend; **this is not zero-downtime or an atomic two-app switch**.
+5. On failure, roll back each app whose successful swap is known, even if its HTTP health is unavailable. If a swap response failed ambiguously, inspect its live release header before deciding whether to reverse it; never blindly swap a second time. Stop staging and restore live mode only after recovery succeeds. Leave the workflow failed even when rollback succeeds.
+6. If rollback, health verification or stopping staging fails, emit explicit recovery errors and require operator intervention. Cancellation/runner loss can interrupt cleanup; never assume rollback completed. Inspect both live SHAs, slot states and `STAGING_MODE` before the next release. Reuse the retained matching previous slots only after confirming the swap state.
+
+Staging mode is application protection, not an egress firewall or a sandbox for untrusted code. Candidate HTTP requests can still write the selected shared database and uploads, and future/new integrations need their own staging policy. A code rollback cannot undo those writes. Keep candidates backward-compatible and coordinate any database operations separately. Important booking/payment/PDF/login journeys still need the acceptance checks above, preferably against isolated test data.
+
+Azure reference: [App Service staging slots and swap behavior](https://learn.microsoft.com/azure/app-service/deploy-staging-slots).
+
 ## Failure and recovery
 
 - Inspect the failed GitHub Actions step and App Service Log stream. An OIDC failure is different from the backend runtime identity failing to pull its ACR image.
 - For image pulls, verify the runtime identity, `AcrPull`, `acrUseManagedIdentityCreds` and ACR ARM audience authentication. For database failures, verify Atlas network access and private application settings.
-- A failed smoke check does not automatically undo a deployment. The backend and frontend deploy sequentially; this is not an atomic or zero-downtime release.
+- In the direct/bootstrap path, a failed smoke check does not automatically undo a deployment. In the enabled slot path, failure triggers the coordinated recovery described above; inspect its result. Neither path is an atomic two-app release or a database rollback.
 - Keep known-good image digests in ACR and successful frontend ZIPs. Restore both matching artifacts if emergency manual recovery is needed, then create a reviewed revert/release commit so the branch and the next automated deployment match the restored source.
 - To retry a transient failure, rerun the failed CI deployment job in Actions. The original CI commit must still be the branch head. To deploy older source, use a new revert/release commit rather than bypassing the current-commit guard.
 - Seeding and migrations remain explicit operations against a confirmed destination; deployment never runs them automatically.

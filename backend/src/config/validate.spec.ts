@@ -6,6 +6,39 @@ describe('validate', () => {
     JWT_ACCESS_SECRET: 'a-secret',
   };
 
+  it('disables external integrations in staging without changing the source settings', () => {
+    const settings = {
+      ...base,
+      STAGING_MODE: 'true',
+      FX_AUTO_REFRESH: 'true',
+      SMTP_ENABLED: 'true',
+      STRIPE_SECRET_KEY: 'sk_test_example',
+      STRIPE_WEBHOOK_SECRET: 'whsec_example',
+    };
+    expect(validate(settings)).toMatchObject({
+      FX_AUTO_REFRESH: 'false',
+      SMTP_ENABLED: 'false',
+      STRIPE_SECRET_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
+    });
+    expect(settings.FX_AUTO_REFRESH).toBe('true');
+    expect(settings.STRIPE_SECRET_KEY).toBe('sk_test_example');
+  });
+
+  it.each([undefined, 'false'])(
+    'preserves normal configuration outside staging (%s)',
+    (mode) => {
+      const settings = { ...base, STAGING_MODE: mode, FX_AUTO_REFRESH: 'true' };
+      expect(validate(settings)).toBe(settings);
+    },
+  );
+
+  it.each(['', 'TRUE', 'yes'])('rejects invalid STAGING_MODE %j', (mode) => {
+    expect(() => validate({ ...base, STAGING_MODE: mode })).toThrow(
+      /STAGING_MODE/,
+    );
+  });
+
   it('accepts a 3-letter uppercase PLATFORM_CURRENCY', () => {
     expect(() => validate({ ...base, PLATFORM_CURRENCY: 'USD' })).not.toThrow();
   });

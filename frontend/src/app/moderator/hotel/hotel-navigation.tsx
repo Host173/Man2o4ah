@@ -33,7 +33,11 @@ const links = [
   },
 ];
 
-export function HotelNavigation() {
+export function HotelNavigation({
+  activeHref = '/moderator/hotel',
+}: {
+  activeHref?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <aside className={`${styles.sidebar} on-dark`}>
@@ -59,7 +63,7 @@ export function HotelNavigation() {
             key={href}
             href={href}
             prefetch={false}
-            aria-current={href === '/moderator/hotel' ? 'page' : undefined}
+            aria-current={href === activeHref ? 'page' : undefined}
           >
             <Icon icon={icon} />
             {label}

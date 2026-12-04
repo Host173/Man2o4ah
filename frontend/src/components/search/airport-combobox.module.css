@@ -1,0 +1,135 @@
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  color: var(--color-ink);
+}
+
+.control {
+  position: relative;
+}
+
+/* TextField look (DESIGN.md section 15.1). */
+.input {
+  width: 100%;
+  min-height: var(--control-md);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  transition: border-color var(--duration-fast) ease-out;
+}
+
+.input::placeholder {
+  color: var(--color-ink-mute);
+}
+
+.input[data-invalid] {
+  border-color: var(--color-danger-600);
+}
+
+/* Inside the hero search pill the pill draws the box; fields sit flat on it. */
+.bare .input {
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+}
+
+.bare .input[data-invalid] {
+  border-color: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--color-danger-600);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-600);
+}
+
+/* Surface popover (DESIGN.md sections 6 and 15.1); no chrome while closed. */
+.popup {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 20;
+  width: max(100%, 320px);
+  max-width: calc(100vw - var(--space-10));
+}
+
+.popup[data-open] {
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.listbox {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listbox[hidden] {
+  display: none;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--control-md);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.option:hover,
+.option[data-active] {
+  background: var(--color-surface-sunken);
+}
+
+.optionName {
+  overflow-wrap: anywhere;
+}
+
+.code {
+  font-weight: 600;
+}
+
+/* Typed text in suggestions (DESIGN.md section 3.1: ink on accent-tint). */
+.mark {
+  border-radius: 2px;
+  background: var(--color-accent-tint);
+  color: var(--color-ink);
+}
+
+.place {
+  color: var(--color-ink-mute);
+}
+
+.status:empty {
+  display: none;
+}
+
+.status {
+  padding: var(--space-3);
+  color: var(--color-ink-soft);
+}
+
+.retry {
+  padding: 0 var(--space-3) var(--space-2);
+}

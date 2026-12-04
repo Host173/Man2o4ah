@@ -1,0 +1,153 @@
+.uploader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.label {
+  color: var(--color-ink);
+}
+
+/* Drop zone: dashed line-strong on page (3.0:1 non-text graphic), DESIGN.md 15.1 ImageUploader. */
+.zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 120px;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-line-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-page);
+  color: var(--color-ink);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+.zone:hover {
+  background: var(--color-surface-sunken);
+}
+
+.dragActive,
+.dragActive:hover {
+  background: var(--color-accent-tint);
+  color: var(--color-ink);
+}
+
+.zoneIcon {
+  color: var(--color-ink-mute);
+}
+
+.zoneText strong {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.zoneHint {
+  color: var(--color-ink-mute);
+}
+
+.disabled,
+.disabled:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-mute);
+  cursor: not-allowed;
+}
+
+.problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-danger-600);
+}
+
+.problems p {
+  margin: 0;
+}
+
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 96px;
+}
+
+.thumb {
+  width: 96px;
+  height: 80px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
+}
+
+.thumbImage {
+  display: block;
+  width: 96px;
+  height: 80px;
+  object-fit: cover;
+}
+
+/* The 44px target overlaps the thumbnail's corner so it keeps its size. */
+.removeButton {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-raised);
+}
+
+.fileName {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-line);
+}
+
+.fill {
+  height: 100%;
+  background: var(--color-navy-700);
+  transition: width var(--duration-fast) linear;
+}
+
+.failed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.failedMessage {
+  margin: 0;
+  color: var(--color-danger-600);
+}
+
+.failedActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.failedActions > * {
+  padding: 0 var(--space-2);
+}

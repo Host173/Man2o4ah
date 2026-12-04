@@ -36,7 +36,7 @@ function refreshOnce(): Promise<void> {
   return refreshing;
 }
 
-async function needsRefresh(res: Response): Promise<boolean> {
+export async function needsRefresh(res: Response): Promise<boolean> {
   if (res.status !== 401) return false;
   const body: unknown = await res
     .clone()
@@ -49,6 +49,9 @@ async function needsRefresh(res: Response): Promise<boolean> {
       (body as { code?: unknown }).code === ErrorCode.NotAuthenticated)
   );
 }
+
+// Uploads (upload.ts) use the same single-flight refresh and the same 401 rule as apiFetch.
+export { refreshOnce as refreshSession };
 
 function canRetry(init: FetchInit): boolean {
   return !(

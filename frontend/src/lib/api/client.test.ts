@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiFetch } from './client';
+import { apiFetch, refreshSession } from './client';
 import { ApiError } from './errors';
 
 const err = (status: number, code: string) =>
@@ -197,6 +197,21 @@ describe('apiFetch', () => {
     ]);
     expect(refreshCount()).toBe(1);
     expect([...seen.values()]).toEqual([2, 2, 2]);
+  });
+
+  it('refreshSession shares the in-flight refresh with apiFetch', async () => {
+    let calls = 0;
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input) === '/api/auth/refresh') {
+        await new Promise((r) => setTimeout(r, 20));
+        return new Response(null, { status: 200 });
+      }
+      calls += 1;
+      return calls === 1 ? err(401, 'TOKEN_EXPIRED') : Response.json({ ok: 1 });
+    });
+    const [result] = await Promise.all([apiFetch('/x'), refreshSession()]);
+    expect(result).toEqual({ ok: 1 });
+    expect(refreshCount()).toBe(1);
   });
 
   it.each(['TOKEN_EXPIRED', 'NOT_AUTHENTICATED'])(

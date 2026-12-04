@@ -12,8 +12,10 @@ RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 FROM node:26-bookworm-slim AS runtime
 
+ARG RELEASE_SHA=local
 WORKDIR /app
 ENV NODE_ENV=production \
+    APP_RELEASE_SHA=${RELEASE_SHA} \
     PORT=8080 \
     UPLOAD_DIR=/home/uploads \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright

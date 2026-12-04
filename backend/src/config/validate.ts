@@ -1,6 +1,31 @@
 import { smtpConfig } from './smtp-config.js';
+import type { ConfigService } from '@nestjs/config';
+import type { ScheduleModuleOptions } from '@nestjs/schedule';
+
+export function schedulingOptions(
+  config: ConfigService,
+): ScheduleModuleOptions {
+  const enabled = config.get<string>('STAGING_MODE') !== 'true';
+  return { cronJobs: enabled, intervals: enabled, timeouts: enabled };
+}
 
 export function validate(config: Record<string, unknown>) {
+  if (
+    config.STAGING_MODE !== undefined &&
+    config.STAGING_MODE !== 'true' &&
+    config.STAGING_MODE !== 'false'
+  ) {
+    throw new Error('STAGING_MODE must be "true" or "false" when it is set.');
+  }
+  if (config.STAGING_MODE === 'true') {
+    config = {
+      ...config,
+      FX_AUTO_REFRESH: 'false',
+      SMTP_ENABLED: 'false',
+      STRIPE_SECRET_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
+    };
+  }
   if (!config.MONGODB_URI) {
     throw new Error(
       'MONGODB_URI is not set. Add it to backend/.env (see .env.example).',

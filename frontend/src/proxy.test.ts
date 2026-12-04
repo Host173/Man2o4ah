@@ -51,22 +51,38 @@ afterEach(() => {
 });
 
 describe('matcher', () => {
-  it.each([
-    '/api/x',
-    '/uploads/a.jpg',
-    '/_next/static/x.js',
-    '/_next/image',
-    '/favicon.ico',
-  ])('skips %s', (url) => {
-    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
-  });
+  it.each(['/_next/static/x.js', '/_next/image', '/favicon.ico'])(
+    'skips %s',
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+    },
+  );
 
-  it.each(['/bookings', '/', '/blog/abc'])('runs on %s', (url) => {
-    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
-  });
+  it.each(['/bookings', '/', '/blog/abc', '/api/x', '/uploads/a.jpg'])(
+    'runs on %s',
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+    },
+  );
 });
 
 describe('proxy', () => {
+  it.each(['/api/health?probe=1', '/uploads/tickets/example.pdf'])(
+    'rewrites %s using the runtime backend without refreshing or redirecting',
+    async (path) => {
+      for (const backend of [
+        'https://staging.example',
+        'https://live.example',
+      ]) {
+        vi.stubEnv('BACKEND_URL', backend);
+        const res = await proxy(req(path, 'refresh_token=stale'));
+        expect(res.headers.get('x-middleware-rewrite')).toBe(backend + path);
+        expect(res.headers.get('location')).toBeNull();
+        expect(fetchMock).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it('lets a guest open a public page and forwards x-current-path', async () => {
     const res = await proxy(req('/flights?from=CAI'));
     expect(isNext(res)).toBe(true);

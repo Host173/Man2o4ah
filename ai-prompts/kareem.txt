@@ -5267,3 +5267,14 @@ The review detected a bug solve
 How the output was used:
 Fixed the review finding in frontend/src/components/images/image-uploader.tsx (Retry now rechecks the image limit, and a finished upload keeps its slot until the parent shows it), added three regression tests, noted the rule in DESIGN.md; checks pass; committed and pushed to the PR branch.
 ================================================
+================================================
+Date: 2026-12-04
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-65
+Prompt:
+there are new bugs in the latest review, fix them , and if they are not a real bugs then just write a message saying they are not a real bugs
+
+How the output was used:
+Read the latest PR review: two real bugs fixed with the failing tests committed first (upload acknowledgement race in image-uploader.tsx, missing stall timeout in lib/api/upload.ts); the third finding (test commit order) is a process point, not code, so no code change and the deviation is recorded in the answer. Checks pass; committed and pushed to the PR branch.
+================================================

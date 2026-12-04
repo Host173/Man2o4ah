@@ -1,0 +1,56 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-ink-soft);
+}
+
+.room,
+.cell {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+/* Long room names wrap, so the nights stay in view on small screens. */
+.room {
+  min-width: calc(var(--space-16) * 2);
+  max-width: calc(var(--space-16) * 3);
+  /* DataTable cells never wrap by default; room names may. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cell {
+  white-space: nowrap;
+}
+
+/* `type-caption` is a global class, so CSS Modules must not rename it. */
+.room :global(.type-caption),
+.cell :global(.type-caption) {
+  color: var(--color-ink-mute);
+}

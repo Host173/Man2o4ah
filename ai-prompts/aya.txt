@@ -2016,3 +2016,39 @@ how much is left??
 How the output was used:
 Answer only, no files changed (status update)
 ================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: BE-02
+
+Prompt:
+lets start the next issue
+
+How the output was used:
+Answer only, no files changed (created branch feature/BE-02-pending-bookings-group from develop; found an undecided rule for hotel groups and drafted a question for Kareem)
+================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: BE-02
+
+Prompt:
+go with option a
+
+How the output was used:
+TDD: failing tests committed first (test(bookings): add pending group tests for flights and hotels (BE-02)); then group=pending for flights (booking-groups.ts) and hotels (new hotel-bookings/booking-groups.ts, unpaid holds moved out of upcoming, expired out of past), holdExpiresAt on list items, Swagger texts, regenerated docs/api/openapi.json and frontend/src/lib/api/schema.d.ts; committed feat(bookings): add pending group to my bookings lists (BE-02)
+================================================
+================================================
+Date: 2026-12-04
+Student: Aya
+Tool: Claude Code
+Related Requirement: BE-02
+
+Prompt:
+open the pr when verify is done and ignore the usage prompt
+
+How the output was used:
+Updated test/e2e/hotel-booking.e2e-spec.ts to the approved rule; recorded the decision in docs/DECISIONS.md; npm run verify passed in backend and frontend; committed and opened the BE-02 PR to develop
+================================================

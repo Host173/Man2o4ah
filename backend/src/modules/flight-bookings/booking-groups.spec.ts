@@ -3,8 +3,21 @@ import { BOOKING_GROUPS, groupQuery } from './booking-groups.js';
 const NOW = new Date('2027-03-10T08:00:00Z');
 
 describe('groupQuery (FLT-25)', () => {
-  it('lists the three groups the page shows', () => {
-    expect(BOOKING_GROUPS).toEqual(['upcoming', 'past', 'cancelled']);
+  it('lists the four groups the page shows, in tab order', () => {
+    expect(BOOKING_GROUPS).toEqual([
+      'upcoming',
+      'pending',
+      'past',
+      'cancelled',
+    ]);
+  });
+
+  it('pending (BE-02): unpaid holds still running, soonest ending first', () => {
+    // `$gt`: a hold ending exactly now is over, like the expiry job's `$lte` (FLT-22).
+    expect(groupQuery('pending', NOW)).toEqual({
+      filter: { status: 'pending_payment', holdExpiresAt: { $gt: NOW } },
+      sort: { holdExpiresAt: 1, _id: 1 },
+    });
   });
 
   it('upcoming: confirmed and not departed yet, soonest first', () => {

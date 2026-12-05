@@ -125,9 +125,10 @@ export class FlightBookingsController {
   /** The logged-in user's own bookings, one group per request (FLT-25). */
   @Get()
   @ApiOperation({
-    summary: 'FLT-25 List my flight bookings: upcoming, past or cancelled',
+    summary:
+      'FLT-25 List my flight bookings: upcoming, pending, past or cancelled',
     description:
-      'upcoming: confirmed, first flight not departed yet (soonest first). past: completed, or confirmed whose first flight has departed (most recent first). cancelled: cancelled (most recent first). Pending and expired bookings are in no group.',
+      'upcoming: confirmed, first flight not departed yet (soonest first). pending (BE-02): unpaid holds not ended yet, with holdExpiresAt (soonest ending first). past: completed, or confirmed whose first flight has departed (most recent first). cancelled: cancelled (most recent first). Expired bookings are in no group.',
   })
   @ApiOkResponse({ type: PaginatedMyFlightBookingsResponseDto })
   @ApiBadRequestResponse({

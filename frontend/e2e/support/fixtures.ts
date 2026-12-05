@@ -5,6 +5,7 @@ import { checkPage } from './checks';
 import { collectConsoleErrors, type ExpectedNetworkError } from './console';
 import { TestApi } from './api';
 import { installStripeStub } from './stripe-stub';
+import { ExpectedError } from './expected-error';
 
 type Options = {
   role: Role | 'guest';
@@ -15,7 +16,11 @@ type Options = {
    */
   expectedNetworkErrors: readonly ExpectedNetworkError[];
 };
-type Fixtures = { api: TestApi; pageChecks: void };
+type Fixtures = {
+  api: TestApi;
+  pageChecks: void;
+  expectedError: ExpectedError;
+};
 
 export const test = base.extend<Fixtures & Options>({
   role: ['guest', { option: true }],
@@ -28,9 +33,21 @@ export const test = base.extend<Fixtures & Options>({
   api: async ({ request }, provide) => {
     await provide(new TestApi(request));
   },
+  expectedError: async ({}, provide) => {
+    const expected = new ExpectedError();
+    await provide(expected);
+    expect(
+      expected.pending,
+      'The intentionally triggered error must be observed',
+    ).toBe(0);
+  },
   pageChecks: [
-    async ({ page, expectedNetworkErrors }, provide) => {
-      const errors = collectConsoleErrors(page, expectedNetworkErrors);
+    async ({ page, expectedError, expectedNetworkErrors }, provide) => {
+      const errors = collectConsoleErrors(
+        page,
+        expectedNetworkErrors,
+        expectedError,
+      );
       await installStripeStub(page);
       await provide();
       expect(

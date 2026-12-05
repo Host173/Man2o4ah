@@ -5127,3 +5127,338 @@ Prompt:
 How the output was used:
 Imported both bundles into separate worktrees, verified them (FE-52: npm run verify exit 0, Tests 107 passed; FE-81: verify exit 0, vitest 148 passed), pushed both branches and opened PRs #335 (FE-52) and #336 (FE-81) into develop.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-65
+Prompt:
+Kareem's ticket FE-65. Your full instructions are the execution file below (FE65_EXECUTION.md, attached by Kareem). Kareem's notes for this session:
+- Work on the branch named in §B, created from the latest origin/develop. This overrides any default `claude/...` branch the environment suggests.
+- Do NOT push, open a PR or merge. When `npm run verify` is green, give the report described in §A and stop. Kareem will review it and then tell you to push/open the PR or what to change.
+- Follow the project rules in README.md "Team rules" and AGENTS.example.md (prompt log in `ai-prompts/kareem.txt`: log this message as the prompt, add `[Attached: FE65_EXECUTION.md]` and paste the file content below unchanged).
+
+[Attached: FE65_EXECUTION.md]
+# FE-65 — Images: uploader and gallery
+
+Execution file for a coding agent. Read all of it before starting: section A is shared by Kareem's frontend tickets, sections B onward are this ticket.
+
+## A. Rules for this run (read first)
+
+**Project.** Man2o4ah, the travel platform. Frontend: `frontend/` (Next.js **16.4** App Router, React 19, TypeScript, CSS Modules, lucide-react). Backend: `backend/` (NestJS) — read it, never change it. Next.js 16 differs from your memory (`proxy.ts`, async `params`/`searchParams`/`cookies()`/`headers()`, `PageProps<'/route'>` and `LayoutProps<'/route'>` global types): read the bundled docs in `frontend/node_modules/next/dist/docs/01-app/` for any API you use.
+
+**Read before coding (only these):** `DESIGN.md` §3–§15 and Appendix A (the look: tokens only, allowed color pairs, states, 44px targets, one orange action per section); `docs/ai/skills/travel-platform/references/frontend.md` §2–§9 and §12; the existing code you build on: `frontend/src/components/ui/*` (FE-52 primitives — reuse them, never restyle them), `frontend/src/lib/{routes,auth,env}.ts`, `frontend/src/lib/api/*` (FE-81: `serverFetch`, `publicFetch`, `apiFetch`, `ApiError`, `withQuery`, generated types in `types.ts`/`schema.d.ts`), `frontend/e2e/support/*` (FE-82: `test`/`expect` fixtures with `role`, `api`, automatic page checks).
+
+**Precondition.** FE-52 (shared UI components) must be merged into `origin/develop` (`git log origin/develop --oneline | grep -q 'FE-52'`). If it isn't, stop and report — the team rule forbids branching from another ticket's branch. The same applies to any ticket listed under "Needs merged" in §B.
+
+**Git.** Branch from the latest `origin/develop`: the branch name given in §B. Commits: Conventional Commits ending with the ticket key, e.g. `feat(ui): add currency picker (FE-64)`; commit each verified unit. Keep the branch current by **merging** `origin/develop` (never rebase, never force-push). **Do not push, open a PR, or touch `develop`/`main` unless Kareem tells you to in this session.** If he asks for a PR: target `develop`, title exactly `<KEY>: <title>` from §B, fill `.github/pull_request_template.md`. Never commit `.env*` files except `.env.example`.
+
+**Prompt log.** Append this session's prompts to `ai-prompts/kareem.txt` in the course format already used in that file (append only; never edit earlier lines; secrets → `<removed>`).
+
+**Scope.** Change only the files this file lists (plus tests and docs it names). If you need to touch another file, do the smallest change and list it in the report. Don't build things other tickets own (listed under "Not in this ticket").
+
+**This file can be wrong.** Follow it, but if something in it contradicts the code, the API (`docs/api/openapi.json`), `DESIGN.md` or the bundled Next docs, or a gate can't pass as written, choose the correct behavior, fix it, and list each deviation in the report ("Exec file said X; did Y because Z"). Never weaken, skip or delete a test to get green.
+
+**Working method (time and tokens).**
+- Start slow commands in the **background** as soon as they can start, keep working, and only wait when you need their result: `npm ci` in `frontend/` and `backend/` at the start; `npx playwright install chromium` if browsers are missing; later the full `npm run verify`. Never sit idle waiting on a command while there is work you can do.
+- While coding, run only the narrow checks for what you changed (`npx vitest run <files>`, `npx tsc --noEmit -p .`, `npx eslint <files>`, `npx playwright test e2e/pages/<file>.spec.ts`). Run the full local CI once at the end.
+- Use at most one helper agent, only for a clearly separable job, with a short prompt (the task, the files, the check that must pass). Don't paste this file into it. Don't re-read files already in your context.
+
+**Local CI (must be green before you report).** In `frontend/`: `npm run verify` (format, lint, typecheck, unit tests, e2e build, ISR check, Playwright). Playwright starts the backend browser server itself (`npm --prefix ../backend run test:browser-server`), so `backend/` needs `npm ci` too. Also check locally what the PR checks would check: branch name matches `^(feature|fix|chore|docs|test|refactor)/<KEY>-…`, every commit subject is Conventional and ends with `(<KEY>)`, and `ai-prompts/kareem.txt` has a new entry with no earlier line changed (`git diff origin/develop -- ai-prompts/` shows only added lines).
+
+**Report (short).** Commits (hash + subject) · each gate with its result line · deviations from this file (one line each) · decisions this file left open (one line each) · anything another ticket must know · manual checks still owed. Then stop.
+
+## B. Ticket
+
+- **Key / title:** `FE-65: Images: uploader and gallery` · issue #299 · requirement GEN-08
+- **Branch:** `feature/FE-65-image-uploader-gallery`
+- **Needs merged:** FE-52. **Run in round 1** (parallel with FE-64 and FE-62a).
+- **Model:** Sonnet, high effort.
+
+**Why.** Six pages add or show images (hotel photos, airline logo, activity images, post images, galleries). One uploader and one gallery keep the rules (GEN-08: JPG or PNG, ≤ 5 MB each, ≤ 5 per post/activity/hotel, 1 airline logo) and the feel identical, and stop a user from waiting for an upload the server will reject anyway. The server still validates everything; the browser checks are for feedback.
+
+**Backend facts (verified).** Uploads are `multipart/form-data` with one field **`file`**, one image per request: `POST /api/posts/{id}/images`, `POST /api/activities/{id}/images`, `POST /api/hotels/{id}/photos` (each returns the parent object with its images array), `POST /api/airlines/{id}/logo` (replaces the logo). Removal: `DELETE /api/posts/{id}/images/{imageId}`, `/api/activities/{id}/images/{imageId}`, `/api/hotels/{id}/photos/{photoId}`. Limits live in `backend/src/modules/storage/image-rules.ts` (`MAX_IMAGE_BYTES = 5 * 1024 * 1024`, `ALLOWED_IMAGE_TYPES` jpeg/png, `MAX_IMAGES_PER_ITEM = 5`); the server also checks the file's magic bytes. Image URLs look like `/uploads/<key>.jpg` and are served same-origin through the rewrite (api-contract §6: plain `<img>` is fine).
+
+## C. Build
+
+| File | What |
+|---|---|
+| `frontend/src/lib/images.ts` | Rules + `validateImageFile` |
+| `frontend/src/lib/api/upload.ts` | `uploadFile` with progress (XHR) |
+| `frontend/src/lib/api/client.ts` | **Small change:** export the existing single-flight `refreshOnce()` as `refreshSession` and the existing `needsRefresh(res)` check, so uploads use exactly the same rule — behavior unchanged |
+| `frontend/src/components/images/image-uploader.tsx` (+ css) | `ImageUploader` |
+| `frontend/src/components/images/image-gallery.tsx` (+ css) | `ImageGallery` with a lightbox |
+| `frontend/src/app/dev/components/images/page.tsx` + `images-demo.tsx` | Dev preview wired to a real post (for Playwright) |
+| `frontend/package.json` / lock | `npm i react-dropzone` (only new dependency) |
+| Tests, docs | §D, §E |
+
+### C.1 `images.ts`
+`IMAGE_RULES = { types: ['image/jpeg', 'image/png'], extensions: ['.jpg', '.jpeg', '.png'], maxBytes: 5 * 1024 * 1024, maxPerItem: 5, maxLogo: 1 } as const`. `validateImageFile(file: File): string | null` → `"{name} isn't a JPG or PNG image."` (type **and** extension must match the rules), `"{name} is {x.x} MB; images can be at most 5 MB."`, `"{name} is empty."`, else `null`. `formatBytes(n)`.
+
+### C.2 `upload.ts` (browser only)
+`uploadFile<T>(path: string, file: File, opts?: { field?: string = 'file'; onProgress?: (fraction: number) => void; signal?: AbortSignal }): Promise<T>`:
+- `XMLHttpRequest` `POST /api{path}` (same origin; never the backend URL), `FormData` with the field; don't set content-type.
+- `upload.onprogress` → `onProgress(loaded / total)` (only when `lengthComputable`); `onProgress(1)` on completion.
+- 2xx → parsed JSON (204 → `undefined`). Non-2xx → build `new Response(xhr.responseText, { status })` and reuse `ApiError.from` so the error shape is identical to `apiFetch`.
+- A 401 that `apiFetch` would refresh (use the exported `needsRefresh` on the built `Response`; today: `TOKEN_EXPIRED` or `NOT_AUTHENTICATED`) → `await refreshSession()` (it throws an `ApiError` when the refresh fails — rethrow it), then retry **once** (new XHR, same file). Same contract as `apiFetch`; read `client.ts` first and match it.
+- Network error → `ApiError.network(...)`; abort through `signal` → reject with a `DOMException` named `AbortError`, and abort the XHR.
+
+### C.3 `ImageUploader` (`'use client'`, react-dropzone)
+Props: `{ label: string; images: { id: string; url: string; alt: string }[]; max?: number = 5; upload: (file: File, onProgress: (f: number) => void) => Promise<void>; remove?: (id: string) => Promise<void>; disabled?: boolean; hint?: string }`. The parent owns the list: after a successful `upload`/`remove` it refreshes `images` (e.g. `router.refresh()`).
+- **Drop zone** (react-dropzone `getRootProps`/`getInputProps`, `accept` from the rules, `noClick: false`, `multiple: max > 1`): a `<div role="button" tabIndex={0}>` with the label as its accessible name; Enter/Space opens the file dialog. Text: "Drag images here or **choose files**" and the hint "JPG or PNG, up to 5 MB · {remaining} of {max} left" (`max === 1`: "Drag a logo here or choose a file" / "Replace logo" when one exists). Drag-active state changes the background.
+- **Validation before upload:** each file through `validateImageFile`; if more files than `remaining` are chosen, the first `remaining` valid ones are accepted and the rest get "You can add {remaining} more image(s)." All messages appear in one inline list with `role="alert"` under the zone (not toasts: the user must act on them, DESIGN §11). `max === 1` replaces: one valid file is accepted even when a logo exists.
+- **Pending tiles:** each accepted file shows a 96×80 tile with a local preview (`URL.createObjectURL`, revoked when the tile goes away), the name, and a progress bar (`role="progressbar"`, `aria-valuenow` 0–100, `aria-label="Uploading {name}"`). Files upload **one at a time** in order. Success → the tile disappears (the parent's `images` now contains it) and an `aria-live="polite"` message "Uploaded {name}". Failure → the tile shows the `ApiError` message (or field error for `file`) with **Retry** and **Remove** buttons.
+- **Existing images:** a grid of 96×80 thumbnails (`alt` from the image), each with an `IconButton` (lucide `X`, label "Remove image {n}") when `remove` is given → `ConfirmDialog` (destructive, "Remove this image?") → `remove(id)` → toast "Image removed"; failure → error toast.
+- **Limit reached** (`images.length >= max`, `max > 1`): the zone is disabled (`aria-disabled`, not focusable as a button) with "You've added the maximum of {max} images." `disabled` prop disables everything.
+- No image upload while another is in progress for the same uploader; leaving the page doesn't need a warning.
+
+### C.4 `ImageGallery` (`'use client'`)
+Props `{ images: { id: string; url: string; alt: string }[]; label: string }`. Grid of thumbnail buttons (4:3, `object-fit: cover`, 14px radius, `loading="lazy"`), accessible name "Open image {n} of {total}: {alt}". Opening shows a **lightbox**: reuse FE-52 `Dialog` if it accepts a `className` (or equivalent) to widen it to `min(960px, 100vw - 32px)`; otherwise build a minimal native `<dialog>` with the same focus/Escape/return-focus behavior and say so in the report. Inside: the image (`max-height: 70vh`, `object-fit: contain`), "Image {n} of {total}" (`.type-caption`, `aria-live="polite"`), Previous/Next `IconButton`s (lucide `ChevronLeft`/`ChevronRight`, disabled at the ends, no wrap-around), ArrowLeft/ArrowRight keys. Missing or broken image → DESIGN §8 missing-photo box (`surface-sunken`, 32px image icon, `ink-mute`). Zero images → render nothing.
+
+### C.5 Dev preview
+`src/app/dev/components/images/page.tsx` (server): `if (!isComponentPreviewEnabled()) notFound();`, `await requireUser();`. Reads `postId` from `searchParams`; without it shows "Add ?postId=<your draft post id>". With it: `serverFetch('/posts/' + id)` and renders `images-demo.tsx` (client) with the post's images mapped to `{ id, url, alt: 'Post image {n}' }` — check the real field names of `PostImageResponseDto` in `src/lib/api/schema.d.ts` — wiring `upload` to `uploadFile('/posts/{id}/images', …)` and `remove` to `apiFetch('/posts/{id}/images/{imageId}', { method: 'DELETE' })`, each followed by `router.refresh()`; and an `ImageGallery` of the same images. Plus a second uploader with `max={1}` and a local-only fake `upload` (a timer that reports progress) so the logo mode is visible.
+
+**Not in this ticket:** using the components on real pages (P05, P09, P24, P26, P28, P34 owners do), image editing/cropping, server-side resizing.
+
+## D. Tests
+Vitest (jsdom unless stated):
+- `images.test.ts` (node): accepts jpg/jpeg/png; rejects `.gif`, `image/png` named `x.gif`, `x.png` with type `image/gif`, 0 bytes, 5 MB + 1 byte; accepts exactly 5 MB. **Parity:** reads `backend/src/modules/storage/image-rules.ts` as text and asserts the byte limit, the two MIME types and `MAX_IMAGES_PER_ITEM` equal `IMAGE_RULES`.
+- `upload.test.ts`: with a fake `XMLHttpRequest` class (`vi.stubGlobal`): progress fractions reported; success JSON; 204; 400 `VALIDATION_FAILED` → `ApiError` with `details`; `TOKEN_EXPIRED` → one `refreshSession` → retry once → success; refresh fails → the refresh's `ApiError` (e.g. `SESSION_EXPIRED`), no second retry; network error → `NETWORK_ERROR`; abort → `AbortError` and `xhr.abort` called; the request uses `/api…` and field `file`.
+- `client.test.ts`: the existing tests still pass unchanged; add one test that `refreshSession` shares the in-flight refresh with `apiFetch`.
+- `image-uploader.test.tsx` (`upload` mocked, `File` objects built in the test; drive react-dropzone through its input with `userEvent.upload`): gif and 6 MB rejected with messages and **no** `upload` call; 3 files with 2 remaining → 2 uploads in order + the "add 2 more" message; progress bar values follow `onProgress`; failure → Retry calls `upload` again; Remove on a failed tile drops it; existing image remove → confirm → `remove(id)` + toast; limit reached → zone `aria-disabled`; `max=1` with an existing logo still accepts one file; the zone is focusable and has its label; axe.
+- `image-gallery.test.tsx`: open from a thumbnail; ArrowRight/ArrowLeft change "n of total"; buttons disabled at the ends; Escape closes and focus returns to the thumbnail; broken image shows the fallback; axe.
+
+Playwright `frontend/e2e/pages/image-uploader.spec.ts` (`test.use({ role: 'user' })`): `api.createPost({ title, body, status: 'draft' })` → open `/dev/components/images?postId=…`. Build files in the test: a valid 1×1 PNG from a base64 constant, and a fake `x.gif`. Upload the PNG through the zone's input (`setInputFiles`) → a thumbnail appears; the gif → error text and **no** request to `/api/posts/*/images` (watch `page.on('request')`); add PNGs until 5 → the zone says the maximum is reached; remove one → confirm → 4 remain; open the gallery, ArrowRight moves to "Image 2 of 4", Escape closes. The automatic page checks run on this page.
+
+## E. Docs (same PR)
+- `frontend.md` §8: a bullet: uploads go through `ImageUploader` + `uploadFile` (field `file`, one image per request, parent refreshes its list); show images with `ImageGallery`.
+- `DESIGN.md` §15 (governance §18): add `ImageUploader` (drop zone: `page` background, 1px dashed `line-strong`, 18px radius, min-height 120px, 32px `ImagePlus` icon `ink-mute`, `.type-body-sm`; drag-active `accent-tint` with `ink` text; disabled `surface-sunken`; tiles 96×80, 12px radius; progress 4px track `line`, fill `navy-700`) and `ImageGallery` / lightbox, matching what you built. Add lucide `ImagePlus`, `X`, `ChevronLeft`/`ChevronRight` to the §7 icon list with their meanings.
+
+## F. Gates
+- **G1** Local CI — `cd frontend && npm run verify` → exit 0.
+- **G2** Narrow — `npx vitest run src/lib/images.test.ts src/lib/api/upload.test.ts src/lib/api/client.test.ts src/components/images` → pass.
+- **G3** Validation pin — temporarily remove the extension check from `validateImageFile` → `images.test.ts` fails (`image/png` named `x.gif` case); restore.
+- **G4** Retry pin — temporarily remove the refresh-and-retry from `uploadFile` → `upload.test.ts` fails; restore.
+- **G5** Playwright — `npx playwright test e2e/pages/image-uploader.spec.ts` → passes.
+- **G6** Scope — only §C/§D/§E files and `ai-prompts/kareem.txt` changed; `client.ts` diff is the export only.
+
+How the output was used:
+Branched feature/FE-65-image-uploader-gallery from origin/develop; added the image rules, uploadFile (XHR with progress and the apiFetch refresh rule), ImageUploader, ImageGallery, the /dev/components/images preview, unit and Playwright tests and the DESIGN.md and frontend.md docs; checks pass locally; nothing pushed.
+================================================
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-65
+Prompt:
+ok go
+
+How the output was used:
+Merged the latest origin/develop (417b40f) into feature/FE-65-image-uploader-gallery, re-ran the checks (all pass), logged this prompt, pushed the branch and opened the PR into develop.
+================================================
+================================================
+Date: 2026-12-03
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-65
+Prompt:
+The review detected a bug solve
+
+How the output was used:
+Fixed the review finding in frontend/src/components/images/image-uploader.tsx (Retry now rechecks the image limit, and a finished upload keeps its slot until the parent shows it), added three regression tests, noted the rule in DESIGN.md; checks pass; committed and pushed to the PR branch.
+================================================
+================================================
+Date: 2026-12-04
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-65
+Prompt:
+there are new bugs in the latest review, fix them , and if they are not a real bugs then just write a message saying they are not a real bugs
+
+How the output was used:
+Read the latest PR review: two real bugs fixed with the failing tests committed first (upload acknowledgement race in image-uploader.tsx, missing stall timeout in lib/api/upload.ts); the third finding (test commit order) is a process point, not code, so no code change and the deviation is recorded in the answer. Checks pass; committed and pushed to the PR branch.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-62a
+
+Prompt:
+Kareem's ticket FE-62a. Your full instructions are the execution file below (FE62a_EXECUTION.md, attached by Kareem). Kareem's notes for this session:
+- Work on the branch named in §B, created from the latest origin/develop. This overrides any default `claude/...` branch the environment suggests.
+- Do NOT push, open a PR or merge. When `npm run verify` is green, give the report described in §A and stop. Kareem will review it and then tell you to push/open the PR or what to change.
+- Follow the project rules in README.md "Team rules" and AGENTS.example.md (prompt log in `ai-prompts/kareem.txt`: log this message as the prompt, add `[Attached: FE62a_EXECUTION.md]` and paste the file content below unchanged).
+[Attached: FE62a_EXECUTION.md]
+
+# FE-62a — Trip search bar: shell and flights tab
+
+Execution file for a coding agent. Read all of it before starting: section A is shared by Kareem's frontend tickets, sections B onward are this ticket.
+
+## A. Rules for this run (read first)
+
+**Project.** Man2o4ah, the travel platform. Frontend: `frontend/` (Next.js **16.4** App Router, React 19, TypeScript, CSS Modules, lucide-react). Backend: `backend/` (NestJS) — read it, never change it. Next.js 16 differs from your memory (`proxy.ts`, async `params`/`searchParams`/`cookies()`/`headers()`, `PageProps<'/route'>` and `LayoutProps<'/route'>` global types): read the bundled docs in `frontend/node_modules/next/dist/docs/01-app/` for any API you use.
+
+**Read before coding (only these):** `DESIGN.md` §3–§15 and Appendix A (the look: tokens only, allowed color pairs, states, 44px targets, one orange action per section); `docs/ai/skills/travel-platform/references/frontend.md` §2–§9 and §12; the existing code you build on: `frontend/src/components/ui/*` (FE-52 primitives — reuse them, never restyle them), `frontend/src/lib/{routes,auth,env}.ts`, `frontend/src/lib/api/*` (FE-81: `serverFetch`, `publicFetch`, `apiFetch`, `ApiError`, `withQuery`, generated types in `types.ts`/`schema.d.ts`), `frontend/e2e/support/*` (FE-82: `test`/`expect` fixtures with `role`, `api`, automatic page checks).
+
+**Precondition.** FE-52 (shared UI components) must be merged into `origin/develop` (`git log origin/develop --oneline | grep -q 'FE-52'`). If it isn't, stop and report — the team rule forbids branching from another ticket's branch. The same applies to any ticket listed under "Needs merged" in §B.
+
+**Git.** Branch from the latest `origin/develop`: the branch name given in §B. Commits: Conventional Commits ending with the ticket key, e.g. `feat(ui): add currency picker (FE-64)`; commit each verified unit. Keep the branch current by **merging** `origin/develop` (never rebase, never force-push). **Do not push, open a PR, or touch `develop`/`main` unless Kareem tells you to in this session.** If he asks for a PR: target `develop`, title exactly `<KEY>: <title>` from §B, fill `.github/pull_request_template.md`. Never commit `.env*` files except `.env.example`.
+
+**Prompt log.** Append this session's prompts to `ai-prompts/kareem.txt` in the course format already used in that file (append only; never edit earlier lines; secrets → `<removed>`).
+
+**Scope.** Change only the files this file lists (plus tests and docs it names). If you need to touch another file, do the smallest change and list it in the report. Don't build things other tickets own (listed under "Not in this ticket").
+
+**This file can be wrong.** Follow it, but if something in it contradicts the code, the API (`docs/api/openapi.json`), `DESIGN.md` or the bundled Next docs, or a gate can't pass as written, choose the correct behavior, fix it, and list each deviation in the report ("Exec file said X; did Y because Z"). Never weaken, skip or delete a test to get green.
+
+**Working method (time and tokens).**
+- Start slow commands in the **background** as soon as they can start, keep working, and only wait when you need their result: `npm ci` in `frontend/` and `backend/` at the start; `npx playwright install chromium` if browsers are missing; later the full `npm run verify`. Never sit idle waiting on a command while there is work you can do.
+- While coding, run only the narrow checks for what you changed (`npx vitest run <files>`, `npx tsc --noEmit -p .`, `npx eslint <files>`, `npx playwright test e2e/pages/<file>.spec.ts`). Run the full local CI once at the end.
+- Use at most one helper agent, only for a clearly separable job, with a short prompt (the task, the files, the check that must pass). Don't paste this file into it. Don't re-read files already in your context.
+
+**Local CI (must be green before you report).** In `frontend/`: `npm run verify` (format, lint, typecheck, unit tests, e2e build, ISR check, Playwright). Playwright starts the backend browser server itself (`npm --prefix ../backend run test:browser-server`), so `backend/` needs `npm ci` too. Also check locally what the PR checks would check: branch name matches `^(feature|fix|chore|docs|test|refactor)/<KEY>-…`, every commit subject is Conventional and ends with `(<KEY>)`, and `ai-prompts/kareem.txt` has a new entry with no earlier line changed (`git diff origin/develop -- ai-prompts/` shows only added lines).
+
+**Report (short).** Commits (hash + subject) · each gate with its result line · deviations from this file (one line each) · decisions this file left open (one line each) · anything another ticket must know · manual checks still owed. Then stop.
+
+## B. Ticket
+
+- **Key / title:** `FE-62a: Trip search bar: shell and flights tab` · issue #295 · requirements FLT-11, FLT-12, FLT-02, GEN-14
+- **Branch:** `feature/FE-62a-search-bar-flights`
+- **Needs merged:** FE-52. **Run in round 1** (parallel with FE-64 and FE-65). FE-62b (hotels tab) builds on this.
+- **Model:** Opus, high effort (two accessible composite widgets: a combobox and a date grid).
+
+**Why.** The search bar is the first thing every traveller uses and it appears on Home and every results page. It must only ever produce a valid search (FLT-11/FLT-12 rules), keep every criterion in the URL so back/refresh/share work (GEN-14, frontend.md §4), and be fully usable by keyboard and screen reader.
+
+**URL contract (fixed — FE-02 reads exactly this):** `/flights?from=CAI&to=DXB&depart=YYYY-MM-DD[&return=YYYY-MM-DD]&adults=N&children=N&infants=N[&cabin=economy|premium_economy|business|first]`. `adults`, `children`, `infants` are always present; `return` only for round trips; `cabin` only when chosen. Airport values are IATA codes from the airport list.
+
+**Rules (FLT-11, FLT-12, decided UI limits):** from and to are required, from the airport list only, and different; `depart` ≥ today (the user's local today); `return` ≥ `depart`; adults ≥ 1; infants ≤ adults; adults + children ≤ 9 (UI limit — report it as a decision); children 2–11, infants under 2 (labels only; ages are checked on the booking page).
+
+**Backend facts (verified).** `GET /api/airports?q=&limit=&cityId=` returns `{ items: [{ _id: 'CAI', name: 'Cairo International Airport', cityId: 'cairo', countryCode: 'EG', timeZone }], page, limit, total, totalPages }`; `q` matches the code or the name. `GET /api/cities?q=` returns `{ _id: 'cairo', name: 'Cairo', countryCode }`. Max `limit` is 50. Seeded test airports include CAI, DXB and LHR.
+
+## C. Build (all in `frontend/src/components/search/`, kebab-case files)
+
+| File | What |
+|---|---|
+| `flight-search.ts` | Types, URL build/parse, validation (pure) |
+| `travelers.ts` | Traveller rules and labels (pure) |
+| `date-utils.ts` | `YYYY-MM-DD` date math (pure, no time zones) |
+| `date-range-picker.tsx` (+ css) | `DateRangePicker` (range and single) |
+| `travelers-picker.tsx` (+ css) | `TravelersPicker` |
+| `airport-combobox.tsx` (+ css) | `AirportCombobox` |
+| `flight-search-form.tsx` (+ css) | `FlightSearchForm` |
+| `trip-search.tsx` (+ css) | `TripSearch` shell (tabs, hero and compact variants) |
+| `recent-searches.ts` | Recent searches in `localStorage` |
+| `frontend/src/app/dev/components/trip-search/page.tsx` | Dev preview for Playwright |
+
+### C.1 Pure modules
+- `flight-search.ts`: `type FlightSearch = { from: string; to: string; depart: string; return?: string; adults: number; children: number; infants: number; cabin?: CabinClass }` with `CabinClass` taken from the generated API types. `buildFlightSearchUrl(s)` (exact contract above, params in that order); `parseFlightSearch(params: URLSearchParams | Record<string, string | string[] | undefined>): Partial<FlightSearch>` (drops invalid values; numbers default adults 1 / children 0 / infants 0); `validateFlightSearch(s, today: string): Partial<Record<'from' | 'to' | 'depart' | 'return' | 'travelers', string>>` with plain messages ("Choose a departure airport", "Departure and arrival must be different airports", "Choose a date from today on", "Return can't be before departure", "At least one adult is needed", "Each infant needs an adult", "At most 9 travellers (adults and children)").
+- `travelers.ts`: `canIncrement/canDecrement(kind, counts)` implementing the rules; `travelersLabel(counts)` → `2 adults, 1 child, 1 infant` (singular/plural; zeros omitted except adults).
+- `date-utils.ts`: parse/format `YYYY-MM-DD`, add days/months, compare, start of month, weekday (Monday-first weeks), `todayLocal()` (the user's local date from `new Date()` getters). All arithmetic on UTC `Date`s built from the string so no time-zone shift ever moves a date.
+- `recent-searches.ts`: key `voyara.recentFlightSearches`, max 5, newest first, de-duplicated by URL, every access in `try/catch` (returns `[]` / no-op when storage is unavailable).
+
+### C.2 `AirportCombobox` (`'use client'`) — WAI-ARIA combobox with listbox popup
+Props `{ id, label, value: string | null, onChange(code | null), error?, placeholder? }`. The input has `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-autocomplete="list"`, `aria-activedescendant`; options are `role="option"` with `aria-selected`.
+- Search from 2 characters, debounced 250 ms, with an `AbortController` per query so a slow, older response never overwrites a newer one. Requests: `apiFetch(withQuery('/airports', { q, limit: 8 }))` and `apiFetch(withQuery('/cities', { q, limit: 3 }))` in parallel; for each matched city, `apiFetch(withQuery('/airports', { cityId, limit: 8 }))` (at most 3 extra requests); merge, de-duplicate by code, airports matched directly first, max 8 options.
+- Option: `CAI · Cairo International Airport` (code in 600, the typed part wrapped in `<mark>` styled `accent-tint` with `ink`, DESIGN §3.1) and a second line `.type-caption` `ink-mute`: city name when known from the city results, then the country name from `new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode)`.
+- Keyboard: ArrowDown/ArrowUp move (wrap), Enter selects, Escape closes (second Escape clears), Tab selects nothing and closes. Mouse/touch select. Selected value shows `Cairo International Airport (CAI)`; editing the text clears the value.
+- States inside the popup: "Searching…" (`aria-live="polite"`), "No airports match "{q}"", "Couldn't load airports" with a Retry button. On blur with text but no selection → the parent's validation error "Choose an airport from the list".
+- Popup styling: DESIGN `surface` popover (20px radius, `--shadow-raised`, 1px `line`); option rows 44px min, hover/active `surface-sunken`.
+
+### C.3 `DateRangePicker` (`'use client'`) — DESIGN §15.1 `DateRangePicker`
+Props `{ mode: 'range' | 'single'; start?: string; end?: string; min: string; onChange({ start, end? }); labels: { start: string; end?: string }; error? }`.
+- Trigger: a button showing `Tue 12 Jan → Tue 19 Jan`, `Tue 12 Jan` (single), or "Any date"; lucide `Calendar` icon; it is the labelled control (`aria-haspopup="dialog"`, `aria-expanded`).
+- Popup: a non-modal dialog (`role="dialog"`, `aria-label`) with two month grids from 1000px, one below; previous/next month `IconButton`s. Each grid is a `table role="grid"` with weekday headers; day cells are buttons (44×44) with full accessible names ("Tuesday 12 January 2027"), `aria-selected` on the chosen days, `aria-disabled` before `min`. Endpoints `navy-800` with `on-dark`; days between `accent-tint` with `ink`; today outlined.
+- Keyboard (date grid pattern): arrows ±1 day/±1 week, Home/End start/end of week, PageUp/PageDown ±1 month (Shift ±1 year), Enter/Space selects, Escape closes; roving `tabIndex` (one day in the tab order); focus starts on the selected start or `min`. Clicking outside closes; focus returns to the trigger.
+- Range selection: first pick = start; second pick ≥ start = end and close; second pick < start restarts the range there. Single mode closes after one pick. A footer shows the current selection and a "Clear" text button.
+
+### C.4 `TravelersPicker` (`'use client'`) — DESIGN §15.1 `TravelersPicker`
+Trigger button with lucide `Users` and `travelersLabel`. Popup (280px, DESIGN popover) with three rows — Adults "12+", Children "2–11", Infants "Under 2" — each with the label, the count (`.num`, `aria-live="polite"` on the row), and `−`/`+` `IconButton`s (44px, 1px `line` border) labelled "Remove an adult" / "Add an adult" etc., disabled by the rules (C.1). "Done" closes; Escape closes; focus returns.
+
+### C.5 `FlightSearchForm` (`'use client'`)
+Fields in order: From (`AirportCombobox`), swap `IconButton` (lucide `ArrowLeftRight`, "Swap departure and arrival"), To, trip type `SelectField` (Round trip / One way; one way switches the picker to single and drops `return`), dates (`DateRangePicker`, `min = todayLocal()`), travellers (`TravelersPicker`), cabin `SelectField` (Any cabin / Economy / Premium economy / Business / First), and submit. Props `{ initial?: Partial<FlightSearch>; variant: 'hero' | 'compact' }`. On submit: validate; errors show under their fields (`role="alert"`) and focus moves to the first invalid field; valid → save to recent searches → `router.push(buildFlightSearchUrl(s))`. Hero submit = DESIGN `GoButton` look (52px round `accent`, white `ArrowRight`, accessible name "Search flights"); compact submit = `Button` primary "Search".
+
+### C.6 `TripSearch` (`'use client'`)
+`{ variant: 'hero' | 'compact'; initialFlights?: Partial<FlightSearch>; hotelsTab?: ReactNode; initialTab?: 'flights' | 'hotels' }`. With `hotelsTab` it renders FE-52 `Tabs` ("Flights" / "Hotels") and the matching panel (`tabPanelProps`); without it, only the flights form and no tablist. FE-62b will pass `hotelsTab`.
+- **Hero** (Home): DESIGN's `SearchPill` adapted to five fields: on ≥1000px a single raised `surface` row (radius `--radius-full` when it fits, else `--radius-box`), fields separated by 1px `line` rules, GoButton at the end; 640–999px two rows; below 640px a stacked card (`--radius-box`, fields full width, button full width `lg`). Below the form, up to 3 recent searches as `TextLink`s ("CAI → DXB · 12 Jan"), rendered only after mount (avoid hydration mismatch).
+- **Compact** (results pages): a summary row (`CAI → DXB · Tue 12 Jan – Tue 19 Jan · 3 travellers · Any cabin`) with an "Edit search" secondary `Button` that expands the full form below it (disclosure: `aria-expanded`, `aria-controls`); prefilled from `initialFlights`.
+
+### C.7 Dev preview
+`src/app/dev/components/trip-search/page.tsx`: `if (!isComponentPreviewEnabled()) notFound(); await requireUser();` then a hero `TripSearch` and a compact one prefilled from this page's own `searchParams` via `parseFlightSearch`. Title "Trip search preview".
+
+**Not in this ticket:** the hotels tab (FE-62b), placing the bar on Home (FE-01) and results pages (FE-02), flight results.
+
+## D. Tests
+Vitest:
+- `flight-search.test.ts` (node): build → parse round trip; one-way omits `return`; parse ignores bad values (`adults=abc`, `cabin=gold`, `depart=2027-02-30`); validation table covering every message.
+- `travelers.test.ts`, `date-utils.test.ts` (node): increments at limits; labels singular/plural; month/leap-year math (`2028-02-28` + 1 = `2028-02-29`); weeks start Monday; results identical under `TZ=Pacific/Kiritimati` and `TZ=America/Los_Angeles`.
+- `airport-combobox.test.tsx` (mock `@/lib/api/client`, fake timers): one request batch per typing pause; an older response resolved after a newer one is ignored; city match adds that city's airports; keyboard select sets the value; no-match and error+Retry states; `aria-activedescendant` follows the highlight; axe.
+- `date-range-picker.test.tsx`: opens; days before `min` disabled; arrows/PageDown/Home/End move focus correctly across a month boundary; range pick, reverse pick restarts, single mode closes; Escape closes and focus returns; axe.
+- `travelers-picker.test.tsx`: + disabled at 9 (adults+children); infant + disabled when infants = adults; adult − disabled at 1 and when it would go below infants; label updates.
+- `flight-search-form.test.tsx` (mock `next/navigation`): valid round trip → `router.push` with the exact URL; one way → no `return`; invalid → messages and focus on the first; swap; recent search saved.
+
+Playwright `frontend/e2e/pages/trip-search.spec.ts` (`role: 'user'`), on `/dev/components/trip-search`: type "ca" in From → option "CAI" → select; To "dx" → "DXB"; open dates, pick a start 14 days ahead and end 21 days ahead with the keyboard; travellers 2 adults + 1 child; submit → wait for the URL `…/flights?from=CAI&to=DXB&depart=…&return=…&adults=2&children=1&infants=0` (assert the URL only — the results page is FE-02), then go back to the preview page so the automatic page checks run on it; the recent search link now shows. A one-way search with from = to shows the error and doesn't navigate. At 375px width the form stacks without overflow (the automatic checks cover overflow at all widths).
+
+## E. Docs (same PR)
+- `frontend.md` §4: the flight search URL contract above, and that search forms use `TripSearch`.
+- `DESIGN.md` §15 (governance §18): record `TripSearch` (hero five-field adaptation of `SearchPill`, compact summary + disclosure), `AirportCombobox` (popover, option rows, highlight), the trip-type select and the swap button; add lucide `ArrowLeftRight` and `Calendar`/`Users` meanings to §7 if missing.
+
+## F. Gates
+- **G1** Local CI — `cd frontend && npm run verify` → exit 0.
+- **G2** Narrow — `npx vitest run src/components/search` → pass (also under `TZ=Pacific/Kiritimati`).
+- **G3** Stale-response pin — temporarily remove the abort/ignore of older responses in `AirportCombobox` → its race test fails; restore.
+- **G4** Rule pin — temporarily drop the `infants ≤ adults` check from `validateFlightSearch` → `flight-search.test.ts` fails; restore.
+- **G5** Playwright — `npx playwright test e2e/pages/trip-search.spec.ts` → passes.
+- **G6** Scope — only §C/§D/§E files and `ai-prompts/kareem.txt`.
+
+How the output was used:
+Branch feature/FE-62a-search-bar-flights from origin/develop (24b4f3a); added frontend/src/components/search (flight-search, travelers, date-utils, recent-searches, AirportCombobox, DateRangePicker, TravelersPicker, FlightSearchForm, TripSearch with tests), the /dev/components/trip-search preview, e2e/pages/trip-search.spec.ts, the preview flag for the Playwright server in playwright.config.ts, and the DESIGN.md / frontend.md docs; commits 3e0d47c, 9f6c7e3, 875e68d, df570f4. Not pushed.
+================================================
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-62a
+
+Prompt:
+(answer to the agent's question about the blocked npm install) Allow the registry rewrite (Recommended)
+
+How the output was used:
+Installed frontend and backend dependencies from registry.npmjs.org with the lockfiles' private-feed URLs rewritten only for the install (lockfiles restored, no file changes), then ran the gates.
+================================================
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-62a
+
+Prompt:
+go ahead
+
+How the output was used:
+Confirmed the relayed request (merge latest origin/develop, re-run checks and the Playwright spec, log the prompt, push feature/FE-62a-search-bar-flights, open the PR into develop with the template filled, don't merge). Merged origin/develop (417b40f) without conflicts, re-ran local CI, updated the DESIGN.md trip-type row, pushed the branch and opened the PR.
+================================================
+================================================
+Date: 2026-12-02
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-62a
+
+Prompt:
+you faild ci
+
+How the output was used:
+Frontend CI failed on Node 26 (.nvmrc): Node's own localStorage global hides jsdom's, so flight-search-form.test.tsx crashed on window.localStorage.clear(). The test now installs an in-memory Storage per test; reproduced and fixed locally with --experimental-webstorage, all 363 unit tests pass; pushed to PR #345.
+================================================
+================================================
+Date: 2026-12-03
+Student: Kareem
+Tool: Claude Code
+Related Requirement: FE-62a
+
+Prompt:
+The review detected a bug solve it
+
+How the output was used:
+Answer only, no files changed: re-read every review on PR #345; both reported bugs (infants in the 9-passenger cap, stale compact form after URL changes) were already fixed in 62398e9 and da47aac, and the latest review at da47aac found no new issues. Asked Kareem where the new finding is.
+================================================

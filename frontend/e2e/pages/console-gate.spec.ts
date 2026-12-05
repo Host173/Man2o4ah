@@ -99,6 +99,22 @@ test.describe('console gate: expected network errors (FE-82)', () => {
     await page.goto('/');
   });
 
+  test('an uncaught page error still fails with a network exception configured', async ({
+    page,
+  }) => {
+    const { other, errors } = await watchedPage(page, [LOGIN_401]);
+    await Promise.all([
+      other.waitForEvent('pageerror'),
+      other.evaluate(() => {
+        setTimeout(() => {
+          throw new Error('Unexpected page failure');
+        }, 0);
+      }),
+    ]);
+    expect(errors).toEqual(['Unexpected page failure']);
+    await page.goto('/');
+  });
+
   test('matches origin, path and status exactly', async ({ page }) => {
     const text =
       'Failed to load resource: the server responded with a status of 401 (Unauthorized)';
@@ -133,6 +149,36 @@ test.describe('console gate: expected network errors (FE-82)', () => {
       ),
     ).toBe(false);
     await page.goto('/');
+  });
+
+  test.describe('network exceptions coexist with the FE-51 error guard', () => {
+    test.use({ role: 'user', expectedNetworkErrors: [LOGIN_401] });
+
+    test('allows the declared response and one armed render failure, then recovers', async ({
+      page,
+      expectedError,
+    }) => {
+      await page.goto('/dev/error');
+      await expect(
+        page.getByRole('heading', { name: 'Error recovery test' }),
+      ).toBeVisible();
+      expectedError.expectNext();
+      await causeConsoleError(page, async () =>
+        expect(await browserFetch(page, '/api/auth/login', UNKNOWN_USER)).toBe(
+          401,
+        ),
+      );
+      expect(expectedError.pending).toBe(1);
+      await page.getByRole('button', { name: 'Trigger test error' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Something went wrong' }),
+      ).toBeVisible();
+      expect(expectedError.pending).toBe(0);
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Error recovery test' }),
+      ).toBeVisible();
+    });
   });
 });
 

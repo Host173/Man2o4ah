@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { ExpectedError } from './expected-error';
 
 /**
  * A network failure a test expects, such as a wrong password answered with 401.
@@ -42,16 +43,22 @@ export function isExpectedNetworkError(
 
 /**
  * Collects page errors and console errors on `page`, leaving out only the network
- * failures listed in `expected` (none by default). Read the returned array at the end.
+ * failures listed in `expected` (none by default) and the explicitly armed FE-51 error.
+ * Read the returned array at the end.
  */
 export function collectConsoleErrors(
   page: Page,
   expected: readonly ExpectedNetworkError[] = [],
+  expectedError?: ExpectedError,
 ): string[] {
   const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('pageerror', (error) => {
+    if (!expectedError?.consume(error.message, page.url()))
+      errors.push(error.message);
+  });
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
+    if (expectedError?.consume(message.text(), page.url())) return;
     const entry = { text: message.text(), url: message.location().url };
     if (isExpectedNetworkError(entry, expected)) return;
     errors.push(message.text());

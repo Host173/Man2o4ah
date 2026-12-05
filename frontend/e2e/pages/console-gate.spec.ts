@@ -1,12 +1,19 @@
 import type { Page } from '@playwright/test';
 import {
   collectConsoleErrors,
+  createConsoleCollector,
+  isAnchoredPathPattern,
   isExpectedNetworkError,
   type ExpectedNetworkError,
 } from '../support/console';
 import { expect, test } from '../support/fixtures';
 
 const LOGIN_401: ExpectedNetworkError = { url: '/api/auth/login', status: 401 };
+const POSTS_24HEX_404: ExpectedNetworkError = {
+  url: /^\/blog\/[a-f0-9]{24}$/,
+  method: 'GET',
+  status: 404,
+};
 const UNKNOWN_USER = {
   email: 'nobody.console-gate@example.com',
   password: 'x',
@@ -21,33 +28,38 @@ async function causeConsoleError(page: Page, action: () => Promise<unknown>) {
 }
 
 /** A real fetch from the browser, so Chromium logs the failed response itself. */
-function browserFetch(page: Page, path: string, body?: unknown) {
+function browserFetch(
+  page: Page,
+  path: string,
+  body?: unknown,
+  methodOverride?: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+) {
   return page.evaluate(
-    async ({ path, body }) => {
+    async ({ path, body, methodOverride }) => {
       const res = await fetch(path, {
-        method: body === undefined ? 'GET' : 'POST',
+        method: methodOverride ?? (body === undefined ? 'GET' : 'POST'),
         headers: { 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       return res.status;
     },
-    { path, body },
+    { path, body, methodOverride },
   );
 }
 
-test.describe('console gate: expected network errors (FE-82)', () => {
-  // A second page the automatic pageChecks fixture does not watch, so a "still fails" case can be
-  // asserted on directly instead of failing this test.
-  async function watchedPage(
-    page: Page,
-    expected?: readonly ExpectedNetworkError[],
-  ) {
-    const other = await page.context().newPage();
-    const errors = collectConsoleErrors(other, expected);
-    await other.goto('/');
-    return { other, errors };
-  }
+// A second page the automatic pageChecks fixture does not watch, so a "still fails" case can be
+// asserted on directly instead of failing this test.
+async function watchedPage(
+  page: Page,
+  expected?: readonly ExpectedNetworkError[],
+) {
+  const other = await page.context().newPage();
+  const { errors, missingRequired } = createConsoleCollector(other, expected);
+  await other.goto('/');
+  return { other, errors, missingRequired };
+}
 
+test.describe('console gate: expected network errors (FE-82)', () => {
   test('an expected URL and status is allowed', async ({ page }) => {
     const { other, errors } = await watchedPage(page, [LOGIN_401]);
     await causeConsoleError(other, async () =>
@@ -194,5 +206,192 @@ test.describe('the pageChecks fixture honours test.use', () => {
         401,
       ),
     );
+  });
+});
+
+test.describe('console gate: anchored RegExp, method, and required matching', () => {
+  test('a RegExp entry matches only the intended path and origin', async ({
+    page,
+  }) => {
+    const { other, errors } = await watchedPage(page, [POSTS_24HEX_404]);
+    await causeConsoleError(other, async () =>
+      expect(
+        await browserFetch(other, '/blog/6736f0b2c5a1b2c3d4e5f699?preview=1'),
+      ).toBe(404),
+    );
+    expect(errors).toEqual([]);
+    await other.close();
+    await page.goto('/');
+  });
+
+  test('a RegExp entry still fails on a non-matching path with the same status', async ({
+    page,
+  }) => {
+    const { other, errors } = await watchedPage(page, [POSTS_24HEX_404]);
+    await causeConsoleError(other, async () =>
+      expect(
+        await browserFetch(other, '/blog/6736f0b2c5a1b2c3d4e5f699/extra'),
+      ).toBe(404),
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('status of 404');
+    await other.close();
+    await page.goto('/');
+  });
+
+  test('a RegExp entry fails when the status differs on the matching path', async ({
+    page,
+  }) => {
+    const loginPattern: ExpectedNetworkError = {
+      url: /^\/api\/auth\/login$/,
+      method: 'POST',
+      status: 401,
+    };
+    const { other, errors } = await watchedPage(page, [loginPattern]);
+    await causeConsoleError(other, async () =>
+      expect(await browserFetch(other, '/api/auth/login', {})).toBe(400),
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('status of 400');
+    await other.close();
+    await page.goto('/');
+  });
+
+  test('an entry with method allows the declared method and fails when a different method triggers the same URL and status', async ({
+    page,
+  }) => {
+    const postProbe404: ExpectedNetworkError = {
+      url: /^\/api\/__console-gate-probe\/[a-f0-9]{24}$/,
+      method: 'POST',
+      status: 404,
+    };
+    const { other, errors } = await watchedPage(page, [postProbe404]);
+    await other.route('**/api/__console-gate-probe/*', (route) =>
+      route.fulfill({ status: 404, body: 'Not found' }),
+    );
+
+    await causeConsoleError(other, async () =>
+      expect(
+        await browserFetch(
+          other,
+          '/api/__console-gate-probe/6736f0b2c5a1b2c3d4e5f699',
+          {},
+          'POST',
+        ),
+      ).toBe(404),
+    );
+    expect(errors).toEqual([]);
+
+    await causeConsoleError(other, async () =>
+      expect(
+        await browserFetch(
+          other,
+          '/api/__console-gate-probe/6736f0b2c5a1b2c3d4e5f699',
+          undefined,
+          'GET',
+        ),
+      ).toBe(404),
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('status of 404');
+
+    // Without a matching recorded failure, an entry requiring `method` does not match.
+    const text =
+      'Failed to load resource: the server responded with a status of 404 (Not Found)';
+    expect(
+      isExpectedNetworkError(
+        {
+          text,
+          url: 'http://localhost:3000/api/__console-gate-probe/6736f0b2c5a1b2c3d4e5f699',
+        },
+        [postProbe404],
+      ),
+    ).toBe(false);
+    expect(
+      isExpectedNetworkError(
+        {
+          text,
+          url: 'https://evil.example/blog/6736f0b2c5a1b2c3d4e5f699',
+          method: 'GET',
+        },
+        [POSTS_24HEX_404],
+      ),
+    ).toBe(false);
+
+    await other.close();
+    await page.goto('/');
+  });
+
+  test('an unanchored RegExp is rejected when collection starts', async ({
+    page,
+  }) => {
+    const other = await page.context().newPage();
+    const unanchored: RegExp[] = [
+      /\/api\/posts/,
+      /^\/api\/posts/,
+      /\/api\/posts$/,
+      /^\/api\/posts|\/api\/other$/,
+      /^\/api\/posts\$/,
+      /^\/api\/posts$/m,
+    ];
+    for (const url of unanchored) {
+      expect(isAnchoredPathPattern(url), String(url)).toBe(false);
+      expect(() => collectConsoleErrors(other, [{ url, status: 404 }])).toThrow(
+        /anchored at both ends/,
+      );
+    }
+    expect(isAnchoredPathPattern(/^\/api\/posts\/[a-f0-9]{24}$/)).toBe(true);
+    await other.close();
+    await page.goto('/');
+  });
+
+  test('a required entry reports missing until a matching failure occurs', async ({
+    page,
+  }) => {
+    const requiredRule: ExpectedNetworkError = {
+      url: /^\/api\/auth\/login$/,
+      method: 'POST',
+      status: 401,
+      required: true,
+    };
+    const { other, errors, missingRequired } = await watchedPage(page, [
+      requiredRule,
+    ]);
+    expect(missingRequired()).toEqual([requiredRule]);
+
+    await causeConsoleError(other, async () =>
+      expect(await browserFetch(other, '/api/auth/login', UNKNOWN_USER)).toBe(
+        401,
+      ),
+    );
+    expect(errors).toEqual([]);
+    expect(missingRequired()).toEqual([]);
+
+    await other.close();
+    await page.goto('/');
+  });
+
+  test.describe('required expectation with pageChecks fixture', () => {
+    test.use({
+      expectedNetworkErrors: [
+        {
+          url: /^\/api\/auth\/login$/,
+          method: 'POST',
+          status: 401,
+          required: true,
+        },
+      ],
+    });
+
+    test('passes when the required failure occurs on the checked page', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await causeConsoleError(page, async () =>
+        expect(await browserFetch(page, '/api/auth/login', UNKNOWN_USER)).toBe(
+          401,
+        ),
+      );
+    });
   });
 });

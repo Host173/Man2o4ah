@@ -249,16 +249,27 @@ describe('GET /api/hotel-bookings & /api/hotel-bookings/:id (HTL-20)', () => {
     expect(defaultRes.body).toMatchObject({
       page: 1,
       limit: 10,
-      total: 2,
+      total: 1,
       totalPages: 1,
     });
+    // BE-02: an unpaid hold is listed under pending only, not upcoming
     expect(defaultRes.body.items.map((i: { _id: string }) => i._id)).toEqual([
       upcoming._id.toHexString(),
-      pending._id.toHexString(),
     ]);
 
+    const pendingRes = await t
+      .http()
+      .get('/api/hotel-bookings?group=pending')
+      .set('Cookie', owner.cookie);
+    expect(pendingRes.status).toBe(200);
+    expect(pendingRes.body.total).toBe(1);
+
     // Unconfirmed pending_payment reservation has no fabricated reference
-    const pendingSummary = defaultRes.body.items[1];
+    const pendingSummary = pendingRes.body.items[0];
+    expect(pendingSummary._id).toBe(pending._id.toHexString());
+    expect(pendingSummary.holdExpiresAt).toBe(
+      pending.holdExpiresAt.toISOString(),
+    );
     expect(pendingSummary.status).toBe('pending_payment');
     expect(pendingSummary.reference).toBeUndefined();
     expect(Object.hasOwn(pendingSummary, 'reference')).toBe(false);
@@ -286,28 +297,23 @@ describe('GET /api/hotel-bookings & /api/hotel-bookings/:id (HTL-20)', () => {
       ],
       totalMinor: 30_000,
       currency: 'USD',
+      holdExpiresAt: upcoming.holdExpiresAt.toISOString(),
     });
 
     // Past group
+    // BE-02: expired reservations are in no group, like flights (FLT-25)
     const pastRes = await t
       .http()
-      .get('/api/hotel-bookings?group=past&page=1&limit=1')
+      .get('/api/hotel-bookings?group=past')
       .set('Cookie', owner.cookie);
     expect(pastRes.status).toBe(200);
-    expect(pastRes.body).toMatchObject({
-      page: 1,
-      limit: 1,
-      total: 2,
-      totalPages: 2,
-    });
-    expect(pastRes.body.items[0]._id).toBe(pastExpired._id.toHexString());
-
-    const pastPage2 = await t
-      .http()
-      .get('/api/hotel-bookings?group=past&page=2&limit=1')
-      .set('Cookie', owner.cookie);
-    expect(pastPage2.status).toBe(200);
-    expect(pastPage2.body.items[0]._id).toBe(pastCompleted._id.toHexString());
+    expect(pastRes.body.total).toBe(1);
+    expect(pastRes.body.items[0]._id).toBe(pastCompleted._id.toHexString());
+    expect(
+      [defaultRes, pendingRes, pastRes].flatMap((res) =>
+        res.body.items.map((i: { _id: string }) => i._id),
+      ),
+    ).not.toContain(pastExpired._id.toHexString());
 
     // Cancelled group
     const cancelledRes = await t
@@ -567,7 +573,43 @@ describe('GET /api/hotel-bookings & /api/hotel-bookings/:id (HTL-20)', () => {
     ).toHaveProperty('properties.refund');
   });
 
-  it('places overdue pending_payment holds in past rather than upcoming without mutating status', async () => {
+  it('pending (BE-02): lists running holds soonest ending first; a hold whose time is up is in no group', async () => {
+    const owner = await loginAs(t.connection, UserRole.USER);
+    const other = await loginAs(t.connection, UserRole.USER);
+    const hold = (userId: string, holdExpiresAt: Date) =>
+      seedReservation({
+        userId,
+        status: HotelReservationStatus.PENDING_PAYMENT,
+        checkInDate: '2028-05-10',
+        checkOutDate: '2028-05-12',
+        holdExpiresAt,
+      });
+    const endsLater = await hold(owner.id, new Date(Date.now() + 9 * 60_000));
+    const endsSoon = await hold(owner.id, new Date(Date.now() + 60_000));
+    await hold(owner.id, new Date(Date.now() - 1_000));
+    await hold(other.id, new Date(Date.now() + 5 * 60_000));
+    await seedReservation({
+      userId: owner.id,
+      status: HotelReservationStatus.CONFIRMED,
+      reference: 'HRPAID01',
+      checkInDate: '2028-05-10',
+      checkOutDate: '2028-05-12',
+    });
+
+    const res = await t
+      .http()
+      .get('/api/hotel-bookings?group=pending')
+      .set('Cookie', owner.cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((i: { _id: string }) => i._id)).toEqual([
+      endsSoon._id.toHexString(),
+      endsLater._id.toHexString(),
+    ]);
+    expect(res.body.total).toBe(2);
+  });
+
+  it('lists an overdue pending_payment hold in no group without mutating status', async () => {
     const owner = await loginAs(t.connection, UserRole.USER);
     const overdue = await seedReservation({
       userId: owner.id,
@@ -585,17 +627,14 @@ describe('GET /api/hotel-bookings & /api/hotel-bookings/:id (HTL-20)', () => {
     expect(upcomingRes.body.total).toBe(0);
     expect(upcomingRes.body.items).toEqual([]);
 
-    const pastRes = await t
-      .http()
-      .get('/api/hotel-bookings?group=past')
-      .set('Cookie', owner.cookie);
-    expect(pastRes.status).toBe(200);
-    expect(pastRes.body.total).toBe(1);
-    expect(pastRes.body.items[0]).toMatchObject({
-      _id: overdue._id.toHexString(),
-      status: 'pending_payment',
-    });
-    expect(Object.hasOwn(pastRes.body.items[0], 'reference')).toBe(false);
+    for (const group of ['pending', 'past']) {
+      const res = await t
+        .http()
+        .get(`/api/hotel-bookings?group=${group}`)
+        .set('Cookie', owner.cookie);
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(0);
+    }
     expect((await reservations.findById(overdue._id).lean())?.status).toBe(
       'pending_payment',
     );

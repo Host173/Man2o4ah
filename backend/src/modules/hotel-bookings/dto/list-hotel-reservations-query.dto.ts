@@ -7,7 +7,8 @@ export class ListHotelReservationsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
     enum: Object.values(HotelReservationGroup),
     default: HotelReservationGroup.UPCOMING,
-    description: 'Group filter (HTL-20): upcoming, past, or cancelled',
+    description:
+      'Group filter (HTL-20, BE-02): upcoming, pending, past, or cancelled',
   })
   @IsOptional()
   @IsIn(Object.values(HotelReservationGroup))

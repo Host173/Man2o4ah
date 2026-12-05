@@ -112,6 +112,15 @@ export class HotelReservationSummaryResponseDto implements HotelReservationSumma
 
   @ApiProperty({ example: 'USD' })
   currency!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    example: '2026-11-20T10:10:00.000Z',
+    description:
+      'When the unpaid hold ends, UTC (BE-02); only meaningful while pending_payment',
+  })
+  holdExpiresAt!: Date;
 }
 
 /** Paginated list of the owner's hotel reservations (HTL-20). */
@@ -139,13 +148,6 @@ export class HotelReservationDetailResponseDto
 {
   @ApiProperty({ type: HotelReservationPolicyResponseDto })
   policy!: HotelReservationPolicyResponseDto;
-
-  @ApiProperty({
-    type: String,
-    format: 'date-time',
-    example: '2026-11-20T10:10:00.000Z',
-  })
-  holdExpiresAt!: Date;
 
   @ApiPropertyOptional({
     type: String,

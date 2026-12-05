@@ -634,8 +634,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * FLT-25 List my flight bookings: upcoming, past or cancelled
-         * @description upcoming: confirmed, first flight not departed yet (soonest first). past: completed, or confirmed whose first flight has departed (most recent first). cancelled: cancelled (most recent first). Pending and expired bookings are in no group.
+         * FLT-25 List my flight bookings: upcoming, pending, past or cancelled
+         * @description upcoming: confirmed, first flight not departed yet (soonest first). pending (BE-02): unpaid holds not ended yet, with holdExpiresAt (soonest ending first). past: completed, or confirmed whose first flight has departed (most recent first). cancelled: cancelled (most recent first). Expired bookings are in no group.
          */
         get: operations["FlightBookingsController_listMine"];
         put?: never;
@@ -1192,8 +1192,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * HTL-20 List my hotel reservations grouped as upcoming, past or cancelled
-         * @description Returns the authenticated owner’s hotel reservations filtered by group (defaulting to upcoming), paginated with page and limit (default 10, max 50). Uses saved room/price/policy snapshots and current hotel display metadata.
+         * HTL-20 List my hotel reservations grouped as upcoming, pending, past or cancelled
+         * @description Returns the authenticated owner’s hotel reservations filtered by group (defaulting to upcoming), paginated with page and limit (default 10, max 50). upcoming: confirmed, check-out not passed (soonest check-in first). pending (BE-02): unpaid holds not ended yet, with holdExpiresAt (soonest ending first). past: completed, or confirmed whose check-out has passed (most recent first). cancelled: cancelled (most recent first). Expired reservations are in no group. Uses saved room/price/policy snapshots and current hotel display metadata.
          */
         get: operations["HotelBookingsController_listMine"];
         put?: never;
@@ -2899,6 +2899,11 @@ export interface components {
              * @description Outbound departure, UTC
              */
             firstDepartureAt: string;
+            /**
+             * Format: date-time
+             * @description When the unpaid hold ends, UTC (BE-02); only meaningful while pending_payment
+             */
+            holdExpiresAt: string;
             segments: components["schemas"]["MyFlightBookingSegmentSummaryResponseDto"][];
             passengers: components["schemas"]["MyFlightBookingPassengerSummaryResponseDto"][];
             /**
@@ -3727,6 +3732,12 @@ export interface components {
             totalMinor: number;
             /** @example USD */
             currency: string;
+            /**
+             * Format: date-time
+             * @description When the unpaid hold ends, UTC (BE-02); only meaningful while pending_payment
+             * @example 2026-11-20T10:10:00.000Z
+             */
+            holdExpiresAt: string;
         };
         PaginatedHotelReservationsResponseDto: {
             items: components["schemas"]["HotelReservationSummaryResponseDto"][];
@@ -3822,12 +3833,13 @@ export interface components {
             totalMinor: number;
             /** @example USD */
             currency: string;
-            policy: components["schemas"]["HotelReservationPolicyResponseDto"];
             /**
              * Format: date-time
+             * @description When the unpaid hold ends, UTC (BE-02); only meaningful while pending_payment
              * @example 2026-11-20T10:10:00.000Z
              */
             holdExpiresAt: string;
+            policy: components["schemas"]["HotelReservationPolicyResponseDto"];
             /**
              * Format: date-time
              * @example 2026-11-20T10:03:00.000Z
@@ -6758,7 +6770,7 @@ export interface operations {
             query: {
                 page?: number;
                 limit?: number;
-                group: "upcoming" | "past" | "cancelled";
+                group: "upcoming" | "pending" | "past" | "cancelled";
             };
             header?: never;
             path?: never;
@@ -8540,8 +8552,8 @@ export interface operations {
             query?: {
                 page?: number;
                 limit?: number;
-                /** @description Group filter (HTL-20): upcoming, past, or cancelled */
-                group?: "upcoming" | "past" | "cancelled";
+                /** @description Group filter (HTL-20, BE-02): upcoming, pending, past, or cancelled */
+                group?: "upcoming" | "pending" | "past" | "cancelled";
             };
             header?: never;
             path?: never;

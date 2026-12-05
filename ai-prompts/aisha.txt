@@ -12296,3 +12296,40 @@ One trade-off to know about: if the repo has no existing guest-only mechanism (o
 How the output was used:
 Option B on feature/FE-11-login-page: proxy.ts/proxy.test.ts reverted and client redirect restored (commit after 656a3f9), lockfile rebuilt from develop (identical, no commit), screenshots retaken (4ec72cb), develop merged; PR #350 stays draft pending #351.
 ================================================
+================================================
+Date: 2026-12-04
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FE-82
+
+Prompt:
+Resolve the pre-merge review for FE-11 (PR on `feature/FE-11-login-page`, reviewed head aa09676). Work without asking me anything. Any step that only Kareem can approve gets prepared in full and handed to him on GitHub. You don't wait for him.
+
+## 0. Setup
+- `git fetch origin && git checkout feature/FE-11-login-page && git pull`
+- Make sure the branch is at or after aa09676 and the working tree is clean.
+- Read the review findings, the failing CI job (Actions run 47413716377, job 145323941833), `frontend.md` §7, and the FE-82 fixture source (find it under `frontend/e2e/`, plus PR #240) so you know exactly how the console gate works and whether it already has an opt-in.
+- Don't change CI workflows, lint/tsconfig/playwright config, or `.npmrc`/npm config, and don't add packages beyond what finding 2 needs.
+
+## Finding 1: console gate fails on expected 401s
+
+### 1a. Remove the guest-side `/auth/me` probe and its refresh (fix in our code; no fixture change)
+No guest request on this page should produce a 401 in the browser.
+- Do the "already logged in → landingFor(role)" redirect on the server, before the page renders, and keep the page a static shell:
+  - If the project has Next.js middleware (check `frontend/src/middleware.ts` / FE-81 / FE-52), extend it so that on `/login`, when a session cookie is present, it resolves the role the way existing code does and redirects. If role resolution needs a backend call, follow the existing middleware pattern.
+  - If no middleware exists, add `frontend/src/middleware.ts` with a matcher scoped to `/login` only, reusing the FE-81/FE-52 session helpers.
+  - When the session cookie is absent, make no `/auth/me` call at all.
+- Make sure the shared auth client/provider doesn't call `/auth/me` or refresh on mount on `/login` (use an existing option or route check if there is one; don't fork the client). If the only way is to change shared auth code owned by FE-52, make the smallest opt-out possible and call it out in the PR body.
+- Keep the "logged-in user is sent away" e2e test, adjusted to the server-side redirect.
+
+### 1b. Expected 401s on wrong password / locked account
+These come from the real `POST /api/auth/login` response and are correct behaviour. Don't proxy or rewrite the response to hide the status, and don't weaken or remove the assertions.
+1. If the FE-82 fixture already has a per-test way to allow expected messages, use it, scoped to the exact URL (`/api/auth/login`) and status 401, in only those tests.
+2. If it doesn't, propose an owner-approved extension in a SEPARATE small PR against `develop`, so Kareem (the FE-82 owner) approves his own code:
+   - Branch: follow the project's naming convention for a fixture change (check how earlier test-infra branches and PR titles were named; for example `feature/FE-82-expected-console-errors`, title `FE-82: Allow expected network errors per test`). Use the convention you find, not this guess.
+   - Design: per-test opt-in only (for example `test.use({ expectedNetworkErrors: [{ url: '/api/auth/login', status: 401 }] })` or the fixture's own idiom). Match on BOTH URL and status. Allow only the matching "Failed to load resource" console entry. Every other console error still fails. Off by default.
+   - Include fixture self-tests: an allowed entry passes, an unexpected error still fails, the same URL with a different status still
+
+How the output was used:
+frontend/e2e/support/console.ts, frontend/e2e/support/fixtures.ts, frontend/e2e/pages/console-gate.spec.ts on test/FE-82-expected-network-errors (commit 2c4f0ad), PR #351 for Kareem; the FE-11 side is logged on feature/FE-11-login-page.
+================================================

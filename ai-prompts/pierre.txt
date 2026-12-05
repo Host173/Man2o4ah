@@ -4113,3 +4113,200 @@ Owner approval obtained; resolve, commit, and push
 How the output was used:
 Authorized the shared-tooling conflict resolution and publication to the existing FE-65 PR branch; appended ai-prompts/pierre.txt without changing the original dirty worktree.
 ================================================
+
+================================================
+Date: 2026-12-04
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-62a
+
+Prompt:
+and in 345
+
+How the output was used:
+Merged develop into PR #345 in an isolated worktree, resolved frontend/playwright.config.ts and ai-prompts/kareem.txt while preserving both complete prompt-log histories, and appended ai-prompts/pierre.txt; frontend npm run verify passed with 455 unit tests and 22 browser tests.
+================================================
+
+================================================
+Date: 2026-12-04
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-62a
+
+Prompt:
+add screenshots in it
+
+How the output was used:
+Captured five real desktop/mobile trip-search screenshots in docs/screenshots/fe-62a for PR #345 and appended ai-prompts/pierre.txt; screenshot capture passed with five browser checks, and its temporary capture spec and local MongoDB startup-timeout adjustment were removed.
+================================================
+
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-38
+
+Prompt:
+fix them and push
+[Attached: Browser Pages]
+The following browser pages are currently shared with you and can be interacted with using the browser tools:
+- [a363b0f4-c446-4c38-b6a4-1efa13baa020] Travel Platform (http://localhost:3000/login?next=%2Fdev%2Fcomponents%2Ftrip-search) (active)
+
+How the output was used:
+Added the extreme-range allocation regression and focused 375px long-room-name wrapping regression for PR #348 before changing range validation; the initial unit run had one expected failure and 23 passing cases. The original CSS repair in 3ffaf90 predates its dedicated wrapping regression, so its historical test-first gap is acknowledged.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-38
+
+Prompt:
+Approval obtained; fix both findings and push
+
+How the output was used:
+Authorized the cross-package FE-38 fixes and publication to the existing PR #348 branch, with a failing-regression-test commit before the range-validation implementation commit.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-34
+
+Prompt:
+implement fe 34 and make a pr
+[Attached: Browser Pages]
+No browser pages are currently shared with you.
+
+1 page is open but not shared.
+Use the 'open_browser_page' tool to open a new page or to help the user share an existing page.
+
+How the output was used:
+Implemented the assigned hotel's profile editor, validation, photo uploads and confirmed removal; added component and browser regressions, form dependencies, and desktop/mobile screenshots for the FE-34 pull request.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BE-02
+
+Prompt:
+fix 349 and the comment on the pr
+[Attached: Browser Pages]
+The following browser pages are currently shared with you and can be interacted with using the browser tools:
+- [a363b0f4-c446-4c38-b6a4-1efa13baa020] Travel Platform (http://localhost:3000/login?next=%2Fdev%2Fcomponents%2Ftrip-search) (active)
+
+How the output was used:
+Merged develop into PR #349 to include its existing Mongoose audit fix, preserved both complete histories in ai-prompts/aya.txt, and removed the obsolete parenthetical from the pending-booking API test description.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BE-02
+
+Prompt:
+Approval obtained; fix everything listed and push
+
+How the output was used:
+Authorized the Bookings package comment correction, develop merge, append-only conflict resolution, verification, commit, and push to the existing PR #349 branch.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BE-02
+
+Prompt:
+add screenshots
+[Attached: Browser Pages]
+The following browser pages are currently shared with you and can be interacted with using the browser tools:
+- [a363b0f4-c446-4c38-b6a4-1efa13baa020] Travel Platform (http://localhost:3000/login?next=%2Fdev%2Fcomponents%2Ftrip-search) (active)
+
+How the output was used:
+Added two real Swagger screenshots under docs/screenshots/be-02 for the flight and hotel group=pending endpoints, verified HTTP 200, pending_payment, future holdExpiresAt and pagination with a passing temporary capture test, and updated PR #349 with immutable image links. The isolated backend used in-memory MongoDB and public demo fixtures; all temporary Swagger setup, startup-timeout and capture-spec changes were removed before committing.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+resokve the conflicts
+
+How the output was used:
+Integrated develop into PR #351, preserving FE-51's one-shot error guard and FE-82's exact network exceptions; added focused interoperability checks, testing guidance and the owner-agreement record for verification and publication.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+ownerApproval=Yes, Kareem approves, publish=true
+
+How the output was used:
+Authorized the shared FE-82 conflict resolution and committing/pushing the verified repair to PR #351 without merging the PR; recorded requester-relayed owner agreement in docs/DECISIONS.md.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-11
+
+Prompt:
+fix it
+
+How the output was used:
+Integrated develop into PR #350, preserved both prompt histories and develop's existing form dependencies, and updated frontend/e2e/pages/login.spec.ts to use exact expected-network exceptions while retaining every functional assertion and asserting real login response statuses.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-11
+
+Prompt:
+ownerApproval=Aisha and Kareem approve, publish=true
+
+How the output was used:
+Recorded requester-relayed Aisha/Kareem agreement for the FE-11 repair and authorization to commit/push the verified fix to PR #350 without merging it.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+resolve conflicts 351
+
+How the output was used:
+Resolved PR #351's prompt-log-only conflict with develop in an isolated worktree, preserving both histories; no manual application-code changes.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+publish=true
+
+How the output was used:
+Authorized creating and pushing the conflict-resolution merge commit to PR #351 without merging the PR into develop.
+================================================

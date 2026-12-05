@@ -1,0 +1,242 @@
+.form {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--color-ink);
+}
+
+.from {
+  grid-area: from;
+}
+.swap {
+  grid-area: swap;
+}
+.to {
+  grid-area: to;
+}
+.trip {
+  grid-area: trip;
+}
+.dates {
+  grid-area: dates;
+}
+.travelers {
+  grid-area: travelers;
+}
+.cabin {
+  grid-area: cabin;
+}
+.submit {
+  grid-area: submit;
+}
+
+.swap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.swapButton {
+  border: 1px solid var(--color-line);
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+
+/* Below 640px: stacked card, every field full width (DESIGN.md section 10). */
+.hero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'from'
+    'swap'
+    'to'
+    'trip'
+    'dates'
+    'travelers'
+    'cabin'
+    'submit';
+  gap: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.hero .segment {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.hero .swap {
+  margin: calc(-1 * var(--space-5)) 0;
+  position: relative;
+  z-index: 1;
+}
+
+.hero .submit {
+  padding-top: var(--space-4);
+}
+
+/* GoButton (DESIGN.md section 15.1): below 640px a full-width 52px pill with its label. */
+.goButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-lg);
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-dark);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+.goButton:hover,
+.goButton:active {
+  background: var(--color-accent-hover);
+}
+
+/* 640–999px: two rows. */
+@media (min-width: 640px) {
+  .hero {
+    grid-template-columns:
+      minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr)
+      auto;
+    grid-template-areas:
+      'from swap to trip trip'
+      'dates dates travelers cabin submit';
+    column-gap: var(--space-4);
+    padding: var(--space-3) var(--space-6);
+  }
+
+  .hero .segment {
+    border-bottom: 0;
+  }
+
+  .hero .swap {
+    margin: 0;
+    align-items: center;
+    padding-top: var(--space-5);
+  }
+
+  .hero .dates,
+  .hero .travelers,
+  .hero .cabin,
+  .hero .submit {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .hero .submit {
+    display: flex;
+    align-items: center;
+    padding-top: var(--space-3);
+  }
+
+  /* The round 52px GoButton; its label stays the accessible name. */
+  .goButton {
+    width: var(--control-lg);
+    height: var(--control-lg);
+    padding: 0;
+  }
+
+  .goLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* From 1000px: one raised pill row, fields separated by 1px line rules. */
+@media (min-width: 1000px) {
+  .hero {
+    grid-template-columns:
+      minmax(0, 1.25fr) auto minmax(0, 1.25fr) minmax(0, 0.9fr)
+      minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 1fr) auto;
+    grid-template-areas: 'from swap to trip dates travelers cabin submit';
+    column-gap: 0;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-8);
+    border-radius: var(--radius-full);
+  }
+
+  .hero .segment {
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .hero .from {
+    padding-left: 0;
+  }
+
+  .hero .dates,
+  .hero .travelers,
+  .hero .cabin,
+  .hero .submit {
+    border-top: 0;
+  }
+
+  .hero .trip,
+  .hero .dates,
+  .hero .travelers,
+  .hero .cabin {
+    border-left: 1px solid var(--color-line);
+  }
+
+  .hero .swap {
+    padding: var(--space-5) 0 0;
+  }
+
+  .hero .submit {
+    padding: 0 0 0 var(--space-2);
+  }
+}
+
+/* Compact (results pages): boxed fields that wrap; the swap button sits between From and To. */
+.compact {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'from'
+    'swap'
+    'to'
+    'trip'
+    'dates'
+    'travelers'
+    'cabin'
+    'submit';
+}
+
+@media (min-width: 640px) {
+  .compact {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas:
+      'from swap to'
+      'trip trip dates'
+      'travelers travelers cabin'
+      'submit submit submit';
+  }
+
+  .compact .swap {
+    align-items: flex-end;
+  }
+}
+
+@media (min-width: 1000px) {
+  .compact {
+    grid-template-columns:
+      minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr)
+      minmax(0, 1.3fr);
+    grid-template-areas:
+      'from swap to trip dates'
+      'travelers travelers cabin . submit';
+    align-items: end;
+  }
+}

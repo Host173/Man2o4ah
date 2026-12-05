@@ -7,6 +7,11 @@ import { expect, test } from '../support/fixtures';
 // there, so these tests check only where login sends each role. Remove an entry once its page exists.
 const UNBUILT_LANDINGS = new Set(['/admin', '/moderator/airline']);
 
+const GUEST_NETWORK_ERRORS = [
+  { url: '/api/auth/me', status: 401 },
+  { url: '/api/auth/refresh', status: 401 },
+];
+
 async function stubUnbuiltLanding(page: Page, path: string) {
   await page.route(
     (url) => url.pathname === path,
@@ -19,10 +24,23 @@ async function stubUnbuiltLanding(page: Page, path: string) {
   );
 }
 
-async function logIn(page: Page, email: string, password: string) {
+async function logIn(
+  page: Page,
+  email: string,
+  password: string,
+  expectedStatus = 200,
+) {
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Log in' }).click();
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/auth/login' &&
+        response.request().method() === 'POST',
+    ),
+    page.getByRole('button', { name: 'Log in' }).click(),
+  ]);
+  expect(response.status()).toBe(expectedStatus);
 }
 
 /** A new account of its own, so failed logins never affect the shared role accounts. */
@@ -37,6 +55,11 @@ async function registerFreshUser(request: APIRequestContext) {
 }
 
 test.describe('log in page (FE-11)', () => {
+  // The ticket's static shell checks the session in the browser, including its refresh retry.
+  test.use({
+    expectedNetworkErrors: [GUEST_NETWORK_ERRORS, { scope: 'test' }],
+  });
+
   for (const role of ROLES) {
     test(`a ${role} lands on their own page`, async ({ page }) => {
       const landing = landingFor(role);
@@ -72,42 +95,55 @@ test.describe('log in page (FE-11)', () => {
     expect(new URL(page.url()).host).toBe('localhost:3000');
   });
 
-  test('a wrong password shows one generic message and keeps the email', async ({
-    page,
-    request,
-  }) => {
-    const { email } = await registerFreshUser(request);
-    await page.goto('/login?reason=action');
-    await expect(page.getByRole('main').getByRole('status')).toHaveText(
-      'Log in to continue.',
-    );
-    await logIn(page, email, 'Wrong-password-1');
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
-      'Invalid email or password.',
-    );
-    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
-    await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
-    await expect(page).toHaveURL(/\/login\?reason=action$/);
-  });
+  test.describe('rejected credentials', () => {
+    test.use({
+      expectedNetworkErrors: [
+        [...GUEST_NETWORK_ERRORS, { url: '/api/auth/login', status: 401 }],
+        { scope: 'test' },
+      ],
+    });
 
-  test('a locked account shows the minutes left (ACC-05)', async ({
-    page,
-    request,
-  }) => {
-    const { email, password } = await registerFreshUser(request);
-    for (let i = 1; i <= 5; i++) {
-      const response = await request.post('/api/auth/login', {
-        data: { email, password: `Wrong-password-${i}` },
-      });
-      expect(response.status()).toBe(401);
-    }
-    await page.goto('/login');
-    // Even the right password is refused while the lock lasts.
-    await logIn(page, email, password);
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
-      /^Too many failed login attempts\. Try again in 1[45] minutes\.$/,
-    );
-    await expect(page).toHaveURL(/\/login$/);
+    test('a wrong password shows one generic message and keeps the email', async ({
+      page,
+      request,
+    }) => {
+      const { email } = await registerFreshUser(request);
+      await page.goto('/login?reason=action');
+      await expect(page.getByRole('main').getByRole('status')).toHaveText(
+        'Log in to continue.',
+      );
+      await logIn(page, email, 'Wrong-password-1', 401);
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+        'Invalid email or password.',
+      );
+      await expect(page.getByLabel('Email', { exact: true })).toHaveValue(
+        email,
+      );
+      await expect(page.getByLabel('Password', { exact: true })).toHaveValue(
+        '',
+      );
+      await expect(page).toHaveURL(/\/login\?reason=action$/);
+    });
+
+    test('a locked account shows the minutes left (ACC-05)', async ({
+      page,
+      request,
+    }) => {
+      const { email, password } = await registerFreshUser(request);
+      for (let i = 1; i <= 5; i++) {
+        const response = await request.post('/api/auth/login', {
+          data: { email, password: `Wrong-password-${i}` },
+        });
+        expect(response.status()).toBe(401);
+      }
+      await page.goto('/login');
+      // Even the right password is refused while the lock lasts.
+      await logIn(page, email, password, 401);
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+        /^Too many failed login attempts\. Try again in 1[45] minutes\.$/,
+      );
+      await expect(page).toHaveURL(/\/login$/);
+    });
   });
 
   test('the expired-session banner shows on the page', async ({ page }) => {

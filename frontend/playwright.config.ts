@@ -40,7 +40,7 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         BACKEND_URL: 'http://127.0.0.1:4100',
-        // build:e2e sets this for the build; dynamic preview pages (FE-65) read it at request time.
+        // Dynamic previews need this flag at request time as well as during build:e2e.
         ENABLE_COMPONENT_PREVIEW: '1',
       },
     },

@@ -99,6 +99,14 @@ export class MyFlightBookingSummaryResponseDto implements MyFlightBookingSummary
   })
   firstDepartureAt!: Date;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description:
+      'When the unpaid hold ends, UTC (BE-02); only meaningful while pending_payment',
+  })
+  holdExpiresAt!: Date;
+
   @ApiProperty({ type: [MyFlightBookingSegmentSummaryResponseDto] })
   segments!: MyFlightBookingSegmentSummaryResponseDto[];
 

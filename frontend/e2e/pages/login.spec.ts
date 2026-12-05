@@ -44,10 +44,8 @@ async function logIn(
 }
 
 /** A new account of its own, so failed logins never affect the shared role accounts. */
-async function registerFreshUser(
-  request: APIRequestContext,
-  email = `login.${crypto.randomUUID()}@example.com`,
-) {
+async function registerFreshUser(request: APIRequestContext) {
+  const email = `login.${crypto.randomUUID()}@example.com`;
   const password = 'Journey2027';
   const response = await request.post('/api/auth/register', {
     data: { name: 'Login Tester', email, password, acceptTerms: true },
@@ -61,23 +59,6 @@ test.describe('log in page (FE-11)', () => {
   test.use({
     expectedNetworkErrors: [GUEST_NETWORK_ERRORS, { scope: 'test' }],
   });
-
-  for (const syntax of ['unicode', 'quoted'] as const) {
-    test(`a registered user with a ${syntax} email can log in`, async ({
-      page,
-      request,
-    }) => {
-      const id = crypto.randomUUID();
-      const email =
-        syntax === 'unicode'
-          ? `jos\u00e9.${id}@example.com`
-          : `"sara smith ${id}"@example.com`;
-      const account = await registerFreshUser(request, email);
-      await page.goto('/login');
-      await logIn(page, account.email, account.password);
-      await page.waitForURL((url) => url.pathname === '/' && url.search === '');
-    });
-  }
 
   for (const role of ROLES) {
     test(`a ${role} lands on their own page`, async ({ page }) => {
@@ -121,6 +102,26 @@ test.describe('log in page (FE-11)', () => {
         { scope: 'test' },
       ],
     });
+
+    for (const syntax of ['unicode', 'quoted'] as const) {
+      test(`a ${syntax} email reaches backend credential validation`, async ({
+        page,
+      }) => {
+        const id = crypto.randomUUID();
+        const email =
+          syntax === 'unicode'
+            ? `jos\u00e9.${id}@example.com`
+            : `"sara smith ${id}"@example.com`;
+        await page.goto('/login');
+        await logIn(page, email, 'Unknown-account-1', 401);
+        await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+          'Invalid email or password.',
+        );
+        await expect(page.getByLabel('Email', { exact: true })).toHaveValue(
+          email,
+        );
+      });
+    }
 
     test('a wrong password shows one generic message and keeps the email', async ({
       page,

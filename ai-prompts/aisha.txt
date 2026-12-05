@@ -12026,6 +12026,280 @@ No new branch or PR: ACC-07 was already open as PR #334 from this session; added
 Date: 2026-12-04
 Student: Aisha
 Tool: Claude Code
+Related Requirement: FE-11
+
+Prompt:
+You are implementing GitHub issue #251 "FE-11: Log in page" in the repo pierreofficial/Man2o4ah.
+
+## 0. Before you start (mandatory)
+1. Read the project rules first: `docs/ai/skills/travel-platform/` (especially `frontend.md`), `DESIGN.md`, and any CONTRIBUTING / PR template files (`.github/PULL_REQUEST_TEMPLATE*`, `CONTRIBUTING.md`). Follow them over anything in this prompt if they conflict.
+2. Check the existing conventions with `git log --oneline -20` on `develop` (commit message format), `gh pr list --state merged --limit 10` (PR title/body format, labels) and the existing frontend code (folder layout, form components, API client, test layout).
+3. Confirm the dependencies are merged into `develop`: #239 (FE-81), #240 (FE-82), #292 (FE-52). Run `gh issue view 239`, `240` and `292` and look for the merged PRs. If any of them is not merged, STOP and report back. Do not build on unmerged work.
+
+## 1. Branch setup
+- Make sure the working tree is clean (`git status`). If it isn't, stop and report.
+- `git fetch origin`
+- `git checkout develop && git pull origin develop`
+- `git checkout -b feature/FE-11-login-page`
+- All work goes on this branch only. Never commit to `develop` or `main`.
+
+## 2. What to build
+Summary: Log in with email and password, show the right message for each failure, and return the user to where they were.
+Type: Page · Size: M · Package: 2 · Accounts & Auth · Requirements: ACC-04, ACC-05, ACC-10
+
+Route
+- URL: `/login?next&reason`
+- Access: guests only. A logged-in user is redirected to `landingFor(role)`.
+- Rendering: static shell + client-side form
+- Links out: P12 (create account), P53 (forgot password), role landing
+
+Behaviour
+- Email + password form.
+- Wrong credentials: ONE generic error message (never reveal whether the email exists).
+- Locked account: a separate message that shows the minutes left.
+- Suspended account: a separate message.
+- `reason` query param shows a banner: "Log in to continue" or "Your session expired".
+- After a successful login:
+  - If the user must change their password → `/change-password` first.
+  - Else if `next` is valid → go to `next`.
+  - Else → `landingFor(role)`.
+- Open-redirect protection: only follow a same-site RELATIVE `next` (starts with a single `/`). Reject absolute URLs, protocol-relative `//evil.com`, backslash tricks (`/\evil.com`), `javascript:` and encoded variants. Put this in a small, unit-tested helper (reuse one if FE-81/FE-52 already provides it).
+- Links: "Create account" (keeps `next` in its URL), "Forgot password".
+
+Backend endpoints
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+Use the existing API client and auth/session utilities from the foundation tickets. Map backend error codes to messages; check the backend/API contract for the exact codes rather than guessing.
+
+UI
+- Use the shared form-field (with error) and banner components. Follow `DESIGN.md`.
+- Submit button disabled while the request is pending.
+- Entered email is kept after an error (clear the password only).
+- No confirmations or toasts.
+- Accessible: labelled inputs, errors linked with aria-describedby, error/banner announced (role="alert" / aria-live), sensible autocomplete attributes (`email`, `current-password`).
+
+## 3. Tests (all must pass)
+Component tests (Vitest + Testing Library):
+- `next=https://evil.com` is ignored (plus `//evil.com` and other bad values) → falls back to `landingFor(role)`.
+- Correct message for each error code (wrong credentials, locked with minutes, suspended).
+- `reason` banners render correctly.
+- Submit is disabled while pending; email is kept on error.
+
+Playwright: `frontend/e2e/pages/login.spec.ts`
+- Each role lands on its own page.
+- `next` is followed.
+- Wrong-password message.
+- Locked-account message.
+- Make sure the shared FE-82 fixture checks run on this page (no horizontal overflow at 375/768/1280 px, axe scan with no serious/critical issues, no console errors).
+
+Before pushing, run the project's lint, typecheck, unit tests and e2e tests (use the scripts in package.json). Fix every failure. Do not skip or disable tests.
+
+## 4. Commits
+- Use small, logical commits that follow the repo's existing commit message convention (from step 0). If there is none, use `FE-11: <short imperative description>`.
+- Don't commit unrelated changes, secrets or generated artifacts.
+
+## 5. Push and open the PR
+- `git fetch origin && git rebase origin/develop` (or merge, if that's the repo convention). Resolve conflicts and re-run the tests.
+- `git push -u origin feature/FE-11-login-page`
+- Open the PR against `develop` (NOT main):
+  gh pr create --base develop --head feature/FE-11-login-page --title "FE-11: Log in page" --body-file <file>
+- PR body: follow the repo's PR template if there is one. Otherwise include:
+  - `Closes #251`
+  - Summary of what was built
+  - Requirements covered: ACC-04, ACC-05, ACC-10
+  - How the open-redirect protection works
+  - Test evidence (commands run and their results)
+  - Screenshots at 375 / 768 / 1280 px if the repo convention asks for them
+  - Note that this unblocks #252, #293, #300, #307, #308, #309, #311, #312, #315
+- Apply the labels, assignee (Aisha's GitHub account, if that is the convention) and project/milestone that merged PRs use.
+
+## 6. Report back
+Reply with: the PR URL, the branch name, a short list of the files changed, test results, and any open questions or assumptions (for example, unclear error codes or missing backend behaviour).
+
+How the output was used:
+Branch feature/FE-11-login-page (local only, not pushed, no PR): frontend/src/app/(auth)/login/* and frontend/e2e/pages/login.spec.ts in commits da90748, 91ae2ed, dee12ac; frontend verify not run (npm ci blocked).
+================================================
+================================================
+Date: 2026-12-04
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FE-11
+
+Prompt:
+Continue FE-11 (issue #251) on the existing local branch `feature/FE-11-login-page`. Finish it and open the PR with no further human input. Where something is unclear, use the decision rules below. Do not stop to ask.
+
+## Hard constraints: do NOT change the project's tooling
+Do not modify, add or delete any of these:
+- `frontend/package.json`, `frontend/package-lock.json`, or any other lockfile
+- `.npmrc` (project or user level). Do not run `npm config set`. Do not change global npm or git config.
+- package.json scripts, eslint/prettier/tsconfig/vitest/playwright config, CI workflows
+- the shared FE-82 test fixture and any other file owned by another package
+- no new dependencies
+One-time command-line flags on a single command are allowed. Persistent config changes are not.
+Run everything non-interactively (`CI=1`, `--yes` where needed, `gh` with `--body-file`). Never wait on a prompt.
+
+## 1. Install frontend dependencies (authorized)
+In `frontend/`, in this order:
+1. Try `npm ci --replace-registry-host=ms-feed-25.pkgs.visualstudio.com`. This fetches the same packages from the configured public registry without editing the lockfile.
+2. If that fails, run `npm ci --allow-remote=all`. I explicitly authorize this flag for this one command. The lockfile's integrity hashes still verify every tarball. Do not keep or persist this setting.
+3. If a Playwright browser is missing, run `npx playwright install chromium`.
+If both installs fail, skip to step 6 and open a DRAFT PR (see the fallback there).
+After installing, run `git status`. If the install changed any tracked file (for example the lockfile), restore it with `git checkout -- <file>`.
+
+## 2. Decisions already made
+1. Forms library: keep plain React state. Do not add react-hook-form or zod: that would change package.json and the lockfile. In the PR body, note that this deviates from `frontend.md` on purpose and why.
+2. Console errors from expected 4xx responses: first check whether they actually happen when the tests run.
+   - If they don't happen: nothing to do.
+   - The "already logged in?" redirect: if the project already has Next.js middleware (from FE-81/FE-52) that can read the session cookie, do the redirect there. The page stays a static shell and the browser no longer calls `/auth/me` for guests. If no such middleware exists, keep the current approach.
+   - Expected 401s on wrong password and locked account: if the FE-82 fixture already offers a way to allow specific expected console messages or URLs, use it, scoped to `/api/auth/login` and only in those tests. If it doesn't, do NOT edit the fixture. Leave those tests as they are, and treat the failures as the fallback case in step 6.
+3. Placeholder landing pages for `/admin` and `/moderator/airline`: keep them, with the existing removal comment. List them in the PR body.
+
+## 3. Verify
+From `frontend/`, run `npm run verify` (lint, typecheck, unit tests, build). Then run the Playwright suite the way the repo already does (use the existing scripts and webServer config; start the backend the documented way if the e2e tests need it). Fix every failure in OUR files. Do not skip, `.only`, or weaken tests.
+
+## 4. Screenshots
+Following the existing convention, capture the login page at 375, 768 and 1280 px into `docs/screenshots/fe-11/`. Include the default state, the reason banner, and an error state.
+
+## 5. Finalize
+- Add this prompt to `ai-prompts/aisha.txt`, following the existing entry format.
+- Commit using the repo's commit-message convention.
+- `git fetch origin && git merge origin/develop` (or rebase, if that's what the repo does). Resolve conflicts, then re-run step 3.
+- `git push -u origin feature/FE-11-login-page`
+
+## 6. Open the PR
+`gh pr create --base develop --head feature/FE-11-login-page --title "FE-11: Log in page" --body-file <file>`
+Follow the repo's PR template if there is one. No labels, assignee or milestone (the repo doesn't use them). The body includes:
+- `Closes #251`
+- A summary, and the requirements covered (ACC-04, ACC-05, ACC-10)
+- Open-redirect protection (reuses `safeNext` from FE-81)
+- The lockout message is shown as the backend sends it, because the backend has no separate minutes field
+- Plain React state instead of react-hook-form + zod, and why
+- The placeholder landing pages
+- Which install command was used. State that no tooling files were changed.
+- Test results, with the commands you ran, and the screenshots
+- Unblocks #252, #293, #300, #307, #308, #309, #311, #312, #315
+- A note for Kareem/Pierre: the lockfile points at a private Azure DevOps mirror and should be regenerated against registry.npmjs.org
+
+Fallback: if anything is still failing and can't be fixed without breaking the constraints above (the install, or the shared fixture flagging expected 401s), still push and open the PR as a DRAFT (`--draft`). Put a "Blocked by" section at the top that lists exactly which checks fail, why, and who owns the fix (for example, Kareem for the FE-82 fixture). Then stop.
+
+## 7. Report
+Reply with: the PR URL, whether it's a draft or ready, the final check results, and anything left for someone else.
+
+How the output was used:
+Branch feature/FE-11-login-page: screenshots docs/screenshots/fe-11/* (60bb873), merged origin/develop (5734b3a), pushed and opened as a draft PR (9 login e2e tests blocked by the FE-82 console check on expected 401s).
+================================================
+================================================
+Date: 2026-12-04
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FE-11
+
+Prompt:
+Resolve the pre-merge review for FE-11 (PR on `feature/FE-11-login-page`, reviewed head aa09676). Work without asking me anything. Any step that only Kareem can approve gets prepared in full and handed to him on GitHub. You don't wait for him.
+
+## 0. Setup
+- `git fetch origin && git checkout feature/FE-11-login-page && git pull`
+- Make sure the branch is at or after aa09676 and the working tree is clean.
+- Read the review findings, the failing CI job (Actions run 47413716377, job 145323941833), `frontend.md` §7, and the FE-82 fixture source (find it under `frontend/e2e/`, plus PR #240) so you know exactly how the console gate works and whether it already has an opt-in.
+- Don't change CI workflows, lint/tsconfig/playwright config, or `.npmrc`/npm config, and don't add packages beyond what finding 2 needs.
+
+## Finding 1: console gate fails on expected 401s
+
+### 1a. Remove the guest-side `/auth/me` probe and its refresh (fix in our code; no fixture change)
+No guest request on this page should produce a 401 in the browser.
+- Do the "already logged in → landingFor(role)" redirect on the server, before the page renders, and keep the page a static shell:
+  - If the project has Next.js middleware (check `frontend/src/middleware.ts` / FE-81 / FE-52), extend it so that on `/login`, when a session cookie is present, it resolves the role the way existing code does and redirects. If role resolution needs a backend call, follow the existing middleware pattern.
+  - If no middleware exists, add `frontend/src/middleware.ts` with a matcher scoped to `/login` only, reusing the FE-81/FE-52 session helpers.
+  - When the session cookie is absent, make no `/auth/me` call at all.
+- Make sure the shared auth client/provider doesn't call `/auth/me` or refresh on mount on `/login` (use an existing option or route check if there is one; don't fork the client). If the only way is to change shared auth code owned by FE-52, make the smallest opt-out possible and call it out in the PR body.
+- Keep the "logged-in user is sent away" e2e test, adjusted to the server-side redirect.
+
+### 1b. Expected 401s on wrong password / locked account
+These come from the real `POST /api/auth/login` response and are correct behaviour. Don't proxy or rewrite the response to hide the status, and don't weaken or remove the assertions.
+1. If the FE-82 fixture already has a per-test way to allow expected messages, use it, scoped to the exact URL (`/api/auth/login`) and status 401, in only those tests.
+2. If it doesn't, propose an owner-approved extension in a SEPARATE small PR against `develop`, so Kareem (the FE-82 owner) approves his own code:
+   - Branch: follow the project's naming convention for a fixture change (check how earlier test-infra branches and PR titles were named; for example `feature/FE-82-expected-console-errors`, title `FE-82: Allow expected network errors per test`). Use the convention you find, not this guess.
+   - Design: per-test opt-in only (for example `test.use({ expectedNetworkErrors: [{ url: '/api/auth/login', status: 401 }] })` or the fixture's own idiom). Match on BOTH URL and status. Allow only the matching "Failed to load resource" console entry. Every other console error still fails. Off by default.
+   - Include fixture self-tests: an allowed entry passes, an unexpected error still fails, the same URL with a different status still
+
+How the output was used:
+FE-11 (feature/FE-11-login-page): commits 040cd25 (form deps), d5189cd (proxy.ts server-side redirect), 2dcfa08 (react-hook-form + zod, probe removed), PR #350 body updated, still draft. Separate fixture PR #351 (test/FE-82-expected-network-errors, commit on that branch) for Kareem's approval.
+================================================
+================================================
+Date: 2026-12-04
+Student: Aisha
+Tool: Claude Code
+Related Requirement: FE-11
+
+Prompt:
+Your report leaves three scope problems. First, `proxy.ts` is FE-81's shared file, and the new role lookup there breaks the "no role decisions" rule in `frontend.md` §5. Second, npm reshuffled two packages the ticket never asked to change. Third, the screenshots weren't retaken. This prompt fixes all three and keeps every change inside FE-11.
+
+```
+Continue FE-11 (PR #350, branch `feature/FE-11-login-page`, head 656a3f9). The goal is to remove every out-of-scope change and leave the PR waiting only on #351. Work without asking me anything.
+
+For context: my last prompt was not cut off in any way that matters. Its remaining items were about requesting Kareem's review and using the fixture option in FE-11, and both are covered below. Keeping #351 as a separate PR (not merged into FE-11) was the right call.
+
+## Scope rules (apply to every step)
+FE-11 may change only these:
+- `frontend/src/app/(auth)/login/**`
+- `frontend/src/lib/validation/auth.ts` (the login schema)
+- `frontend/e2e/pages/login.spec.ts`
+- `docs/screenshots/fe-11/**`
+- `ai-prompts/aisha.txt`
+- `frontend/package.json` + `frontend/package-lock.json`, ONLY for the three approved packages (react-hook-form, zod, @hookform/resolvers) and their dependencies
+- Route/access entries that FE-81 designed for page tickets to fill in (for example a route table in `routes.ts`), only if they already exist and other merged page PRs edited them the same way
+
+Do NOT change, in either PR: `proxy.ts`/middleware logic, the shared auth client/provider, the FE-82 fixture outside #351, CI workflows, lint/ts/playwright config, `.npmrc`, or any other ticket's files. Do not regenerate the lockfile against npmjs (that's Kareem's task; leave it as a note). Do not approve, merge or push to #351. Do not mark #350 ready unless every condition in step 5 is met.
+
+## 1. Bring the guest-redirect back into scope
+1. Run `git diff origin/develop -- frontend/src/proxy.ts` (and any other file outside the list above) to see every out-of-scope change.
+2. Look at how FE-81/FE-52 already handle guest-only routes (check `routes.ts`, the existing `proxy.ts` behaviour, and any merged page PR with "Access: Guests", such as register or forgot-password):
+   - A. If an existing mechanism already redirects logged-in users away from guest-only routes (a guest-only flag, a route list, a landing resolver), revert `proxy.ts` to `origin/develop` and register `/login` through that mechanism only. No new role logic.
+   - B. If there is no such mechanism, revert `proxy.ts` to `origin/develop` anyway. Do the "logged-in user → landingFor(role)" redirect in the login page's own client code, using the shared auth client exactly as it is (no fork, no options added). The guest `/auth/me` 401 and its refresh 401 are then expected network errors: in the e2e tests that load `/login` as a guest, declare them with #351's `expectedNetworkErrors` option, matching the exact URLs and statuses only. Every other console error must still fail.
+3. Either way, no shared file stays modified, and `frontend.md` §5 is respected.
+4. Update the e2e tests to match (in A, the logged-in redirect test checks the existing mechanism; in B, it checks the client redirect). Don't weaken any functional assertion.
+
+## 2. Trim the lockfile
+- Make the lockfile diff against `origin/develop` contain only the three approved packages and their dependencies. Start from `git checkout origin/develop -- frontend/package-lock.json`, then run `npm install react-hook-form@<ver> zod@<ver> @hookform/resolvers@<ver> --save-exact=false` with the same versions as now (use `--allow-remote=all` on that one command only if npm needs it). After that, run `npm ci` to confirm the install reproduces.
+- If npm still moves the two unrelated packages, compare the versions. If they're unchanged and only their position moved, keep it and say so in the PR body. Do not hand-edit the lockfile.
+
+## 3. Screenshots
+Retake `docs/screenshots/fe-11/` at 375, 768 and 1280 px (default, reason banner, error state) from the current head. Remove the "screenshots not retaken" line from the PR body.
+
+## 4. Verify and push
+- From `frontend/`, run `npm run verify` and the full Playwright suite. Expected result:
+  - Option A: everything passes except wrong password and locked account, which wait for #351 (their only failure is the console gate).
+  - Option B: the guest-load tests also depend on #351. That's acceptable, but list exactly which tests wait on it.
+  Any other failure must be fixed.
+- Add this prompt to `ai-prompts/aisha.txt` (existing format). Commit with the repo convention, one commit per step above.
+- `git fetch origin && git merge origin/develop` (keep every prompt-log entry when resolving conflicts in `ai-prompts/aisha.txt`). Re-run the checks, then push.
+
+## 5. Finish, depending on #351
+Check `gh pr view 351 --json state,mergedAt`.
+- If #351 is merged:
+  - merge `origin/develop` into FE-11 again, keeping both prompt-log entries
+  - in the wrong-password and locked-account tests, add `expectedNetworkErrors: [{ url: '/api/auth/login', status: 401 }]` with no assertion changes (plus the guest `/auth/me`/refresh entries if you chose option B)
+  - run the full checks and push
+  - when `Frontend` and `ci-ok` are green on the exact head, run `gh pr ready 350`
+- If #351 is not merged: leave #350 as a draft and don't add the opt-in yet (the option doesn't exist on develop). Stop after step 4.
+
+## 6. Update the PR and hand off
+- PR #350 body: remove the `proxy.ts` and role-lookup notes and describe the option you chose (A or B), the lockfile scope, the retaken screenshots, the test status, and "Depends on #351".
+- Edit your existing comment on #350 (don't post a new @-mention) so that Kareem is asked only for: #351 review, and the lockfile regeneration (not part of FE-11). Remove the `proxy.ts` confirmation request, because it no longer applies.
+
+## Report
+Reply with: the option chosen (A or B) and why, the files changed outside `(auth)/login/` (should be only the allowed list), the lockfile diff summary, the PR #350 head SHA, draft or ready, CI status, and what still waits on #351.
+```
+
+One trade-off to know about: if the repo has no existing guest-only mechanism (option B), the redirect for logged-in users moves back into the page's own code. Guest page loads then make a 401 call to `/auth/me` again. That call is allowed only through #351's narrow opt-in. More tests would wait on #351, but nothing outside FE-11 changes. If you'd rather keep the server-side redirect, that needs Kareem to sign off on the `proxy.ts` change. Tell the agent to choose that and it will leave `proxy.ts` as it is.
+
+How the output was used:
+Option B on feature/FE-11-login-page: proxy.ts/proxy.test.ts reverted and client redirect restored (commit after 656a3f9), lockfile rebuilt from develop (identical, no commit), screenshots retaken (4ec72cb), develop merged; PR #350 stays draft pending #351.
+================================================
+================================================
+Date: 2026-12-04
+Student: Aisha
+Tool: Claude Code
 Related Requirement: FE-82
 
 Prompt:

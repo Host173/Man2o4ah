@@ -2,7 +2,11 @@ import { expect, test as base } from '@playwright/test';
 import type { Role } from '../../src/lib/api/types';
 import { authFile } from './accounts';
 import { checkPage } from './checks';
-import { collectConsoleErrors, type ExpectedNetworkError } from './console';
+import {
+  createConsoleCollector,
+  formatExpectedNetworkError,
+  type ExpectedNetworkError,
+} from './console';
 import { TestApi } from './api';
 import { installStripeStub } from './stripe-stub';
 import { ExpectedError } from './expected-error';
@@ -11,8 +15,10 @@ type Options = {
   role: Role | 'guest';
   /**
    * Off by default. Per test (`test.use`), the network failures it expects, e.g.
-   * `[{ url: '/api/auth/login', status: 401 }]`. Only Chromium's "Failed to load resource"
-   * entry for that exact URL and status is ignored; every other console error still fails.
+   * `[{ url: '/api/auth/login', method: 'POST', status: 401, required: true }]`.
+   * Only Chromium's "Failed to load resource" entry matching the configured origin,
+   * exact path or anchored RegExp (`^...$`), optional HTTP method, and status is ignored;
+   * every other console error still fails, and `required: true` fails if unobserved.
    */
   expectedNetworkErrors: readonly ExpectedNetworkError[];
 };
@@ -43,7 +49,7 @@ export const test = base.extend<Fixtures & Options>({
   },
   pageChecks: [
     async ({ page, expectedError, expectedNetworkErrors }, provide) => {
-      const errors = collectConsoleErrors(
+      const { errors, missingRequired } = createConsoleCollector(
         page,
         expectedNetworkErrors,
         expectedError,
@@ -56,6 +62,10 @@ export const test = base.extend<Fixtures & Options>({
       ).toMatch(/^http:\/\/localhost:3000\//);
       await checkPage(page);
       expect(errors, 'Browser console errors').toEqual([]);
+      expect(
+        missingRequired().map(formatExpectedNetworkError),
+        'Expected required network failures that never occurred',
+      ).toEqual([]);
     },
     { auto: true },
   ],

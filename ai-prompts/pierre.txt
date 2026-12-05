@@ -4263,32 +4263,6 @@ Authorized the shared FE-82 conflict resolution and committing/pushing the verif
 Date: 2026-12-05
 Student: Pierre
 Tool: Copilot SDK in VS Code
-Related Requirement: FE-11
-
-Prompt:
-fix it
-
-How the output was used:
-Integrated develop into PR #350, preserved both prompt histories and develop's existing form dependencies, and updated frontend/e2e/pages/login.spec.ts to use exact expected-network exceptions while retaining every functional assertion and asserting real login response statuses.
-================================================
-
-================================================
-Date: 2026-12-05
-Student: Pierre
-Tool: Copilot SDK in VS Code
-Related Requirement: FE-11
-
-Prompt:
-ownerApproval=Aisha and Kareem approve, publish=true
-
-How the output was used:
-Recorded requester-relayed Aisha/Kareem agreement for the FE-11 repair and authorization to commit/push the verified fix to PR #350 without merging it.
-================================================
-
-================================================
-Date: 2026-12-05
-Student: Pierre
-Tool: Copilot SDK in VS Code
 Related Requirement: FE-82
 
 Prompt:
@@ -4309,4 +4283,30 @@ publish=true
 
 How the output was used:
 Authorized creating and pushing the conflict-resolution merge commit to PR #351 without merging the PR into develop.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-11
+
+Prompt:
+fix it
+
+How the output was used:
+Integrated develop into PR #350, preserved both prompt histories and develop's existing form dependencies, and updated frontend/e2e/pages/login.spec.ts to use exact expected-network exceptions while retaining every functional assertion and asserting real login response statuses; committed 2925ac3.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-11
+
+Prompt:
+ownerApproval=Aisha and Kareem approve, publish=true
+
+How the output was used:
+Recorded requester-relayed Aisha/Kareem agreement for the FE-11 repair and authorization to commit/push the verified fix to PR #350 without merging it.
 ================================================

@@ -4232,3 +4232,55 @@ The following browser pages are currently shared with you and can be interacted 
 How the output was used:
 Added two real Swagger screenshots under docs/screenshots/be-02 for the flight and hotel group=pending endpoints, verified HTTP 200, pending_payment, future holdExpiresAt and pagination with a passing temporary capture test, and updated PR #349 with immutable image links. The isolated backend used in-memory MongoDB and public demo fixtures; all temporary Swagger setup, startup-timeout and capture-spec changes were removed before committing.
 ================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+resokve the conflicts
+
+How the output was used:
+Integrated develop into PR #351, preserving FE-51's one-shot error guard and FE-82's exact network exceptions; added focused interoperability checks, testing guidance and the owner-agreement record for verification and publication.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+ownerApproval=Yes, Kareem approves, publish=true
+
+How the output was used:
+Authorized the shared FE-82 conflict resolution and committing/pushing the verified repair to PR #351 without merging the PR; recorded requester-relayed owner agreement in docs/DECISIONS.md.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+resolve conflicts 351
+
+How the output was used:
+Resolved PR #351's prompt-log-only conflict with develop in an isolated worktree, preserving both histories; no manual application-code changes.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+publish=true
+
+How the output was used:
+Authorized creating and pushing the conflict-resolution merge commit to PR #351 without merging the PR into develop.
+================================================

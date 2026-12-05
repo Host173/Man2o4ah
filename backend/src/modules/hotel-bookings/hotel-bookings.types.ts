@@ -108,6 +108,7 @@ export interface HotelHold {
 
 export const HotelReservationGroup = {
   UPCOMING: 'upcoming',
+  PENDING: 'pending',
   PAST: 'past',
   CANCELLED: 'cancelled',
 } as const;
@@ -149,12 +150,13 @@ export interface HotelReservationSummaryView {
   rooms: HeldRoom[];
   totalMinor: number;
   currency: string;
+  /** When an unpaid hold ends (BE-02); only meaningful while `pending_payment`. */
+  holdExpiresAt: Date;
 }
 
 /** Full customer-facing details for a single reservation (HTL-20). */
 export interface HotelReservationDetailView extends HotelReservationSummaryView {
   policy: HotelReservationPolicyView;
-  holdExpiresAt: Date;
   confirmedAt?: Date;
   expiredAt?: Date;
   completedAt?: Date;

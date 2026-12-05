@@ -670,15 +670,15 @@ describe(
         ErrorCode.HoldExpired,
       );
 
-      const past = await user
-        .get('/api/hotel-bookings')
-        .query({ group: 'past' })
-        .expect(200);
-      expect(
-        body<Page<ReservationBody>>(past).items.map((item) => item._id),
-      ).toEqual([reservationId]);
-      const upcoming = await user.get('/api/hotel-bookings').expect(200);
-      expect(body<Page<ReservationBody>>(upcoming).total).toBe(0);
+      // BE-02: an expired hold is in no list group, but its owner can still open it.
+      for (const group of ['upcoming', 'pending', 'past', 'cancelled']) {
+        const list = await user
+          .get('/api/hotel-bookings')
+          .query({ group })
+          .expect(200);
+        expect(body<Page<ReservationBody>>(list).total).toBe(0);
+      }
+      await user.get(`/api/hotel-bookings/${reservationId}`).expect(200);
     });
 
     it('refunds in full a payment that arrives after the hold expired and does not confirm (late payment)', async () => {

@@ -27,6 +27,7 @@ const SUMMARY_FIELDS = {
   status: 1,
   tripType: 1,
   firstDepartureAt: 1,
+  holdExpiresAt: 1,
   seatCount: 1,
   'pricing.totalMinor': 1,
   'pricing.currency': 1,
@@ -50,7 +51,7 @@ export class MyFlightBookingsService {
     private readonly payments: PaymentsService,
   ) {}
 
-  /** One group (upcoming, past or cancelled) of the user's bookings, one page at a time. */
+  /** One group (upcoming, pending, past or cancelled) of the user's bookings, one page at a time. */
   async listMine(
     userId: string,
     group: BookingGroup,
@@ -101,6 +102,7 @@ function toSummary(b: LeanBooking): MyFlightBookingSummary {
     status: b.status,
     tripType: b.tripType,
     firstDepartureAt: b.firstDepartureAt,
+    holdExpiresAt: b.holdExpiresAt,
     segments: b.segments.map((s) => ({
       direction: s.direction,
       flightNumber: s.flightNumber,

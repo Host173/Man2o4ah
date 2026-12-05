@@ -213,30 +213,36 @@ test.describe('console gate: anchored RegExp, method, and required matching', ()
   test('a RegExp entry matches only the intended path and origin', async ({
     page,
   }) => {
-    const { other, errors } = await watchedPage(page, [POSTS_24HEX_404]);
-    await causeConsoleError(other, async () =>
-      expect(
-        await browserFetch(other, '/blog/6736f0b2c5a1b2c3d4e5f699?preview=1'),
-      ).toBe(404),
-    );
-    expect(errors).toEqual([]);
-    await other.close();
     await page.goto('/');
+    const { other, errors } = await watchedPage(page, [POSTS_24HEX_404]);
+    try {
+      await causeConsoleError(other, async () =>
+        expect(
+          await browserFetch(other, '/blog/6736f0b2c5a1b2c3d4e5f699?preview=1'),
+        ).toBe(404),
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await other.close();
+    }
   });
 
   test('a RegExp entry still fails on a non-matching path with the same status', async ({
     page,
   }) => {
-    const { other, errors } = await watchedPage(page, [POSTS_24HEX_404]);
-    await causeConsoleError(other, async () =>
-      expect(
-        await browserFetch(other, '/blog/6736f0b2c5a1b2c3d4e5f699/extra'),
-      ).toBe(404),
-    );
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain('status of 404');
-    await other.close();
     await page.goto('/');
+    const { other, errors } = await watchedPage(page, [POSTS_24HEX_404]);
+    try {
+      await causeConsoleError(other, async () =>
+        expect(
+          await browserFetch(other, '/blog/6736f0b2c5a1b2c3d4e5f699/extra'),
+        ).toBe(404),
+      );
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('status of 404');
+    } finally {
+      await other.close();
+    }
   });
 
   test('a RegExp entry fails when the status differs on the matching path', async ({

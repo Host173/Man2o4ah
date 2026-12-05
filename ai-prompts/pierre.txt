@@ -4310,3 +4310,42 @@ ownerApproval=Aisha and Kareem approve, publish=true
 How the output was used:
 Recorded requester-relayed Aisha/Kareem agreement for the FE-11 repair and authorization to commit/push the verified fix to PR #350 without merging it.
 ================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-11
+
+Prompt:
+review the last comment on the pr
+
+How the output was used:
+Reviewed PR #350's latest bot billing comment and latest substantive email-validation finding; reproduced the current schema rejecting two backend-valid email addresses with actual installed validators. Appended this prompt log only; no source edits, commits, pushes or GitHub comments.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-11
+
+Prompt:
+fix it
+
+How the output was used:
+Added schema, component and real-backend browser regressions for Unicode and quoted email login before changing frontend/src/lib/validation/auth.ts; retained existing malformed-email checks.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-11
+
+Prompt:
+Kareem approves adding validator and its TypeScript types
+
+How the output was used:
+Authorized using the backend's email-validator library and its TypeScript declarations in the frontend to match LoginDto validation without changing backend acceptance rules.
+================================================

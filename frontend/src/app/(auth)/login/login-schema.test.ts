@@ -23,6 +23,18 @@ describe('loginSchema', () => {
     });
   });
 
+  it.each(['jos\u00e9@example.com', '"sara smith"@example.com'])(
+    'accepts the backend-valid email %j',
+    (email) => {
+      expect(loginSchema.parse({ email: ` ${email} `, password: 'x' })).toEqual(
+        {
+          email,
+          password: 'x',
+        },
+      );
+    },
+  );
+
   it.each(['sara', 'sara@', 'sara@example', '@example.com'])(
     'rejects the malformed email %j',
     (email) => {

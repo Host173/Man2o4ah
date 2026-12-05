@@ -44,8 +44,10 @@ async function logIn(
 }
 
 /** A new account of its own, so failed logins never affect the shared role accounts. */
-async function registerFreshUser(request: APIRequestContext) {
-  const email = `login.${crypto.randomUUID()}@example.com`;
+async function registerFreshUser(
+  request: APIRequestContext,
+  email = `login.${crypto.randomUUID()}@example.com`,
+) {
   const password = 'Journey2027';
   const response = await request.post('/api/auth/register', {
     data: { name: 'Login Tester', email, password, acceptTerms: true },
@@ -59,6 +61,23 @@ test.describe('log in page (FE-11)', () => {
   test.use({
     expectedNetworkErrors: [GUEST_NETWORK_ERRORS, { scope: 'test' }],
   });
+
+  for (const syntax of ['unicode', 'quoted'] as const) {
+    test(`a registered user with a ${syntax} email can log in`, async ({
+      page,
+      request,
+    }) => {
+      const id = crypto.randomUUID();
+      const email =
+        syntax === 'unicode'
+          ? `jos\u00e9.${id}@example.com`
+          : `"sara smith ${id}"@example.com`;
+      const account = await registerFreshUser(request, email);
+      await page.goto('/login');
+      await logIn(page, account.email, account.password);
+      await page.waitForURL((url) => url.pathname === '/' && url.search === '');
+    });
+  }
 
   for (const role of ROLES) {
     test(`a ${role} lands on their own page`, async ({ page }) => {

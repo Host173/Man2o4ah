@@ -99,6 +99,21 @@ describe('LoginForm', () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  it.each(['jos\u00e9@example.com', '"sara smith"@example.com'])(
+    'submits the backend-valid email %j',
+    async (email) => {
+      renderForm();
+      await submit(email);
+      await waitFor(() =>
+        expect(apiFetch).toHaveBeenCalledWith('/auth/login', {
+          method: 'POST',
+          json: { email, password: 'Demo12345' },
+        }),
+      );
+      expect(router.replace).toHaveBeenCalledWith('/');
+    },
+  );
+
   it.each([
     ['admin', '/admin'],
     ['airline_moderator', '/moderator/airline'],

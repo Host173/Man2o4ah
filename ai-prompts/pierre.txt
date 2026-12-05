@@ -4216,3 +4216,19 @@ Approval obtained; fix everything listed and push
 How the output was used:
 Authorized the Bookings package comment correction, develop merge, append-only conflict resolution, verification, commit, and push to the existing PR #349 branch.
 ================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: BE-02
+
+Prompt:
+add screenshots
+[Attached: Browser Pages]
+The following browser pages are currently shared with you and can be interacted with using the browser tools:
+- [a363b0f4-c446-4c38-b6a4-1efa13baa020] Travel Platform (http://localhost:3000/login?next=%2Fdev%2Fcomponents%2Ftrip-search) (active)
+
+How the output was used:
+Added two real Swagger screenshots under docs/screenshots/be-02 for the flight and hotel group=pending endpoints, verified HTTP 200, pending_payment, future holdExpiresAt and pagination with a passing temporary capture test, and updated PR #349 with immutable image links. The isolated backend used in-memory MongoDB and public demo fixtures; all temporary Swagger setup, startup-timeout and capture-spec changes were removed before committing.
+================================================

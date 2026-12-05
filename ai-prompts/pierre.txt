@@ -4349,3 +4349,55 @@ Kareem approves adding validator and its TypeScript types
 How the output was used:
 Authorized using the backend's email-validator library and its TypeScript declarations in the frontend to match LoginDto validation without changing backend acceptance rules.
 ================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+ok make a pr with the fix
+
+How the output was used:
+Created a test-only fix from develop: committed the failing regression setup first (be18c70), replaced application-dependent RegExp probes with controlled browser-route 404 responses, and documented the self-test setup. Console/error checks: 22 passed; frontend verify: passed with 577 unit/component tests, 75 browser checks passed and one existing shared-data flaky retry; serial editor/post-list checks: 25 passed. Prepared the fix for publication without merging.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-82
+
+Prompt:
+ownerApproval=true
+
+How the output was used:
+Pierre confirmed Kareem's approval for this specific shared FE-82 test-only repair. This is requester-relayed owner agreement, not a GitHub review approval.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-46
+
+Prompt:
+356 still fails
+
+How the output was used:
+Confirmed PR #356's rerun used old head 8601cbc without the merged #357 fix. Merged latest develop into the existing PR branch in an isolated worktree; no Reports-page code edits. Frontend npm run verify with CI=true passed (577 unit/component tests, 88 browser checks); npm audit --omit=dev --audit-level=high passed with zero vulnerabilities. Local browser runs used the previously established temporary 60-second in-memory MongoDB startup allowance, restored before publication; no backend/configuration changes.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Pierre
+Tool: Copilot SDK in VS Code
+Related Requirement: FE-46
+
+Prompt:
+updateBranch=true
+
+How the output was used:
+Authorized merging latest develop into PR #356's branch, validation, and pushing the update without changing Reports-page code or merging the PR.
+================================================

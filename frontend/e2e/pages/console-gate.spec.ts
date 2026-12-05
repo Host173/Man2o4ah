@@ -9,8 +9,8 @@ import {
 import { expect, test } from '../support/fixtures';
 
 const LOGIN_401: ExpectedNetworkError = { url: '/api/auth/login', status: 401 };
-const POSTS_24HEX_404: ExpectedNetworkError = {
-  url: /^\/blog\/[a-f0-9]{24}$/,
+const REGEX_PROBE_404: ExpectedNetworkError = {
+  url: /^\/api\/__console-gate-regex-probe\/[a-f0-9]{24}$/,
   method: 'GET',
   status: 404,
 };
@@ -213,30 +213,48 @@ test.describe('console gate: anchored RegExp, method, and required matching', ()
   test('a RegExp entry matches only the intended path and origin', async ({
     page,
   }) => {
-    const { other, errors } = await watchedPage(page, [POSTS_24HEX_404]);
-    await causeConsoleError(other, async () =>
-      expect(
-        await browserFetch(other, '/blog/6736f0b2c5a1b2c3d4e5f699?preview=1'),
-      ).toBe(404),
-    );
-    expect(errors).toEqual([]);
-    await other.close();
     await page.goto('/');
+    const { other, errors } = await watchedPage(page, [REGEX_PROBE_404]);
+    try {
+      await other.route('**/api/__console-gate-regex-probe/**', (route) =>
+        route.fulfill({ status: 404, body: 'Not found' }),
+      );
+      await causeConsoleError(other, async () =>
+        expect(
+          await browserFetch(
+            other,
+            '/api/__console-gate-regex-probe/6736f0b2c5a1b2c3d4e5f699?preview=1',
+          ),
+        ).toBe(404),
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await other.close();
+    }
   });
 
   test('a RegExp entry still fails on a non-matching path with the same status', async ({
     page,
   }) => {
-    const { other, errors } = await watchedPage(page, [POSTS_24HEX_404]);
-    await causeConsoleError(other, async () =>
-      expect(
-        await browserFetch(other, '/blog/6736f0b2c5a1b2c3d4e5f699/extra'),
-      ).toBe(404),
-    );
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain('status of 404');
-    await other.close();
     await page.goto('/');
+    const { other, errors } = await watchedPage(page, [REGEX_PROBE_404]);
+    try {
+      await other.route('**/api/__console-gate-regex-probe/**', (route) =>
+        route.fulfill({ status: 404, body: 'Not found' }),
+      );
+      await causeConsoleError(other, async () =>
+        expect(
+          await browserFetch(
+            other,
+            '/api/__console-gate-regex-probe/6736f0b2c5a1b2c3d4e5f699/extra',
+          ),
+        ).toBe(404),
+      );
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('status of 404');
+    } finally {
+      await other.close();
+    }
   });
 
   test('a RegExp entry fails when the status differs on the matching path', async ({
@@ -311,10 +329,10 @@ test.describe('console gate: anchored RegExp, method, and required matching', ()
       isExpectedNetworkError(
         {
           text,
-          url: 'https://evil.example/blog/6736f0b2c5a1b2c3d4e5f699',
+          url: 'https://evil.example/api/__console-gate-regex-probe/6736f0b2c5a1b2c3d4e5f699',
           method: 'GET',
         },
-        [POSTS_24HEX_404],
+        [REGEX_PROBE_404],
       ),
     ).toBe(false);
 
